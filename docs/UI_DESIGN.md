@@ -1,0 +1,537 @@
+# ExamManager — UI Design
+
+> Acuan desain antarmuka. Visual (§2, §6–§9, §11) berasal dari prototype Figma dan **dipertahankan**; scope, role, navigasi, teknologi, dan aturan pengembangan diselaraskan dengan arsitektur final ([`FEATURE_SCOPE.md`](FEATURE_SCOPE.md), [`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md)). Versi lama (deskripsi prototype mock-only) ada di `docs/archive/UI_DESIGN.v1.md`.
+>
+> **Istilah:** *prototype* = proyek Figma Make (Vite + React Router, data mock) yang menjadi sumber desain; *target* = frontend produk di `client/`. Bila implementasi di repo berbeda dari dokumen ini, laporkan; jangan diam-diam memilih.
+
+## 1. Ringkasan produk dan target UI
+
+**ExamManager** adalah aplikasi web pembuatan soal ujian berbantuan LLM/RAG untuk tiga peran: **Admin**, **Dosen**, **Mahasiswa**. Prototype Figma menggambarkan produk yang lebih luas (ujian online, penilaian, statistik). **Target UI adalah subset MVP**: hanya halaman yang mendukung fitur Core/Pendukung di FEATURE_SCOPE. Halaman prototype di luar scope **tidak diportasi** (lihat §5.6) dan tidak ditampilkan di navigasi.
+
+| Peran | UI MVP |
+|---|---|
+| Admin | Dashboard, Dosen, Mahasiswa, Mata Kuliah (+penugasan dosen), Kelas (+peserta), Profil |
+| Dosen | Dashboard, Mata Kuliah Saya, Kelas Saya, per mata kuliah: Overview, Materi, Topik, Generasi Soal, Bank Soal; Profil |
+| Mahasiswa | Dashboard sederhana, Profil (ujian online ditunda) |
+
+Nama produk di seluruh UI: **ExamManager** (tidak ada lagi "EXAMGENERATOR").
+
+## 2. Tujuan dan Karakter Pengalaman
+
+Desain ExamManager harus terasa:
+
+- Akademik, profesional, tenang, dan tepercaya.
+- Padat informasi tetapi tetap mudah dipindai.
+- Berorientasi pada workflow, bukan dekorasi.
+- Konsisten untuk tiga peran meskipun kebutuhan tiap peran berbeda.
+- Jelas dalam membedakan aksi, informasi, status, peringatan, dan error.
+- Mendukung dosen sebagai pengambil keputusan akhir; AI hanya bertindak sebagai bantuan.
+
+Bahasa antarmuka utama adalah **Bahasa Indonesia**. Istilah domain yang sudah umum, seperti _Dashboard_, _Overview_, atau _Essay/Esai_, dapat muncul sesuai implementasi saat ini, tetapi penamaan baru sebaiknya konsisten.
+
+
+## 3. Teknologi dan arsitektur frontend
+
+Target (D-02, D-19):
+
+- **Vite + React 19 + TypeScript + React Router** (bukan Next.js; migrasi di M1).
+- **Tailwind CSS 4**, token warna/tipografi dari `globals.css` repo (`client/`) yang sudah selaras dengan Figma.
+- Komponen primitif **shadcn/base-ui** yang sudah ada di repo (`button`, `input`, `checkbox`, `label`, …) ditambah komponen yang diportasi dari prototype (Badge, Modal, Table, Tabs, dll.) sesuai kebutuhan halaman.
+- `lucide-react` untuk ikon; `axios` untuk API; utilitas `cn()` dari `clsx` + `tailwind-merge`.
+- **Recharts** hanya bila fitur statistik/dashboard grafik dikerjakan (ditunda).
+- Tidak memakai server component, API route Next.js, atau state manager global.
+
+Struktur folder target: `SYSTEM_ARCHITECTURE.md` §2.1. Pemetaan file prototype ke target: §15.
+
+## 4. Sumber data dan state
+
+Prototype memakai data mock lokal. Target memakai **API backend** (`/api/v1`); mock hanya boleh dipakai sementara selama endpoint belum ada pada milestone terkait, dan harus dihapus saat endpoint tersedia.
+
+| Domain | Sumber target | Milestone |
+|---|---|---|
+| Sesi / profil | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password` | M1 |
+| Dosen, mahasiswa, mata kuliah, kelas, peserta | endpoint admin, `/me/courses`, `/me/classes` | M2 |
+| Materi + status pemrosesan | `/courses/{id}/materials`, `/materials/{id}` (polling) | M4 |
+| Topik, segmen | `/courses/{id}/topics`, `/segments/{id}` | M5 |
+| Bank soal | `/courses/{id}/questions` | M6 |
+| Generasi dan review | `/courses/{id}/generations`, `/generated-questions/{id}` | M7–M8 |
+
+Pola state: state lokal per halaman + hook per fitur; sesi pada `AuthProvider`; proses panjang dengan polling (SYSTEM_ARCHITECTURE §2.3). Data akademik "semester" mengikuti `classes.academic_year` / `term`.
+
+## 5. Struktur navigasi dan informasi
+
+Rute prototype dipertahankan agar desain Figma tetap rujukan; kolom **MVP** menunjukkan apakah dipakai.
+
+### 5.1 Rute mandiri
+
+| Route | Fungsi | MVP |
+|---|---|---|
+| `/login` | Login email + password (tanpa pilihan peran/akun contoh) | ✔ |
+| `/ganti-password` | Wajib bila `must_change_password` | ✔ |
+| `*` | Halaman tidak ditemukan | ✔ |
+| `/screens`, `/design-system` | Dokumentasi/peta layar prototype | ✘ tidak diportasi (§12) |
+| `/mahasiswa/ujian/:id/kerjakan`, `/selesai` | Ruang ujian | ✘ ditunda |
+
+### 5.2 Navigasi Dosen (shell di root)
+
+| Grup | Item | Route | MVP |
+|---|---|---|---|
+| Utama | Dashboard | `/` | ✔ |
+| | Mata Kuliah Saya | `/mata-kuliah` | ✔ |
+| | Kelas Saya / Detail Kelas | `/kelas`, `/kelas/:id` | ✔ |
+| Hasil Ujian | Penilaian | `/penilaian` | ✘ ditunda |
+| | Statistik Nilai | `/statistik` | ✘ ditunda |
+| Akun | Profil | `/profil` | ✔ |
+| | Pengaturan | `/pengaturan` | ✘ ditunda |
+
+Grup "Hasil Ujian" **disembunyikan** pada MVP.
+
+### 5.3 Detail Mata Kuliah (`/courses/:id`)
+
+Sidebar berubah menjadi konteks satu mata kuliah.
+
+| Label | Route relatif | MVP |
+|---|---|---|
+| Overview | `overview` | ✔ |
+| Materi | `materials` | ✔ |
+| Topik | `topics` | ✔ |
+| Generasi Soal | `questions` | ✔ (form + review; bisa dipecah menjadi `generate` bila perlu) |
+| Bank Soal | `bank` | ✔ |
+| Penyusunan Ujian | `assembly` | ✘ ditunda |
+| Paket Ujian | `packages` | ✘ ditunda |
+| Penilaian (+detail attempt/esai) | `grading…` | ✘ ditunda |
+| Statistik Nilai | `stats` | ✘ ditunda |
+
+### 5.4 Navigasi Mahasiswa (`/mahasiswa`)
+
+| Item | Route | MVP |
+|---|---|---|
+| Dashboard | `/mahasiswa` | ✔ (ringkas: kelas yang diikuti) |
+| Ujian, Detail Ujian | `/mahasiswa/ujian`, `/:id` | ✘ ditunda |
+| Hasil, Detail Hasil | `/mahasiswa/hasil`, `/:id` | ✘ ditunda |
+| Profil | `/mahasiswa/profil` | ✔ |
+
+### 5.5 Navigasi Admin (`/admin`)
+
+Dashboard `/admin`, Dosen `/admin/dosen`, Mahasiswa `/admin/mahasiswa`, Mata Kuliah `/admin/mata-kuliah`, Kelas `/admin/kelas`, Detail Kelas `/admin/kelas/:id`, Profil `/admin/profil` — **semuanya MVP**.
+
+### 5.6 Pemetaan prototype → scope
+
+| Elemen prototype | Keputusan | Alasan |
+|---|---|---|
+| Penilaian (global & per mata kuliah), Statistik Nilai | Sembunyikan, tidak diportasi | Ujian online & penilaian ditunda (D-16) |
+| Penyusunan Ujian, Paket Ujian | Sembunyikan | Ditunda; tabel tidak ada |
+| Halaman Ujian/Hasil mahasiswa, ruang ujian | Tidak diportasi | Ditunda |
+| Pengaturan, notifikasi, pencarian global (topbar) | Sembunyikan kontrol | Ditunda |
+| Aktivitas terbaru di dashboard | Tidak ditampilkan | Ditunda (butuh sumber data baru) |
+| Kartu dashboard "Paket Ujian" | Ganti "Total Materi" (atau "Total Soal") | Data tersedia di MVP |
+| Tombol "Generate Ulang" per soal | Tidak ada | Ditunda (D-6); alternatif: tolak lalu generate baru |
+| Form generasi multi-tipe/multi-kesulitan | **Satu tipe + satu tingkat kesulitan** per permintaan | Sesuai skema `question_generations` |
+| Pengelolaan topik | Ubah nama, tambah, hapus, gabung, pindah segmen | TOP-2 |
+| `/design-system`, `/screens` | Tidak diportasi | Dokumentasi prototype; token/komponen terdokumentasi di dokumen ini |
+| Pemetaan warna tipe soal | Satu pemetaan resmi: §7.3 | Hilangkan inkonsistensi prototype |
+
+## 6. Shell dan Pola Layout
+
+### 6.1 Shell aplikasi
+
+Pola shell desktop:
+
+- Sidebar kiri selebar `w-56` atau sekitar 224 px.
+- Header atas setinggi `h-16` atau 64 px.
+- Konten utama memiliki scroll sendiri.
+- Latar aplikasi menggunakan `#F8FAFC`.
+- Sidebar, header, panel, dan tabel menggunakan permukaan putih.
+- Border utama menggunakan `#E2E8F0`.
+
+Bagian umum:
+
+- Logo dengan ikon `GraduationCap`.
+- Navigasi dengan ikon Lucide.
+- Search di header.
+- Tombol notifikasi.
+- Menu profil.
+- Identitas pengguna di bawah sidebar.
+
+`RoleShell` dipakai oleh Mahasiswa dan Admin serta memiliki sidebar drawer untuk layar kecil. Shell Dosen dan `CourseLayout` masih merupakan implementasi tersendiri dan belum sepenuhnya memiliki pola responsif yang sama.
+
+### 6.2 Pola halaman
+
+Komposisi halaman yang diutamakan:
+
+1. Page header: judul, deskripsi singkat, dan aksi utama.
+2. Opsional: kartu statistik.
+3. Filter/search/tabs.
+4. Konten utama dalam panel, tabel, atau daftar kartu.
+5. Empty/loading/error state bila relevan.
+
+Padding halaman umumnya `p-6` (24 px), gap antarseksi sekitar 16–20 px, dan padding kartu `p-5` (20 px).
+
+### 6.3 Tabel
+
+Pola tabel:
+
+- Container putih, `rounded-xl`, border slate 200, `overflow-hidden`.
+- Header tabel memakai `#F8FAFC`.
+- Header kolom berukuran 12 px dengan warna `#64748B`.
+- Row dipisahkan border ringan dan memiliki hover halus.
+- Area tabel boleh scroll horizontal pada viewport sempit.
+- Aksi row menggunakan ikon dengan label aksesibel atau tautan teks singkat.
+
+### 6.4 Form
+
+Pola form:
+
+- Label berada di atas input.
+- Required state diberi `*` merah.
+- Hint dan error berada di bawah field.
+- Error tidak hanya bergantung pada warna; sertakan pesan dan bila sesuai ikon.
+- Focus ring biru harus terlihat.
+- Modal/Drawer dipakai agar pengguna tetap berada dalam konteks daftar saat create/edit sederhana.
+
+## 7. Design Foundations
+
+### 7.1 Font
+
+Font utama: **Inter**, diimpor melalui Google Fonts dengan bobot 300, 400, 500, 600, dan 700.
+
+Fallback: `sans-serif`.
+
+### 7.2 Warna inti
+
+| Peran | Nilai utama | Penggunaan |
+|---|---:|---|
+| Primary blue | `#3B82F6` | Brand, ikon, indikator, navigasi aktif |
+| Primary action | `#2563EB` | Tombol utama dan link dengan kontras lebih kuat |
+| Page background | `#F8FAFC` | Latar halaman |
+| Surface | `#FFFFFF` | Card, tabel, header, sidebar |
+| Main text | `#0F172A` | Judul, isi penting, angka |
+| Secondary text | `#64748B` | Deskripsi dan metadata |
+| Tertiary text | `#94A3B8` | Placeholder dan ikon nonkritis |
+| Border | `#E2E8F0` | Divider, input, panel |
+
+Warna semantik:
+
+| Makna | Tint | Teks/ikon |
+|---|---:|---:|
+| Info | `#ECFEFF` | `#0E7490` |
+| Success | `#ECFDF5` | `#047857` / `#059669` |
+| Warning | `#FFFBEB` | `#B45309` / `#D97706` |
+| Danger | `#FEF2F2` | `#B91C1C` / `#DC2626` |
+| Purple/AI | `#F5F3FF` | `#6D28D9` / `#7C3AED` |
+
+Prinsip warna:
+
+- Biru dipakai untuk aksi dan navigasi aktif, bukan untuk semua elemen penting.
+- Pesan informasi menggunakan cyan agar tidak terlihat seperti tombol/link.
+- Success menandakan tersimpan, lulus, atau selesai.
+- Warning menandakan perlu perhatian atau menunggu tindakan.
+- Danger menandakan error, penghapusan, gagal, atau tidak lulus.
+- Jangan menyampaikan status hanya melalui warna; gunakan label atau ikon.
+- Target kontras teks minimum adalah WCAG AA 4.5:1.
+
+### 7.3 Warna tipe soal
+
+Implementasi memiliki sedikit variasi antarhalaman. Maksud semantiknya adalah tiap tipe mudah dibedakan dengan label, bukan warna saja.
+
+Pemetaan dokumentasi design system:
+
+- Pilihan Ganda — biru.
+- Essay/Esai — ungu.
+- Jawaban Singkat — hijau.
+- Benar/Salah — amber.
+
+Catatan: `GradingDetail.tsx` saat ini memakai ungu untuk Benar/Salah dan amber untuk Esai. Saat refactor, pilih satu pemetaan resmi lalu konsistenkan seluruh aplikasi.
+
+### 7.4 Tipografi semantik
+
+Kelas berada di `src/styles/theme.css`. Kelas `type-*` hanya mengatur ukuran, weight, line-height, letter-spacing, dan tabular number bila relevan. Warna harus ditentukan terpisah.
+
+| Kelas | Ukuran / weight / line-height | Penggunaan |
+|---|---|---|
+| `.type-display-lg` | 44 / 700 / 1.1 | Nilai akhir utama |
+| `.type-display-md` | 28 / 700 / 1.15 | Nilai kartu statistik |
+| `.type-display-sm` | 24 / 700 / 1.2 | Metrik kecil |
+| `.type-headline-lg` | 26 / 600 / 1.25 | Hero/login headline |
+| `.type-headline-md` | 22 / 600 / 1.3 | Judul halaman, satu per halaman |
+| `.type-headline-sm` | 17 / 600 / 1.35 | Judul bagian |
+| `.type-title-lg` | 15 / 600 / 1.4 | Judul card, modal, panel |
+| `.type-title-md` | 14 / 600 / 1.4 | Subjudul dalam card |
+| `.type-title-sm` | 12 / 600 / 1.4 | Label grup padat |
+| `.type-body-lg` | 16 / 500 / 1.6 | Teks soal/bacaan utama |
+| `.type-body-md` | 14 / 400 / 1.5 | Isi, tabel, deskripsi |
+| `.type-body-sm` | 12 / 400 / 1.4 | Metadata dan helper text |
+| `.type-label-lg` | 14 / 500 / 1.4 | Tombol besar/nama item |
+| `.type-label-md` | 12 / 500 / 1.4 | Label field/header/badge |
+| `.type-label-sm` | 11 / 600 / 1.3 | Kategori uppercase |
+| `.type-code` | 12 / monospace / 1.4 | Kode dan ID teknis |
+
+Angka penting memakai `tabular-nums` agar kolom dan skor sejajar.
+
+### 7.5 Spacing dan radius
+
+Spacing mengikuti basis 4 px:
+
+- 4–8 px untuk hubungan sangat dekat.
+- 8–12 px untuk elemen inline dan nav.
+- 16 px untuk gap grid.
+- 20 px untuk padding card.
+- 24 px untuk padding halaman.
+- 32 px untuk ruang dokumentasi atau section besar.
+
+Radius:
+
+- 4 px — tag kecil.
+- 8 px — input, button, toolbar.
+- 12 px — card, dropdown, panel.
+- 16 px — dialog utama bila butuh penekanan.
+- Full — badge, avatar, dot.
+
+### 7.6 Shadow
+
+Shadow dipakai secara hemat:
+
+- Card biasa lebih mengandalkan border daripada shadow.
+- Shadow dipakai untuk elevasi sementara: dropdown, modal, toast, drawer.
+- Hover card interaktif boleh memakai `shadow-sm`.
+
+### 7.7 Ikon
+
+Gunakan **Lucide React**, bukan emoji.
+
+Ukuran umum:
+
+- 13–14 px di dalam teks atau aksi kecil.
+- 15–16 px di dalam button.
+- 17–20 px di sidebar/header.
+- 20–22 px pada kartu statistik atau empty state.
+
+Icon-only button wajib memiliki `aria-label` atau label aksesibel.
+
+## 8. Komponen Reusable
+
+> Path `shared/ui.tsx` dan `shared/kit.tsx` di bagian ini merujuk **prototype**; komponen yang diperlukan diportasi ke `client/src/components/ui` dan `client/src/shared` (§15).
+
+Ada dua lapisan komponen shared.
+
+### 8.1 Komponen baru: `shared/ui.tsx`
+
+Ini adalah arah design system yang sebaiknya dipakai untuk implementasi dan migrasi baru:
+
+- `Button`
+- `IconButton`
+- `Spinner`
+- `Badge`
+- `Chip`
+- `Alert`
+- `Input`
+- `Textarea`
+- `Checkbox`
+- `Radio`
+- `Switch`
+- `Segmented`
+- `Progress`
+- `Tooltip`
+- `Panel`
+- `PanelHeader`
+- `PanelBody`
+- `PanelFooter`
+- `AvatarGroup`
+- `Menu`
+- `MenuPanel`
+- `Stepper`
+
+`Button` mendukung:
+
+- Variant: primary, secondary, outline, ghost, danger, danger-outline, link.
+- Size: sm, md, lg.
+- Loading, disabled, full width.
+- Ikon kiri/kanan.
+- Focus-visible state.
+
+### 8.2 Komponen utilitas/pola: `shared/kit.tsx`
+
+Berisi komponen dan helper yang sudah banyak digunakan:
+
+- `cx`
+- `inputCls`
+- `btn`
+- `th`
+- `Avatar`
+- `PageHeader`
+- `StatCard`
+- `Pill`
+- `StatusPill`
+- `Modal`
+- `Drawer`
+- `ConfirmModal`
+- `Field`
+- `SearchBox`
+- `FilterSelect`
+- `SelectField`
+- `Pagination`
+- `Tabs`
+- `EmptyState`
+- `useToast`
+
+Beberapa komponen di `kit.tsx` tetap berguna sebagai pola komposisi, tetapi class-string lama seperti `btn.primary`, `btn.secondary`, `btn.danger`, dan `inputCls()` adalah target migrasi ke komponen baru di `ui.tsx`.
+
+### 8.3 Primitive UI lain
+
+Folder `src/app/components/ui/` berisi primitive Radix/shadcn. Jangan otomatis mengganti shared component ExamManager dengan primitive tersebut. Prioritaskan:
+
+1. Komponen ExamManager yang sudah ada.
+2. Pola visual yang sudah terdokumentasi.
+3. Primitive generik hanya jika kemampuan yang dibutuhkan belum tersedia.
+
+## 9. Pola Interaksi dan Feedback
+
+### 9.1 Aksi
+
+- Satu aksi utama yang jelas per section.
+- Primary button untuk aksi terpenting.
+- Outline/secondary untuk aksi pendamping.
+- Ghost/link untuk aksi berprioritas rendah.
+- Danger hanya untuk tindakan destruktif.
+- Tindakan destruktif atau finalisasi penting memakai confirmation modal.
+
+### 9.2 Status
+
+Status tampil sebagai badge/pill dengan label eksplisit. Contoh:
+
+- Aktif
+- Draft
+- Selesai
+- Menunggu Penilaian
+- Dinilai Otomatis
+- Selesai Dinilai
+- Lulus
+- Belum Lulus
+
+Status proses aktif dapat memakai dot/animasi ringan, tetapi hindari animasi dekoratif berlebihan.
+
+### 9.3 State layar
+
+Halaman data harus mempertimbangkan:
+
+- Default/loaded.
+- Loading dengan skeleton.
+- Empty state dengan ikon, judul, penjelasan, dan opsional aksi.
+- Error dengan pesan dan retry.
+- Disabled.
+- Success feedback melalui toast/alert.
+
+Beberapa route demonstrasi menggunakan query parameter seperti `?state=loading`, `?state=error`, `?state=empty`, `?dialog=...`, atau `?modal=...` untuk memperlihatkan state tertentu.
+
+### 9.4 Overlay
+
+- Modal untuk create/edit/confirm yang tidak membutuhkan halaman penuh.
+- Drawer untuk detail atau form samping.
+- Dropdown/menu untuk aksi ringkas.
+- Overlay ditutup melalui tombol close dan, jika aman, click backdrop/Escape.
+
+## 10. Alur inti per peran (MVP)
+
+### 10.1 Dosen: materi hingga bank soal
+
+1. Membuka mata kuliah → **Materi**: unggah file (PDF, DOCX, PPTX, TXT; batas ukuran), melihat status pemrosesan bertahap (menunggu → ekstraksi → segmentasi → chunking → embedding → siap / gagal + tombol Proses ulang).
+2. **Topik**: memeriksa topik hasil segmentasi otomatis dan mengoreksinya (ubah nama, tambah, hapus, gabung, pindah segmen).
+3. **Generasi Soal**: memilih topik (dan opsional materi), satu tipe, satu tingkat kesulitan, jumlah (1–20), level Bloom opsional, instruksi tambahan, mode retrieval; mengirim permintaan; melihat status.
+4. **Review**: tiap kandidat dapat diedit, ditolak, atau diterima; "Terima semua yang valid" tersedia. AI ditampilkan sebagai bantuan; dosen pengambil keputusan akhir.
+5. **Bank Soal**: melihat/menyaring (topik, tipe, kesulitan, sumber, kata kunci), menambah soal manual, mengubah, menghapus.
+
+Penyusunan paket ujian, penilaian, dan statistik tidak ada pada MVP (Ditunda).
+
+### 10.2 Mahasiswa
+
+Login (dan ganti password awal), melihat kelas yang diikuti, mengelola profil. Alur ujian (daftar ujian, ruang ujian, hasil) **ditunda**; rancangan visualnya tetap tersimpan di prototype dan arsip.
+
+### 10.3 Admin
+
+CRUD dosen dan mahasiswa (tambah, ubah, aktif/nonaktif, reset password, hapus); CRUD mata kuliah; menugaskan dosen ke mata kuliah; CRUD kelas; mengelola peserta kelas.
+
+### 10.4 Pengguna baru
+
+Pengguna dengan `must_change_password` hanya melihat halaman ganti password sampai berhasil.
+
+## 11. Responsiveness dan Accessibility
+
+Target perilaku:
+
+- Layout utama menggunakan flex/grid, bukan absolute positioning kecuali overlay/indikator.
+- Tabel besar dapat scroll horizontal.
+- Grid statistik turun dari beberapa kolom menjadi 1–2 kolom.
+- Header dan filter dapat wrap.
+- `RoleShell` menyediakan drawer sidebar pada ukuran kecil.
+- Shell Dosen dan Course saat ini belum sepenuhnya setara secara responsif; jangan menganggap mobile behavior sudah selesai.
+
+Prinsip aksesibilitas:
+
+- Gunakan elemen HTML semantik.
+- Semua icon-only button memiliki accessible name.
+- Input memiliki label yang terhubung.
+- Focus-visible harus jelas.
+- Status tidak hanya memakai warna.
+- Dialog memiliki role/label yang sesuai.
+- Progress memiliki atribut ARIA.
+- Tabel mempertahankan header yang dapat dipahami.
+- Placeholder tidak menggantikan label.
+
+
+## 12. Halaman design system (prototype)
+
+Prototype memiliki `/design-system` (foundations, components, patterns) dan `/screens` (peta layar). **Tidak diportasi ke produk.** Rujukan visual tetap §6–§9 dokumen ini dan prototype Figma. Jika tim membutuhkan galeri komponen internal, buat sebagai rute dev-only dan putuskan secara terpisah.
+
+## 13. Utang desain yang harus diselesaikan di target
+
+1. **Satu shell.** Prototype memiliki `RoleShell` (admin/mahasiswa) dan shell dosen/course sendiri; target memakai satu `RoleShell` dengan varian per peran.
+2. **Satu sistem komponen.** Gunakan komponen typed (pola `shared/ui.tsx`), bukan class-string `btn.*` dari `kit.tsx`.
+3. **Token terpusat.** Hindari hex arbitrary; pakai token di `globals.css`.
+4. **Nama produk seragam** "ExamManager".
+5. **Responsif** untuk semua shell (drawer di layar kecil), bukan hanya admin/mahasiswa.
+6. **Satu pemetaan warna tipe soal** (§7.3).
+7. **Data waktu** mengikuti `academic_year`/`term` nyata, bukan data contoh.
+
+## 14. Aturan pengembangan UI
+
+1. **Hubungkan ke API sesuai milestone** (§4). Mock hanya sementara dan harus dihapus saat endpoint tersedia. Jangan menambah endpoint tanpa merujuk FEATURE_SCOPE.
+2. Bahasa antarmuka **Indonesia**.
+3. Gunakan Inter, `lucide-react`, dan palet ExamManager; kelas `type-*` untuk tipografi semantik.
+4. Prioritaskan komponen yang sudah ada; jangan membuat ulang. Jangan memakai emoji sebagai ikon.
+5. Pertahankan route dan mental model tiga peran; halaman di luar scope tidak masuk navigasi (§5.6).
+6. Penilaian/keluaran AI tampil sebagai bantuan; dosen pengambil keputusan akhir.
+7. Setiap halaman data menangani **loading, empty, error, success**.
+8. Aksi destruktif (hapus) memakai modal konfirmasi; error API 409/422 ditampilkan sebagai pesan yang bisa dipahami.
+9. Role guard di frontend hanya kenyamanan; keamanan di backend.
+10. Teks dari materi/LLM ditampilkan sebagai teks, tanpa `dangerouslySetInnerHTML`.
+11. Jaga kontras, focus state, label form, nama aksesibel.
+12. Hindari perubahan besar di luar tugas; migrasikan bertahap per fitur.
+
+## 15. File map
+
+**Prototype (referensi, di luar repo):**
+
+```text
+src/app/components/{Layout,Dashboard,DesignSystem*,ScreenMap}.tsx
+src/app/components/{auth,dosen,mahasiswa,admin,course,shared,ui}/
+src/app/{routes.tsx,mockData.ts,data/*}
+src/styles/{index,fonts,tailwind,globals,theme}.css
+```
+
+**Target (`client/`), lihat SYSTEM_ARCHITECTURE §2.1:**
+
+```text
+client/src/
+├─ main.tsx, routes.tsx
+├─ lib/{api.ts, auth.tsx, utils.ts}
+├─ components/ui/          # primitif (ada) + hasil porting
+├─ shared/                 # RoleShell, PageHeader, Modal, StatusBadge, ...
+├─ styles/globals.css
+└─ features/{auth,admin,lecturer,course,student}/
+```
+
+Pemetaan porting: `shared/ui.tsx` + `kit.tsx` → `components/ui` + `shared`; `components/admin/*` → `features/admin`; `components/dosen/*` + `components/course/*` (hanya Overview, Materials, Topics, Questions, Bank) → `features/lecturer`, `features/course`; `components/mahasiswa/*` (Dashboard, Profil) → `features/student`.
+
+## 16. Prompt konteks singkat
+
+> ExamManager: aplikasi web pembuatan soal ujian berbantuan LLM/RAG untuk Admin, Dosen, Mahasiswa. Frontend target: Vite + React 19 + TypeScript + React Router + Tailwind 4 + komponen shadcn/base-ui + axios, terhubung ke API FastAPI `/api/v1` (JWT). Scope MVP: auth, admin (user, mata kuliah, kelas), dosen (materi, topik, generasi soal + review, bank soal); penilaian, statistik, paket ujian, dan ujian mahasiswa ditunda. Visual: Inter, primary biru `#3B82F6`, background `#F8FAFC`, teks `#0F172A`, sekunder `#64748B`, border `#E2E8F0`; kelas `type-*`. UI berbahasa Indonesia; setiap halaman data punya state loading/empty/error/success; AI hanya bantuan, dosen memutuskan.

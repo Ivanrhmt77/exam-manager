@@ -1,0 +1,645 @@
+# ExamManager — Database Design
+
+> Acuan tunggal untuk skema database **scope MVP**. Representasi ERD yang setara: [`DATABASE_DESIGN.dbml`](DATABASE_DESIGN.dbml) (buka di dbdiagram.io). Jika keduanya berbeda, perbaiki salah satunya, jangan dibiarkan.
+> Keputusan dan alasan: [`PROJECT_DECISIONS.md`](PROJECT_DECISIONS.md). Alur data: [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Fitur: [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md).
+> Versi sebelumnya (23 tabel, ID `BIGINT`, enum native) diarsipkan di [`archive/DATABASE_DESIGN.v1.md`](archive/DATABASE_DESIGN.v1.md).
+
+## Daftar Isi
+
+1. [Overview](#1-overview)
+2. [Rekonsiliasi: desain v1 vs kode vs keputusan final](#2-rekonsiliasi-desain-v1-vs-kode-vs-keputusan-final)
+3. [Konvensi](#3-konvensi)
+4. [Daftar tabel](#4-daftar-tabel)
+5. [Struktur tabel](#5-struktur-tabel)
+6. [Relasi dan cardinality](#6-relasi-dan-cardinality)
+7. [Normalisasi dan denormalisasi](#7-normalisasi-dan-denormalisasi)
+8. [Strategi indexing](#8-strategi-indexing)
+9. [CHECK constraint dan aturan integritas](#9-check-constraint-dan-aturan-integritas)
+10. [File storage dan pgvector](#10-file-storage-dan-pgvector)
+11. [Hard delete dan referential integrity](#11-hard-delete-dan-referential-integrity)
+12. [Contoh alur data](#12-contoh-alur-data)
+13. [Fitur ditunda: tidak ada tabel](#13-fitur-ditunda-tidak-ada-tabel)
+14. [Rencana migration](#14-rencana-migration)
+
+---
+
+## 1. Overview
+
+Satu database PostgreSQL 16 dengan ekstensi **pgvector**. Isi file materi tidak disimpan di database, melainkan di folder lokal (§10).
+
+**13 tabel** dalam empat kelompok:
+
+| Kelompok | Tabel | Status |
+|---|---|---|
+| Users & Academic | `users`, `courses`, `user_courses`, `classes`, `class_students` | **Sudah ada** (migration tersedia), dengan perubahan kecil di §14 |
+| Material & RAG | `materials`, `topics`, `material_segments`, `material_chunks` | Baru |
+| AI Generation | `question_generations`, `generated_questions` | Baru |
+| Question Bank | `questions`, `question_options` | Baru |
+
+Prinsip:
+
+- **Satu tabel `users` untuk semua role**; role berupa satu kolom, tanpa tabel RBAC.
+- **Konten milik mata kuliah** (`course_id`), bukan milik satu dosen. Dosen mengaksesnya jika ada barisnya di `user_courses`.
+- **Topik di level mata kuliah.** Hubungan materi ↔ topik terbentuk lewat `material_segments`.
+- **Soal hasil AI dipisah dari bank soal.** Kandidat hidup di `generated_questions`; hanya yang diterima dosen disalin ke `questions`.
+- **Embedding di PostgreSQL** (`material_chunks.embedding`), tanpa vector database terpisah.
+- **Hard delete** dengan perilaku `ON DELETE` yang eksplisit (§11).
+- **Tidak ada tabel untuk fitur yang ditunda** (§13).
+
+---
+
+## 2. Rekonsiliasi: desain v1 vs kode vs keputusan final
+
+Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputuskan; yang berlaku adalah kolom **Final**.
+
+| # | Topik | Desain v1 | Kode saat ini | **Final** |
+|---|---|---|---|---|
+| 1 | Tipe primary key | `BIGINT identity` | **`UUID`** (commit `0da955f`, semua migration) | **UUID**, dibuat aplikasi (`uuid.uuid4`). Mengubah ke BIGINT berarti menulis ulang semua migration dan relasi tanpa manfaat nyata |
+| 2 | Enum | PostgreSQL native `ENUM` | `Enum(native_enum=False)` → `VARCHAR` | **VARCHAR** + validasi SQLAlchemy/Pydantic. Menambah nilai tidak perlu `ALTER TYPE` |
+| 3 | Penugasan dosen–matkul | `course_lecturers` | `user_courses` | **`user_courses`** |
+| 4 | Dosen pengajar kelas | `classes.course_id` + `class_lecturers` (M:N) | `classes.user_course_id` (satu dosen per kelas) | **`classes.user_course_id`**; tabel `class_lecturers` dihapus |
+| 5 | Kolom user | `password_hash`, `full_name`, `identity_number`, `department`, `last_login_at` | `hashed_password`, `name`, `nip`, `nrp`, `must_change_password` | **Nama kolom kode dipertahankan.** `department` dan `last_login_at` tidak dipakai di MVP |
+| 6 | `users.is_active` | Ada | Tidak ada | **Tambah** (migration) |
+| 7 | Atribut course | `code`, `name`, `description` | + `credits`, `category`, `delivery_type` | **Kode dipertahankan** |
+| 8 | Atribut class | `name`, `academic_year` (`YYYY/YYYY`), `semester` | `class_index`, `name`, `academic_year` (int), `term`, `status`, jadwal, ruang | **Kode dipertahankan** |
+| 9 | Primary key tabel penghubung | Composite PK | `id` UUID + unique index | **`id` + unique index** (seragam dengan kode) |
+| 10 | `refresh_tokens` | Ada | — | **Dihapus** (tanpa refresh token) |
+| 11 | Tabel junction generasi (`question_generation_materials/_topics/_chunks`) | 3 tabel | — | **Dihapus**; diganti kolom JSONB `params` dan `context` di `question_generations` |
+| 12 | Tabel ujian (5 tabel) | Dirancang | — | **Dikeluarkan dari dokumen ini**; ditunda (§13) |
+| 13 | `questions.status` (`archived`), `questions.points` | Ada, untuk ujian | — | **Dihapus**; baru relevan saat fitur ujian dikerjakan |
+| 14 | Lokasi file materi | Kolom `storage_key`, `extracted_storage_key` | — | **Tanpa kolom**; path diturunkan dari konvensi (§10) |
+| 15 | Status materi | `pending → extracting → segmenting → embedding → ready` | — | Ditambah tahap **`chunking`** agar sesuai alur proposal dan memudahkan diagnosa |
+| 16 | Kepemilikan konten | Milik mata kuliah (asumsi A1) | — | **Milik mata kuliah** (asumsi A-05, belum dikonfirmasi) |
+| 17 | Normalisasi email | Wajib lowercase | Tidak | **Wajib lowercase** (schema + CHECK) |
+| 18 | Unique `classes` | `(course_id, academic_year, semester, name)` | `(user_course_id, class_index)` **tanpa periode** | **`(user_course_id, academic_year, term, class_index)`**. Aturan lama membuat satu dosen tidak bisa mengajar "Kelas A" yang sama di semester berikutnya |
+
+---
+
+## 3. Konvensi
+
+| Elemen | Aturan | Contoh |
+|---|---|---|
+| Tabel | `snake_case`, plural | `users`, `material_chunks` |
+| Tabel penghubung | `<owner>_<child plural>` | `user_courses`, `class_students` |
+| Kolom | `snake_case`, deskriptif | `original_filename`, `file_size_bytes` |
+| Primary key | `id uuid`, dibuat aplikasi | |
+| Foreign key | `<referenced_singular>_id` | `course_id`, `material_segment_id` |
+| FK dengan peran | `<peran>_<referenced_singular>_id` | `uploaded_by_user_id`, `requested_by_user_id`, `reviewed_by_user_id`, `created_by_user_id` |
+| Boolean | awalan `is_` | `is_active`, `is_correct`, `is_edited` |
+| Timestamp | `TIMESTAMPTZ`, akhiran `_at` | `created_at`, `started_at` |
+| Status proses | kolom `status` | `materials.status`, `question_generations.status` |
+| Urutan | `position` (integer, mulai 1) | `material_segments.position` |
+| Enum | VARCHAR; nilai `snake_case` Inggris | `multiple_choice` |
+| Index | `ix_<table>_<kolom>`; unik: `ux_<table>_<kolom>` | `ix_questions_course_type_difficulty` |
+
+- Nama tabel/kolom/nilai enum memakai **bahasa Inggris**. Label UI berbahasa Indonesia dipetakan di frontend (`multiple_choice` → "Pilihan Ganda", `odd` → "Ganjil").
+- `created_at` dan `updated_at` ada pada semua tabel entitas (`updated_at` diisi `onupdate=func.now()`). Pengecualian: `question_generations` (memakai `created_at`/`started_at`/`completed_at`) dan `question_options` (anak murni).
+- Semua timestamp disimpan UTC; ditampilkan WIB di frontend.
+
+---
+
+## 4. Daftar tabel
+
+| # | Tabel | Fungsi | Status |
+|---|---|---|---|
+| 1 | `users` | Akun semua role | Ada (+`is_active`) |
+| 2 | `courses` | Master mata kuliah | Ada |
+| 3 | `user_courses` | Penugasan dosen ke mata kuliah; dasar hak akses konten | Ada |
+| 4 | `classes` | Kelas: satu dosen + satu mata kuliah + satu periode | Ada (ubah unique) |
+| 5 | `class_students` | Mahasiswa peserta kelas | Ada (belum ada endpoint) |
+| 6 | `materials` | Metadata file materi + status pemrosesan | Baru |
+| 7 | `topics` | Topik pembelajaran per mata kuliah | Baru |
+| 8 | `material_segments` | Bagian materi yang dipetakan ke satu topik | Baru |
+| 9 | `material_chunks` | Potongan teks + embedding + statistik pemakaian | Baru |
+| 10 | `question_generations` | Satu permintaan generasi: parameter, status, metadata LLM, jejak RAG | Baru |
+| 11 | `generated_questions` | Kandidat soal hasil LLM + keputusan review | Baru |
+| 12 | `questions` | Bank soal (soal final, manual atau hasil AI yang diterima) | Baru |
+| 13 | `question_options` | Opsi soal pilihan ganda | Baru |
+
+---
+
+## 5. Struktur tabel
+
+Keterangan: **PK** primary key · **FK** foreign key · **UQ** unique. "Null" menunjukkan apakah kolom boleh NULL. Tipe `uuid` selalu dibuat aplikasi.
+
+### 5.1 `users` *(ada; `is_active` baru)*
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `uuid` PK | | | |
+| `email` | `varchar` UQ | NOT NULL | | Login. Huruf kecil (CHECK) |
+| `hashed_password` | `varchar` | NOT NULL | | Argon2 (`pwdlib`) |
+| `name` | `varchar` | NOT NULL | | |
+| `role` | `varchar(20)` | NOT NULL | | `admin` / `lecturer` / `student` |
+| `nip` | `varchar` | NULL | | Dosen. Unik jika terisi |
+| `nrp` | `varchar` | NULL | | Mahasiswa. Unik jika terisi |
+| `is_active` | `boolean` | NOT NULL | `true` | **Baru.** Nonaktif → ditolak di semua endpoint |
+| `must_change_password` | `boolean` | NOT NULL | `true` | Password awal = NIP/NRP; wajib diganti pada login pertama |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
+
+Akun admin hanya dibuat lewat seed/skrip, tidak lewat API (sudah demikian di `UserCreate`).
+
+### 5.2 `courses` *(ada)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `code` | `varchar` UQ | NOT NULL | Kode mata kuliah |
+| `name` | `varchar` | NOT NULL | |
+| `description` | `varchar` | NULL | |
+| `credits` | `integer` | NOT NULL | SKS |
+| `category` | `varchar(10)` | NOT NULL | `MW`, `MPP`, `MPI`, `MPK`, `MBKM` |
+| `delivery_type` | `varchar(20)` | NOT NULL | `theoretical`, `practicum`, `workshop` |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
+
+### 5.3 `user_courses` *(ada)*
+
+Penugasan dosen ke mata kuliah. **Dasar hak akses**: dosen hanya boleh mengakses konten mata kuliah yang ada di tabel ini.
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `user_id` | `uuid` FK → `users.id` | NOT NULL | Harus `role = lecturer` (aplikasi) |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
+
+Unique `(user_id, course_id)`.
+
+### 5.4 `classes` *(ada; unique diubah)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `user_course_id` | `uuid` FK → `user_courses.id` | NOT NULL | Menentukan dosen **dan** mata kuliah kelas ini |
+| `class_index` | `integer` | NOT NULL | 0 = A, 1 = B, … |
+| `name` | `varchar` | NOT NULL | Dibentuk otomatis: "{mata kuliah} - Class {A..}" |
+| `academic_year` | `integer` | NOT NULL | Tahun mulai, mis. `2026` |
+| `term` | `varchar(20)` | NOT NULL | `odd`, `even`, `odd_short`, `even_short` |
+| `status` | `varchar(20)` | NOT NULL | `active` (default) / `completed` |
+| `schedule_day` | `varchar` | NULL | |
+| `schedule_start_time`, `schedule_end_time` | `time` | NULL | |
+| `room` | `varchar` | NULL | |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
+
+Unique final `(user_course_id, academic_year, term, class_index)`.
+
+### 5.5 `class_students` *(ada)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `class_id` | `uuid` FK → `classes.id` | NOT NULL | |
+| `user_id` | `uuid` FK → `users.id` | NOT NULL | Harus `role = student` (aplikasi) |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | Tanggal didaftarkan |
+
+Unique `(class_id, user_id)`.
+
+### 5.6 `materials` *(baru)*
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `uuid` PK | | | Juga dipakai menyusun path file (§10) |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | | Materi milik satu mata kuliah |
+| `uploaded_by_user_id` | `uuid` FK → `users.id` | NULL | | Pengunggah (NULL jika akun dihapus) |
+| `title` | `varchar(255)` | NOT NULL | | Dapat diedit dosen |
+| `description` | `text` | NULL | | |
+| `original_filename` | `varchar(255)` | NOT NULL | | Nama file saat upload |
+| `file_type` | `varchar(10)` | NOT NULL | | `pdf`, `docx`, `pptx`, `txt` |
+| `file_size_bytes` | `bigint` | NOT NULL | | CHECK > 0 |
+| `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `extracting`, `segmenting`, `chunking`, `embedding`, `ready`, `failed` |
+| `segmentation_mode` | `varchar(20)` | NULL | | `numbering` / `overview` / `full_llm` (data evaluasi) |
+| `error_message` | `text` | NULL | | Alasan jika `failed` |
+| `processed_at` | `timestamptz` | NULL | | Saat `ready` |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
+
+"Edit materi" = ubah `title`/`description`. Mengganti file = hapus + upload ulang. Memproses ulang = menghapus segmen materi lalu status kembali `pending` (§12.2).
+
+Format `.ppt` (lama) tidak didukung; hanya `pptx`.
+
+### 5.7 `topics` *(baru)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | |
+| `name` | `varchar(255)` | NOT NULL | Unik per mata kuliah, tanpa membedakan huruf besar/kecil |
+| `description` | `text` | NULL | Ringkasan (dari LLM atau dosen) |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
+
+Unique `(course_id, lower(name))`. Ketiga mode segmentasi menghasilkan pasangan *(nama topik, rentang elemen)*; nama dicocokkan dengan topik yang sudah ada (case-insensitive) sebelum membuat topik baru.
+
+### 5.8 `material_segments` *(baru)*
+
+Hasil segmentasi: satu bagian materi untuk satu topik. Inilah penghubung M:N antara materi dan topik, sekaligus tempat koreksi dosen.
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `material_id` | `uuid` FK → `materials.id` | NOT NULL | |
+| `topic_id` | `uuid` FK → `topics.id` | NULL | NULL = belum terklasifikasi atau topiknya dihapus |
+| `position` | `integer` | NOT NULL | Urutan dalam materi (≥ 1) |
+| `heading` | `text` | NULL | Judul bagian asli di dokumen |
+| `start_element_index`, `end_element_index` | `integer` | NOT NULL | Rentang elemen di `elements.json` (inklusif) |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | `updated_at` berubah saat dosen mengoreksi |
+
+Unique `(material_id, position)`.
+
+### 5.9 `material_chunks` *(baru)*
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `uuid` PK | | | |
+| `material_segment_id` | `uuid` FK → `material_segments.id` | NOT NULL | | Topik dan materi chunk **diturunkan** lewat segmen |
+| `position` | `integer` | NOT NULL | | Urutan dalam segmen (≥ 1) |
+| `content` | `text` | NOT NULL | | |
+| `token_count` | `integer` | NOT NULL | | **Estimasi** (karakter / 4); CHECK > 0 |
+| `page_number` | `integer` | NULL | | Halaman PDF / nomor slide awal |
+| `embedding` | `vector(768)` | NULL | | NULL sebelum tahap `embedding`. Dimensi mengikuti model (asumsi A-04) |
+| `used_count` | `integer` | NOT NULL | `0` | Bertambah ketika soal dari chunk ini **diterima** dosen |
+| `last_used_at` | `timestamptz` | NULL | | |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
+
+Unique `(material_segment_id, position)`.
+
+### 5.10 `question_generations` *(baru)*
+
+Satu baris = satu permintaan generasi sekaligus jejak eksperimen. Memakai satu tipe soal dan satu tingkat kesulitan per permintaan (asumsi A-06).
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `uuid` PK | | | |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | | |
+| `requested_by_user_id` | `uuid` FK → `users.id` | NULL | | Dosen peminta |
+| `question_type` | `varchar(20)` | NOT NULL | | `multiple_choice`, `true_false`, `short_answer`, `essay` |
+| `difficulty` | `varchar(10)` | NOT NULL | | `easy`, `medium`, `hard` |
+| `bloom_level` | `varchar(20)` | NULL | | `remember` … `create` (opsional) |
+| `question_count` | `smallint` | NOT NULL | | CHECK 1–20 |
+| `retrieval_mode` | `varchar(20)` | NOT NULL | `'topic_vector'` | `topic` atau `topic_vector` (variabel eksperimen Bab 4) |
+| `params` | `jsonb` | NOT NULL | | `{"topic_ids":[…], "material_ids":[…] \| null, "extra_instruction": "…" \| null}`; `topic_ids` minimal satu |
+| `context` | `jsonb` | NULL | | `[{"chunk_id":"…","position":1,"score":0.83}, …]`, chunk yang benar-benar masuk prompt. `score` null untuk mode `topic` |
+| `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `processing`, `completed`, `failed` |
+| `llm_provider`, `llm_model` | `varchar` | NULL | | Provider dan model yang dipakai |
+| `prompt_version` | `varchar(50)` | NULL | | Versi template prompt (reproduksibilitas) |
+| `raw_output` | `text` | NULL | | Respons mentah LLM (debug dan evaluasi) |
+| `error_message` | `text` | NULL | | |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | |
+| `started_at`, `completed_at` | `timestamptz` | NULL | | Selisihnya = waktu respons (kebutuhan non-fungsional kinerja) |
+
+JSONB dipilih menggantikan tiga tabel junction karena `params` dan `context` hanya dibaca utuh (riwayat, evaluasi), tidak pernah di-join. Konsekuensi: jika chunk atau topik dihapus, id di JSON menjadi yatim (tidak ada FK); dapat diterima karena hanya berfungsi sebagai catatan sejarah.
+
+### 5.11 `generated_questions` *(baru)*
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `uuid` PK | | | |
+| `question_generation_id` | `uuid` FK → `question_generations.id` | NOT NULL | | |
+| `topic_id` | `uuid` FK → `topics.id` | NULL | | Topik konteks kandidat |
+| `question_id` | `uuid` FK → `questions.id` UQ | NULL | | Diisi saat diterima (relasi 1 : 0..1) |
+| `reviewed_by_user_id` | `uuid` FK → `users.id` | NULL | | |
+| `position` | `smallint` | NOT NULL | | Urutan dalam satu generasi |
+| `question_text` | `text` | NOT NULL | | |
+| `options` | `jsonb` | NULL | | Khusus `multiple_choice`: `[{"position":1,"content":"…","is_correct":true}, …]` |
+| `answer_key` | `text` | NULL | | Semantik sama dengan `questions.answer_key` |
+| `explanation` | `text` | NULL | | |
+| `rubric` | `text` | NULL | | Khusus esai |
+| `review_status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `accepted`, `rejected` |
+| `is_edited` | `boolean` | NOT NULL | `false` | `true` jika dosen mengedit sebelum menerima (metrik evaluasi) |
+| `reviewed_at` | `timestamptz` | NULL | | |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
+
+Unique `(question_generation_id, position)`. Tipe, kesulitan, dan Bloom level kandidat dibaca dari `question_generations` (tidak diduplikasi). `options` berupa JSONB karena ini data staging yang mengikuti keluaran LLM dan dibaca/diedit utuh di layar review; setelah diterima dinormalisasi ke `question_options`.
+
+### 5.12 `questions` *(baru)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | Bank soal per mata kuliah |
+| `topic_id` | `uuid` FK → `topics.id` | NULL | NULL jika belum diklasifikasi atau topiknya dihapus |
+| `material_id` | `uuid` FK → `materials.id` | NULL | Materi acuan (opsional) |
+| `created_by_user_id` | `uuid` FK → `users.id` | NULL | Pembuat, atau dosen yang menerima kandidat AI |
+| `question_type` | `varchar(20)` | NOT NULL | |
+| `difficulty` | `varchar(10)` | NOT NULL | |
+| `bloom_level` | `varchar(20)` | NULL | |
+| `question_text` | `text` | NOT NULL | |
+| `answer_key` | `text` | NULL | Aturan per tipe di bawah |
+| `explanation` | `text` | NULL | Pembahasan |
+| `rubric` | `text` | NULL | Khusus esai |
+| `source` | `varchar(10)` | NOT NULL | `ai` / `manual`. Tetap `ai` walau diedit setelah diterima |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
+
+Semantik per tipe (dijaga CHECK, §9):
+
+| Tipe | `question_options` | `answer_key` | `rubric` |
+|---|---|---|---|
+| `multiple_choice` | ≥ 2 opsi, tepat 1 `is_correct` | `NULL` | `NULL` |
+| `true_false` | tidak ada | `'true'` / `'false'` | `NULL` |
+| `short_answer` | tidak ada | jawaban singkat (kata, frasa, angka, simbol) | `NULL` |
+| `essay` | tidak ada | jawaban model (opsional) | rubrik (opsional) |
+
+### 5.13 `question_options` *(baru)*
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `uuid` PK | | | |
+| `question_id` | `uuid` FK → `questions.id` | NOT NULL | | |
+| `position` | `smallint` | NOT NULL | | Label A/B/C… diturunkan dari posisi, tidak disimpan |
+| `content` | `text` | NOT NULL | | |
+| `is_correct` | `boolean` | NOT NULL | `false` | |
+
+Unique `(question_id, position)`.
+
+---
+
+## 6. Relasi dan cardinality
+
+```text
+users ─┬─< user_courses >─ courses ─┬─< materials ─< material_segments >─ topics
+       │         │                  │                     └─< material_chunks
+       │         └─< classes ─< class_students >─ users   ├─< topics
+       │                                                  ├─< question_generations ─< generated_questions ─o─ questions
+       │                                                  └─< questions ─< question_options
+```
+
+`─<` satu-ke-banyak · `>─` banyak-ke-satu · `─o─` satu-ke-nol-atau-satu.
+
+| Relasi | Cardinality | Melalui | Catatan |
+|---|---|---|---|
+| users (lecturer) – courses | M : N | `user_courses` | Satu dosen mengampu banyak mata kuliah; satu mata kuliah dapat diampu beberapa dosen |
+| user_courses – classes | 1 : N | `classes.user_course_id` | Satu kelas = satu dosen untuk satu mata kuliah. Satu penugasan dapat punya banyak kelas/periode |
+| users (student) – classes | M : N | `class_students` | |
+| courses – materials | 1 : N | `materials.course_id` | |
+| courses – topics | 1 : N | `topics.course_id` | |
+| materials – topics | M : N | `material_segments` | Satu materi banyak topik; satu topik bisa dari banyak materi |
+| materials – material_segments | 1 : N | `material_segments.material_id` | |
+| topics – material_segments | 1 : N (opsional) | `material_segments.topic_id` | |
+| material_segments – material_chunks | 1 : N | `material_chunks.material_segment_id` | |
+| courses – question_generations | 1 : N | `question_generations.course_id` | |
+| question_generations – generated_questions | 1 : N | `generated_questions.question_generation_id` | |
+| generated_questions – questions | 1 : 0..1 | `generated_questions.question_id` (UQ) | Kandidat diterima → tepat satu soal bank |
+| courses / topics / materials – questions | 1 : N | `questions.course_id/topic_id/material_id` | `topic_id`, `material_id` opsional |
+| questions – question_options | 1 : N | `question_options.question_id` | Hanya pilihan ganda |
+
+---
+
+## 7. Normalisasi dan denormalisasi
+
+**3NF** terpenuhi. Contoh keputusan yang menjaganya:
+
+- `material_chunks` tidak menyimpan `topic_id`/`material_id` (ditentukan `material_segment_id`). Koreksi topik cukup mengubah satu baris segmen.
+- `generated_questions` tidak menyimpan tipe/kesulitan (ditentukan oleh `question_generation_id`).
+- Label opsi A/B/C tidak disimpan (ditentukan `position`).
+
+**Kolom turunan yang sengaja tidak disimpan** (berbeda dari ERD proposal): `materials.topic_count`, `topics.excerpt_count`, `topics.question_count`. Hitung dengan query (`COUNT(DISTINCT topic_id)`, dll.). Skala ratusan hingga ribuan baris per mata kuliah membuat agregasi murah.
+
+**Denormalisasi yang dipertahankan:**
+
+| Kolom | Alasan |
+|---|---|
+| `material_chunks.used_count`, `last_used_at` | Dipakai langsung di hot path retrieval (`ORDER BY used_count, last_used_at NULLS FIRST`) dan merupakan bagian eksplisit metode penelitian (proposal 3.2.3). Diperbarui dalam transaksi yang sama dengan penerimaan kandidat |
+| `questions.material_id`, `questions.topic_id` | Filter bank soal per materi/topik tanpa join 4 tabel |
+| `questions.source` | Tetap benar walaupun riwayat generasi dihapus |
+| `question_generations.params`, `context`, `generated_questions.options` (JSONB) | Data riwayat/staging yang tidak di-join dan dibaca utuh |
+
+---
+
+## 8. Strategi indexing
+
+PostgreSQL tidak membuat index otomatis untuk FK. Setiap FK yang dipakai join/filter atau pemeriksaan `ON DELETE` diberi index, kecuali sudah tercakup sebagai kolom pertama index lain.
+
+| Tabel | Index | Jenis | Untuk |
+|---|---|---|---|
+| `users` | `email` | UNIQUE (ada) | Login |
+| `users` | `nip`, `nrp` | UNIQUE parsial `WHERE … IS NOT NULL` (baru) | Mencegah duplikasi identitas |
+| `users` | `role` | B-tree | Daftar dosen/mahasiswa |
+| `courses` | `code` | UNIQUE (ada) | |
+| `user_courses` | `(user_id, course_id)` | UNIQUE (ada) | **Cek akses dosen**, "Mata Kuliah Saya" |
+| `user_courses` | `course_id` | B-tree | Daftar dosen per mata kuliah, cascade |
+| `classes` | `(user_course_id, academic_year, term, class_index)` | UNIQUE (ubah) | |
+| `classes` | `(academic_year, term)` | B-tree | Filter periode |
+| `class_students` | `(class_id, user_id)` | UNIQUE (ada) | |
+| `class_students` | `user_id` | B-tree | "Kelas Saya" mahasiswa |
+| `materials` | `(course_id, created_at)` | B-tree | Daftar materi terbaru |
+| `materials` | `status` | B-tree | Pemulihan saat startup (SYSTEM_ARCHITECTURE, bagian Background Processing) |
+| `topics` | `(course_id, lower(name))` | UNIQUE ekspresi | Pencocokan topik, cegah duplikat |
+| `material_segments` | `(material_id, position)` | UNIQUE | Struktur materi |
+| `material_segments` | `topic_id` | B-tree | **Retrieval per topik** |
+| `material_chunks` | `(material_segment_id, position)` | UNIQUE | |
+| `material_chunks` | `embedding` | **HNSW** `vector_cosine_ops` | Similarity search (§10.2) |
+| `question_generations` | `(course_id, created_at)`, `status` | B-tree | Riwayat dan pemulihan startup |
+| `generated_questions` | `(question_generation_id, position)` | UNIQUE | Layar review |
+| `generated_questions` | `question_id` | UNIQUE | 1 : 0..1 |
+| `generated_questions` | `topic_id` | B-tree | FK |
+| `questions` | `(course_id, question_type, difficulty)` | B-tree | **Filter bank soal** |
+| `questions` | `topic_id`, `material_id` | B-tree | Filter, FK |
+| `question_options` | `(question_id, position)` | UNIQUE | |
+| `question_options` | `(question_id) WHERE is_correct` | UNIQUE parsial | Maksimal satu jawaban benar |
+
+Pencarian teks soal: mulai dengan `ILIKE`. Tambahkan `pg_trgm` + GIN hanya jika terbukti lambat (`EXPLAIN ANALYZE`). Jangan menambah index lain tanpa bukti.
+
+---
+
+## 9. CHECK constraint dan aturan integritas
+
+### 9.1 CHECK constraint (ditulis eksplisit di migration; tidak terlihat di DBML)
+
+| Tabel | Constraint |
+|---|---|
+| `users` | `email = lower(email)`; `role <> 'lecturer' OR nip IS NOT NULL`; `role <> 'student' OR nrp IS NOT NULL` |
+| `materials` | `file_size_bytes > 0` |
+| `material_segments` | `position >= 1`; `end_element_index >= start_element_index` |
+| `material_chunks` | `position >= 1`; `token_count > 0`; `used_count >= 0` |
+| `question_generations` | `question_count BETWEEN 1 AND 20` |
+| `questions` | `ck_questions_answer_key_by_type`; `question_type = 'essay' OR rubric IS NULL` |
+
+```sql
+-- ck_questions_answer_key_by_type
+(question_type = 'multiple_choice' AND answer_key IS NULL)
+OR (question_type = 'true_false'   AND answer_key IN ('true', 'false'))
+OR (question_type = 'short_answer' AND answer_key IS NOT NULL)
+OR (question_type = 'essay')
+```
+
+### 9.2 Aturan lintas tabel (ditegakkan di backend, dalam satu transaksi)
+
+1. `user_courses.user_id` harus `lecturer`; `class_students.user_id` harus `student`.
+2. `material_segments.topic_id` harus milik `course_id` yang sama dengan materinya. Berlaku juga untuk topik/materi pada generasi dan soal.
+3. Soal pilihan ganda: ≥ 2 opsi dan tepat satu `is_correct`.
+4. Akses dosen: **hanya mata kuliah yang ada di `user_courses` miliknya**. Admin mengelola data master, tetapi **tidak** mengakses materi/soal (PROJECT_CONTEXT §3).
+5. Mahasiswa hanya mengakses data dirinya sendiri.
+6. Jumlah soal per generasi 1–20; `params.topic_ids` minimal satu dan semuanya milik mata kuliah tersebut.
+7. Penghapusan mata kuliah yang masih memiliki materi atau soal ditolak (`RESTRICT` → endpoint memetakan ke HTTP 409).
+
+---
+
+## 10. File storage dan pgvector
+
+### 10.1 File storage
+
+| Data | Lokasi |
+|---|---|
+| Data relasional | PostgreSQL |
+| File materi asli | Folder lokal (volume Docker): `{STORAGE_DIR}/materials/{course_id}/{material_id}/original.{ext}` |
+| Elemen hasil ekstraksi | `{STORAGE_DIR}/materials/{course_id}/{material_id}/elements.json` |
+| Teks chunk + embedding + relasi topik | PostgreSQL (`material_chunks`) |
+
+Path **diturunkan** dari `course_id`, `material_id`, dan `file_type`, sehingga tidak ada kolom path di `materials`. `storage.py` hanya berisi `save_file`, `read_file`, `delete_material_dir`.
+
+Konsistensi file ↔ database (tidak satu transaksi):
+
+- **Upload:** buat `material_id` di aplikasi → simpan file → `INSERT materials`. Jika insert gagal, hapus file.
+- **Hapus:** `DELETE materials` (commit) → hapus folder. Jika penghapusan folder gagal, tersisa file yatim yang aman.
+
+### 10.2 pgvector
+
+- Ekstensi `vector` dan kolom `material_chunks.embedding vector(768)` dibuat di migration milestone embedding (DEVELOPMENT_PLAN M8). Kolom boleh NULL sehingga pipeline dan retrieval mode `topic` tetap bekerja tanpa embedding.
+- Dimensi **768** adalah asumsi (A-04) berdasarkan provider default (Gemini embedding dengan dimensi output dikonfigurasi). Tetapkan **sebelum** migration pertama; mengubahnya setelah ada data berarti embed ulang seluruh chunk. Batas HNSW pgvector adalah 2.000 dimensi.
+- Index:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE INDEX ix_material_chunks_embedding_hnsw
+  ON material_chunks USING hnsw (embedding vector_cosine_ops);
+```
+
+- Karena retrieval selalu difilter per topik (himpunan kecil), PostgreSQL sering memilih scan biasa yang hasilnya exact. Index HNSW tetap disiapkan untuk pencarian lintas topik.
+- Image Docker harus `pgvector/pgvector:pg16` (lihat §14 tentang kompatibilitas volume).
+
+### 10.3 Strategi retrieval yang didukung skema
+
+Detail algoritma ada di SYSTEM_ARCHITECTURE, bagian RAG Pipeline. Ringkas:
+
+1. **`topic`**: chunk dari segmen yang `topic_id`-nya dipilih, diurutkan `used_count ASC, last_used_at ASC NULLS FIRST, random()`.
+2. **`topic_vector`**: dalam himpunan topik yang sama, ambil kandidat teratas berdasar `embedding <=> :query`, lalu pilih yang paling jarang dipakai.
+
+```sql
+-- mode topic
+SELECT c.*
+FROM material_chunks c
+JOIN material_segments s ON s.id = c.material_segment_id
+WHERE s.topic_id = ANY(:topic_ids)
+  AND (:material_ids IS NULL OR s.material_id = ANY(:material_ids))
+ORDER BY c.used_count ASC, c.last_used_at ASC NULLS FIRST, random()
+LIMIT :k;
+```
+
+---
+
+## 11. Hard delete dan referential integrity
+
+Tidak ada `deleted_at`/`is_deleted`. `is_active` pada user adalah status bisnis, bukan soft delete.
+
+- **CASCADE**: data turunan yang tak bermakna tanpa induk (komposisi).
+- **RESTRICT**: aset utama yang tidak boleh hilang diam-diam (materi dan bank soal pada mata kuliah).
+- **SET NULL**: atribusi dan referensi opsional.
+
+| FK | ON DELETE | Alasan |
+|---|---|---|
+| `user_courses.user_id`, `.course_id` | CASCADE | Penugasan hilang bersama salah satu pihak *(sudah di migration)* |
+| `classes.user_course_id` | CASCADE | Kelas bergantung pada penugasan *(sudah)* |
+| `class_students.class_id`, `.user_id` | CASCADE | Keanggotaan *(sudah)* |
+| `materials.course_id` | **RESTRICT** | Hapus mata kuliah tidak boleh menghilangkan materi |
+| `materials.uploaded_by_user_id` | SET NULL | Materi milik mata kuliah |
+| `topics.course_id` | CASCADE | Topik tak berarti tanpa mata kuliah (mata kuliah baru dapat dihapus jika materi dan soalnya sudah kosong) |
+| `material_segments.material_id` | CASCADE | Komposisi materi |
+| `material_segments.topic_id` | SET NULL | Hapus topik → segmen "belum terklasifikasi" |
+| `material_chunks.material_segment_id` | CASCADE | Komposisi |
+| `question_generations.course_id` | CASCADE | Riwayat ikut hilang bersama mata kuliah |
+| `question_generations.requested_by_user_id` | SET NULL | Atribusi |
+| `generated_questions.question_generation_id` | CASCADE | Kandidat milik generasi |
+| `generated_questions.topic_id`, `.reviewed_by_user_id` | SET NULL | |
+| `generated_questions.question_id` | SET NULL | Hapus soal bank tidak menghapus catatan penerimaan |
+| `questions.course_id` | **RESTRICT** | Bank soal adalah aset utama |
+| `questions.topic_id`, `.material_id`, `.created_by_user_id` | SET NULL | Soal tetap valid tanpa topik/materi/pembuat |
+| `question_options.question_id` | CASCADE | Komposisi |
+
+Konsekuensi per entitas:
+
+| Dihapus | Ikut terhapus | Diblokir jika | Menjadi NULL |
+|---|---|---|---|
+| User (dosen) | `user_courses` → `classes` → `class_students` | — | `uploaded_by`, `created_by`, `requested_by`, `reviewed_by` |
+| User (mahasiswa) | `class_students` | — | — |
+| Course | `user_courses`, kelas, topik, riwayat generasi | masih ada materi atau soal | — |
+| Material | segmen → chunk | — | `questions.material_id` |
+| Topic | — | — | `material_segments.topic_id`, `questions.topic_id`, `generated_questions.topic_id` |
+| Question generation | kandidat | — | — (soal bank yang sudah diterima tetap ada) |
+| Question | opsi | — | `generated_questions.question_id` |
+
+> **Perhatian:** menghapus `user_courses` (mencabut penugasan dosen) ikut menghapus **kelas** dosen tersebut dan keanggotaan mahasiswanya, tetapi tidak menghapus materi/soal (milik mata kuliah). UI wajib menampilkan *confirmation modal* yang menyebut dampak ini, begitu pula saat menghapus materi (chunk dan jejak RAG hilang).
+
+---
+
+## 12. Contoh alur data
+
+Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut efek ke database.
+
+### 12.1 Admin menyiapkan data akademik
+
+1. `INSERT users` (dosen: `role='lecturer'`, `nip`; mahasiswa: `role='student'`, `nrp`; password awal = NIP/NRP, `must_change_password=true`).
+2. `INSERT courses` → `INSERT user_courses (user_id, course_id)`.
+3. `INSERT classes (user_course_id, class_index, academic_year, term, …)` → `INSERT class_students` (banyak baris).
+
+### 12.2 Upload dan pemrosesan materi
+
+1. API: simpan file → `INSERT materials (status='pending')` → jadwalkan background task.
+2. Task: `status='extracting'` → tulis `elements.json`.
+3. `status='segmenting'` → tentukan mode → untuk tiap segmen, dalam satu transaksi: cari/buat `topics` (`course_id`, `lower(name)`), `INSERT material_segments`.
+4. `status='chunking'` → `INSERT material_chunks` (embedding NULL).
+5. `status='embedding'` → `UPDATE material_chunks SET embedding=…` per batch.
+6. `status='ready'`, `segmentation_mode`, `processed_at`.
+7. Gagal di tahap mana pun → `status='failed'`, `error_message`.
+8. **Koreksi dosen:** pindah segmen = `UPDATE material_segments SET topic_id=:t`; ganti nama = `UPDATE topics SET name`.
+9. **Proses ulang:** `DELETE material_segments WHERE material_id=:m` (chunk ikut terhapus), `status='pending'`, jadwalkan ulang. Topik yang menjadi kosong tidak dihapus otomatis.
+
+### 12.3 Generasi dan review
+
+1. `INSERT question_generations (status='pending', params, …)` → background task.
+2. Task: `status='processing', started_at` → retrieval → `context` diisi → panggil LLM → `raw_output` → `INSERT generated_questions` (N baris, `review_status='pending'`) → `status='completed', completed_at`.
+3. Dosen: **edit** (`is_edited=true`), **tolak** (`review_status='rejected'`), atau **terima**, dalam satu transaksi:
+   - `INSERT questions (source='ai', course_id, topic_id, material_id, …)` + `INSERT question_options` dari `generated_questions.options`;
+   - `UPDATE generated_questions SET review_status='accepted', question_id=:id, reviewed_at, reviewed_by_user_id`;
+   - `UPDATE material_chunks SET used_count = used_count + 1, last_used_at = now() WHERE id IN (chunk_id dari question_generations.context)`.
+
+   Catatan: `used_count` bertambah **per soal diterima**, sehingga satu generasi yang menerima 5 soal menambah 5 pada chunk konteksnya. Jika ini dianggap berlebihan, ubah menjadi sekali per generasi (keputusan implementasi, tidak mengubah skema).
+
+### 12.4 Soal manual
+
+`INSERT questions (source='manual', …)` + `INSERT question_options` bila pilihan ganda.
+
+---
+
+## 13. Fitur ditunda: tidak ada tabel
+
+Fitur berikut **ditunda dari MVP** ([`FEATURE_SCOPE.md`](FEATURE_SCOPE.md) §3), sehingga **tidak ada tabel, kolom, maupun migration** untuknya saat ini:
+
+- paket ujian (`exam_packages`, `exam_package_questions`),
+- penugasan ujian ke kelas, pengerjaan, jawaban mahasiswa (`exam_assignments`, `exam_attempts`, `exam_answers`),
+- penilaian otomatis dan penilaian esai berbantuan AI.
+
+Rancangan lengkap lima tabel tersebut (kolom, enum, CHECK, kebijakan `ON DELETE`, query nilai) tersimpan di [`archive/DATABASE_DESIGN.v1.md`](archive/DATABASE_DESIGN.v1.md) §6.19–6.23 dan §12.5. **Jangan dipakai mentah-mentah**; saat milestone ujian dimulai, rancang ulang dengan menyesuaikan konvensi final (UUID, VARCHAR enum, `id` + unique pada tabel penghubung, `user_courses`) dan perhatikan dampak ke tabel yang sudah ada:
+
+- `questions` perlu `points` dan mekanisme melindungi soal yang sudah dipakai ujian (v1: `status = archived` + `RESTRICT`);
+- soal yang sudah punya jawaban mahasiswa tidak boleh diedit isinya;
+- `classes` sudah memiliki dosen (lewat `user_course_id`), sehingga penugasan ujian ke kelas tidak membutuhkan tabel dosen tambahan.
+
+---
+
+## 14. Rencana migration
+
+Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang akan dibuat (Alembic, satu per milestone, lihat `DEVELOPMENT_PLAN.md`).
+
+| Milestone | Migration | Isi | Risiko |
+|---|---|---|---|
+| M0 | `users` | `ADD COLUMN is_active boolean NOT NULL DEFAULT true`; normalisasi email ke huruf kecil (data) + `CHECK email = lower(email)`; unique parsial `nip` dan `nrp`; CHECK identitas per role | Data lama dengan email huruf besar atau NIP/NRP ganda akan membuat migration gagal. Periksa dulu (`SELECT lower(email), count(*) … HAVING count(*) > 1`) |
+| M0/M2 | `classes` | Ganti unique `(user_course_id, class_index)` → `(user_course_id, academic_year, term, class_index)` | Longgar, tidak ada data yang melanggar |
+| M4 | `materials` | Tabel `materials` + index | — |
+| M5 | `topics`, `material_segments`, `material_chunks` | Tanpa kolom `embedding` | — |
+| M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` | — |
+| M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id` | — |
+| M8 | pgvector | `CREATE EXTENSION vector`; `ADD COLUMN embedding vector(768)`; index HNSW | Membutuhkan image Postgres berekstensi pgvector |
+
+**Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore.
+
+**Endpoint yang terdampak (kode, bukan migration):** `DELETE /courses/{id}` harus memetakan `IntegrityError` akibat `RESTRICT` menjadi HTTP 409 setelah M4 dan M6.
+
+Setiap migration diuji: `alembic upgrade head` pada database kosong, lalu `downgrade -1`, lalu `upgrade head` lagi.

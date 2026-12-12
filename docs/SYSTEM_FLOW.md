@@ -1,0 +1,256 @@
+# ExamManager — System Flow
+
+> Alur proses utama sistem (scope MVP). Komponen: [`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md). Tabel/kolom: [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md). ID fitur: [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md).
+
+## 1. Login dan otorisasi (AUTH-1..5)
+
+```mermaid
+sequenceDiagram
+    participant U as Pengguna
+    participant F as Frontend
+    participant A as API
+    participant D as PostgreSQL
+    U->>F: Isi email dan password
+    F->>A: POST /auth/login
+    A->>D: SELECT users WHERE email
+    alt tidak ada / password salah / is_active false
+        A-->>F: 401
+        F-->>U: Pesan error
+    else valid
+        A-->>F: access_token, must_change_password, user
+        F->>F: Simpan token (localStorage)
+        alt must_change_password
+            F-->>U: Halaman ganti password
+            U->>F: Password baru
+            F->>A: POST /auth/change-password
+            A->>D: UPDATE password, must_change_password=false
+        end
+        F-->>U: Redirect ke beranda sesuai role
+    end
+    Note over F,A: Request berikutnya membawa Bearer token
+    F->>A: GET endpoint terproteksi
+    A->>D: Muat user (aktif?)
+    A->>A: Cek role, lalu akses mata kuliah
+    A-->>F: 200 / 401 / 403 / 404
+```
+
+Aturan: `must_change_password = true` → semua endpoint kecuali `me` dan `change-password` membalas 403. Pemulihan sesi saat reload memakai `GET /auth/me`; 401 → kembali ke `/login`.
+
+## 2. Admin mengelola user (ADM-1..3)
+
+```mermaid
+flowchart TD
+    A[Admin buka halaman Dosen / Mahasiswa] --> B{Aksi}
+    B -->|Tambah| C["Isi nama, email, NIP atau NRP, password awal"]
+    C --> D{Validasi: email unik, NIP/NRP unik}
+    D -->|gagal| E[409 / 422, tampilkan pesan]
+    D -->|lolos| F["INSERT users role dosen/mahasiswa, must_change_password=true"]
+    B -->|Ubah| G[PATCH users]
+    B -->|Nonaktifkan| H["is_active=false, token lama langsung ditolak"]
+    B -->|Reset password| I["Password baru, must_change_password=true"]
+    B -->|Hapus| J{Konfirmasi}
+    J -->|ya| K["DELETE users, cascade ke user_courses dan class_students, atribusi created_by_user_id menjadi NULL"]
+```
+
+Penyerahan password awal ke pengguna dilakukan di luar sistem (A-09).
+
+## 3. Admin mengelola mata kuliah dan kelas (ADM-3..6)
+
+```mermaid
+flowchart TD
+    A[Admin] --> B[Buat mata kuliah: kode, nama]
+    B --> C[Tugaskan dosen: INSERT user_courses]
+    C --> D["Buat kelas untuk satu penugasan: academic_year, term, class_index"]
+    D --> E{"Unik (user_course_id, academic_year, term, class_index)?"}
+    E -->|tidak| F[409]
+    E -->|ya| G[Kelas dibuat]
+    G --> H["Tambah mahasiswa: INSERT class_students"]
+    H --> I{Mahasiswa sudah di kelas ini?}
+    I -->|ya| F
+    I -->|tidak| J[Peserta terdaftar]
+    B --> K{"Hapus mata kuliah"}
+    K -->|"ada materi atau soal"| L["Ditolak 409 (FK RESTRICT)"]
+    K -->|kosong| M["DELETE, cascade user_courses, classes, class_students"]
+```
+
+## 4. Dosen mengelola materi dan upload (MAT-1..5)
+
+```mermaid
+sequenceDiagram
+    participant U as Dosen
+    participant A as API
+    participant S as Storage
+    participant D as DB
+    U->>A: POST /courses/{id}/materials (file, judul)
+    A->>A: Cek role dan akses mata kuliah
+    A->>A: Validasi ekstensi (pdf docx pptx txt) dan ukuran
+    alt tidak valid
+        A-->>U: 422
+    else valid
+        A->>D: INSERT materials status=pending
+        A->>S: Simpan original.ext
+        A-->>U: 202 id materi
+        A->>A: add_task proses materi (Alur 5)
+    end
+    U->>A: GET /courses/{id}/materials
+    A-->>U: Daftar + status
+    U->>A: DELETE /materials/{id}
+    A->>D: DELETE materials (cascade segmen dan chunk)
+    A->>S: Hapus folder materi
+```
+
+Urutan hapus: baris DB dahulu, folder file sesudahnya; sisa file yatim dapat dibersihkan manual (DATABASE_DESIGN §10.1).
+
+## 5. Pemrosesan materi dan ekstraksi (PROC-1..4)
+
+```mermaid
+flowchart TD
+    S([Task latar dimulai]) --> A["status=extracting"]
+    A --> B[Baca file dan ekstrak elemen]
+    B --> C{Ada teks?}
+    C -->|tidak| X["failed: dokumen tidak berisi teks"]
+    C -->|ya| D[Simpan elements.json]
+    D --> E["status=segmenting → Alur 6"]
+    E --> F["status=chunking → Alur 7"]
+    F --> G["status=embedding → Alur 7"]
+    G --> H["status=ready"]
+    B -.->|exception| X
+    E -.->|exception| X
+    F -.->|exception| X
+    X --> Y["materials.status=failed, error_message terisi"]
+    Y --> Z["Dosen klik Proses ulang: segmen lama dihapus, status=pending"]
+    Z --> S
+```
+
+Frontend melakukan polling `GET /materials/{id}` hingga status `ready` atau `failed`.
+
+## 6. Segmentasi topik (TOP-1..2)
+
+```mermaid
+flowchart TD
+    A[elements.json] --> B{"Penomoran judul konsisten? (≥3 judul, ≥60% cocok)"}
+    B -->|ya| C["mode numbering: batas topik dari penomoran"]
+    B -->|tidak| D{Ada daftar topik / outline di awal?}
+    D -->|ya| E["mode overview: LLM memetakan topik ke rentang elemen"]
+    D -->|tidak| F["mode full_llm: LLM menentukan topik dan rentang"]
+    C --> G[Validasi rentang: berurutan, tidak tumpang tindih]
+    E --> G
+    F --> G
+    G -->|tidak valid| H{Sudah diulang sekali?}
+    H -->|belum| E2[Ulang panggilan LLM]
+    H -->|sudah| X[failed]
+    G -->|valid| I["Cocokkan nama dengan topics mata kuliah (case-insensitive), buat bila belum ada"]
+    I --> J["INSERT material_segments per rentang, catat segmentation_mode"]
+```
+
+Dosen kemudian dapat mengoreksi: ubah nama topik, tambah, hapus, gabung, atau pindahkan segmen ke topik lain (TOP-2).
+
+## 7. Chunking dan embedding
+
+```mermaid
+flowchart TD
+    A[Segmen] --> B["Gabungkan elemen text menjadi chunk ±300-500 token, tanpa melintasi segmen"]
+    B --> C["INSERT material_chunks (chunk_index, content, page_number, token_count)"]
+    C --> D[Batch teks chunk]
+    D --> E["llm.embed (dibatasi semaphore)"]
+    E -->|berhasil| F["UPDATE embedding"]
+    E -->|gagal setelah retry| G["Catat peringatan, materi tetap ready"]
+    F --> H[status=ready]
+    G --> H
+```
+
+Chunk bersifat permanen; tidak dibuat ulang saat generasi.
+
+## 8. Generasi soal (GEN-1..3)
+
+```mermaid
+sequenceDiagram
+    participant U as Dosen
+    participant A as API
+    participant T as Task latar
+    participant L as LLM
+    participant D as DB
+    U->>A: POST /courses/{id}/generations (topik, tipe, kesulitan, jumlah, mode retrieval, instruksi)
+    A->>A: Validasi (jumlah 1-20, topik milik mata kuliah, ada chunk)
+    A->>D: INSERT question_generations status=pending, params
+    A-->>U: 202 id
+    A->>T: add_task jalankan generasi
+    T->>D: status=processing
+    T->>T: Retrieval (Alur 9)
+    T->>D: Simpan context (chunk terpilih)
+    loop per batch maks 10 soal
+        T->>L: Prompt + konteks
+        L-->>T: JSON soal
+        T->>T: Parse dan validasi per tipe
+    end
+    T->>D: INSERT generated_questions (pending)
+    T->>D: status=completed (atau failed + error_message)
+    loop polling
+        U->>A: GET /generations/{id}
+        A-->>U: status
+    end
+```
+
+Jika tidak ada chunk pada topik terpilih, permintaan ditolak 422 sebelum membuat generasi. Kandidat yang gagal validasi dibuang; jumlah kurang dari diminta tetap `completed` dengan catatan.
+
+## 9. Retrieval RAG
+
+```mermaid
+flowchart TD
+    A["Input: topic_ids, material_ids?, question_count, retrieval_mode"] --> B["Hitung k (3 sampai 10, dibatasi anggaran token)"]
+    B --> C{retrieval_mode}
+    C -->|topic| D["Chunk dari segmen topik terpilih ORDER BY used_count, last_used_at NULLS FIRST, random LIMIT k"]
+    C -->|topic_vector| E["Embed query: nama + deskripsi topik + instruksi"]
+    E --> F{Ada chunk ber-embedding?}
+    F -->|tidak| D
+    F -->|ya| G["Top 3k by cosine di dalam topik"]
+    G --> H["Pilih k paling jarang dipakai"]
+    D --> I["Konteks: daftar chunk bernomor"]
+    H --> I
+    I --> J["Simpan ke question_generations.context"]
+```
+
+## 10. Review hasil generasi (GEN-4)
+
+```mermaid
+flowchart TD
+    A[Dosen buka hasil generasi] --> B[Daftar kandidat pending]
+    B --> C{Aksi per kandidat}
+    C -->|Edit| D["PATCH: ubah teks, opsi, kunci, pembahasan"]
+    D --> E{Validasi tipe}
+    E -->|gagal| F[422]
+    E -->|lolos| B
+    C -->|Tolak| G["review_status=rejected"]
+    C -->|Terima| H[Alur 11]
+    C -->|"Terima semua yang valid"| H
+```
+
+Kandidat hanya dapat berubah status dari `pending`; kandidat `accepted` tidak dapat diedit dari layar ini (edit lewat bank soal).
+
+## 11. Simpan ke bank soal (GEN-5, BANK-1..4)
+
+```mermaid
+sequenceDiagram
+    participant U as Dosen
+    participant A as API
+    participant D as DB
+    U->>A: POST /generated-questions/{id}/accept
+    A->>A: Cek akses mata kuliah dan status pending
+    A->>D: BEGIN
+    A->>D: INSERT questions (course_id, topic_id, source=ai, created_by_user_id)
+    A->>D: INSERT question_options (hanya multiple_choice, dari generated_questions.options)
+    A->>D: UPDATE generated_questions review_status=accepted, question_id
+    A->>D: UPDATE material_chunks used_count+1, last_used_at=now() (chunk di context)
+    A->>D: COMMIT
+    A-->>U: 200 soal
+```
+
+Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manual`), diedit, difilter (topik/tipe/kesulitan/sumber/kata kunci), dan dihapus. Hapus soal tidak menghapus kandidat asal (`generated_questions.question_id` → SET NULL).
+
+## 12. Ringkasan status
+
+| Objek | Status | Terminal |
+|---|---|---|
+| `materials` | pending, extracting, segmenting, chunking, embedding, ready, failed | ready, failed |
+| `question_generations` | pending, processing, completed, failed | completed, failed |
+| `generated_questions` (`review_status`) | pending, accepted, rejected | accepted, rejected |

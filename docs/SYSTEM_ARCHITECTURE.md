@@ -1,0 +1,350 @@
+# ExamManager — System Architecture
+
+> Arsitektur final (scope MVP). Setiap pilihan beralasan di [`PROJECT_DECISIONS.md`](PROJECT_DECISIONS.md) (ID `D-xx` dirujuk di bawah). Skema data: [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md). Alur proses: [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md).
+> Bagian bertanda **[ada]** sudah terimplementasi di repository; **[rencana]** belum.
+
+## 1. Gambaran keseluruhan
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React SPA (Vite)"] -- "HTTPS/JSON<br/>Bearer JWT" --> A
+    subgraph S["Satu mesin (Docker Compose)"]
+      A["API<br/>FastAPI (1 proses)"] --> P[("PostgreSQL 16<br/>+ pgvector")]
+      A --> F[/"Volume: file materi"/]
+      A -. "task latar<br/>BackgroundTasks" .-> A
+    end
+    A -- "HTTPS" --> L["LLM provider<br/>(generate + embedding)"]
+```
+
+Tiga container: `postgres`, `api`, `client` (nginx menyajikan build statis). Tidak ada Redis, worker, MinIO, atau Qdrant (D-06, D-08, D-09).
+
+Satu proses API menangani dua jenis beban: request–response cepat (CRUD, auth) dan tugas latar yang lama (pemrosesan materi, generasi soal). Keduanya berbagi kode dan database yang sama.
+
+## 2. Frontend
+
+**Stack (D-02):** React 19, TypeScript, Vite, React Router, Tailwind CSS 4, komponen shadcn/base-ui yang sudah ada, `axios`, `lucide-react`. `recharts` baru ditambahkan jika fitur statistik (ditunda) dikerjakan.
+
+### 2.1 Struktur **[rencana]**
+
+```text
+client/
+├─ index.html, vite.config.ts, nginx.conf (untuk image produksi)
+└─ src/
+   ├─ main.tsx, routes.tsx
+   ├─ lib/
+   │  ├─ api.ts          # instance axios + interceptor (token, 401)
+   │  ├─ auth.tsx        # AuthProvider, useAuth(), RequireAuth, RequireRole
+   │  └─ utils.ts        # cn() = clsx + tailwind-merge
+   ├─ components/ui/     # button, input, checkbox, label, + komponen yang diportasi
+   ├─ shared/            # shell dan komponen lintas fitur (RoleShell, PageHeader, Modal, …)
+   ├─ styles/            # globals.css (token warna/tipografi)
+   └─ features/
+      ├─ auth/           # halaman login, ganti password
+      ├─ admin/          # dosen, mahasiswa, mata kuliah, kelas
+      ├─ lecturer/       # dashboard, mata kuliah, kelas
+      ├─ course/         # konteks satu mata kuliah: overview, materials, topics, generation, bank
+      └─ student/        # dashboard, profil
+```
+
+Aturan: kode khusus satu fitur berada di folder fiturnya (halaman, komponen, fungsi panggilan API, tipe). `shared/` hanya untuk yang dipakai ≥ 2 fitur.
+
+### 2.2 Routing dan akses
+
+Rute mengikuti prototype Figma (UI_DESIGN §5). Pada MVP hanya rute berikut yang aktif:
+
+| Role | Rute aktif |
+|---|---|
+| Publik | `/login` |
+| Semua yang login | `/profil` (atau varian per role), halaman wajib ganti password |
+| Dosen | `/` (dashboard), `/mata-kuliah`, `/kelas`, `/kelas/:id`, `/courses/:id/{overview,materials,topics,questions,bank}` |
+| Mahasiswa | `/mahasiswa`, `/mahasiswa/profil` |
+| Admin | `/admin`, `/admin/{dosen,mahasiswa,mata-kuliah,kelas}`, `/admin/kelas/:id`, `/admin/profil` |
+
+`RequireAuth` memulihkan sesi (`GET /auth/me`) sekali saat aplikasi dimuat. `RequireRole` mengarahkan role yang salah ke beranda role-nya. **Guard frontend hanya kenyamanan; keamanan ada di API.**
+
+### 2.3 Komunikasi dengan backend
+
+- Satu instance `axios`; `baseURL` dari `VITE_API_BASE_URL` (variabel build-time).
+- Interceptor request menempelkan `Authorization: Bearer`. Interceptor response: 401 → hapus token, arahkan ke `/login`; 403 dengan kode ganti-password → arahkan ke halaman ganti password.
+- Data dimuat lewat hook sederhana per fitur (state lokal). Tanpa library state global (D-18).
+- Status proses panjang (materi, generasi): polling `GET` tiap 2–3 detik selama status bukan terminal (`ready`/`completed`/`failed`); polling berhenti saat halaman ditutup.
+- Setiap halaman data memiliki state loading, empty, error, success (UI_DESIGN §9.3).
+
+## 3. Backend
+
+**Stack (D-01, D-03):** Python 3.12, FastAPI, SQLAlchemy 2 (sinkron), Alembic, Pydantic v2 + pydantic-settings, PyJWT, `pwdlib[argon2]`, `uvicorn`. Tahap AI menambah PyMuPDF, python-docx, python-pptx, `pgvector`, dan SDK satu provider LLM.
+
+### 3.1 Struktur **[rencana]** (D-07)
+
+```text
+server/
+├─ Dockerfile, requirements.txt, alembic/, alembic.ini
+├─ tests/
+└─ app/
+   ├─ main.py          # FastAPI(), CORS, include_router, hook startup (pemulihan status)
+   ├─ config.py        # Settings (satu-satunya pembaca environment)
+   ├─ database.py      # engine, SessionLocal, Base, get_db
+   ├─ security.py      # hash password, buat/baca JWT
+   ├─ deps.py          # get_current_user, require_role, require_course_access
+   ├─ llm.py           # generate_json(), embed()       (tahap AI)
+   ├─ storage.py       # save_file(), read_file(), delete_material_dir()
+   ├─ auth/            # router, schemas
+   ├─ users/           # models, schemas, router
+   ├─ academic/        # courses, user_courses, classes, class_students (models, schemas, router)
+   ├─ materials/       # models, schemas, router, extract.py, segment.py, chunk.py, pipeline.py
+   ├─ topics/          # models, schemas, router
+   ├─ questions/       # models, schemas, router   (bank soal + options)
+   ├─ generation/      # models, schemas, router, retrieval.py, prompts.py, run.py
+   └─ seed.py
+```
+
+Struktur **[ada]** saat ini berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan dipindahkan pada M0.
+
+### 3.2 Tanggung jawab modul
+
+| Modul | Tanggung jawab | Ada logika non-CRUD? |
+|---|---|---|
+| `auth` | login, `me`, ganti password | tipis |
+| `users` | CRUD dosen/mahasiswa, aktivasi, reset password | tidak |
+| `academic` | mata kuliah, penugasan dosen, kelas, peserta kelas | tidak |
+| `materials` | upload, daftar, detail, hapus, proses ulang; **pipeline** ekstraksi → segmentasi → chunking → embedding | **ya** (`extract`, `segment`, `chunk`, `pipeline`) |
+| `topics` | daftar, koreksi (ubah nama, tambah, hapus, pindah segmen, gabung) | sedikit |
+| `questions` | bank soal: daftar+filter, CRUD manual, validasi per tipe | validasi tipe |
+| `generation` | permintaan generasi, retrieval, prompt, parsing, review (edit/terima/tolak) | **ya** |
+
+Aturan:
+
+- CRUD sederhana ditulis langsung di router dengan `Session` dari `Depends(get_db)`. Duplikasi ditangani oleh unique index dan `IntegrityError` → HTTP 409.
+- File `service`/pipeline dibuat **hanya** ketika ada logika multi-langkah (materi, generasi). Tidak ada kelas repository, factory, atau manager.
+- Dependency antar modul: `materials`, `topics`, `questions`, `generation` boleh mengimpor model `academic`; tidak sebaliknya. `generation` boleh mengimpor model `materials`, `topics`, `questions`.
+- Logika yang dipakai ≥ 2 tempat dijadikan fungsi bantu (contoh: `get_or_404`).
+
+### 3.3 Endpoint
+
+Awalan `/api/v1` (D-17). **[ada]** = sudah di kode; sisanya rencana.
+
+| Modul | Endpoint | Akses |
+|---|---|---|
+| auth | `POST /auth/login` [ada], `GET /auth/me`, `POST /auth/change-password` [ada] | publik / login |
+| users | `POST/GET/PATCH/DELETE /users`, `/users/{id}` [ada]; `POST /users/{id}/reset-password` | admin |
+| academic | `/courses` CRUD [ada]; `/courses/{id}/lecturers` assign/unassign [ada]; `/classes` CRUD [ada]; `/classes/{id}/students` list/add/remove | admin |
+| academic | `GET /me/courses`, `GET /me/classes` | dosen |
+| materials | `POST /courses/{id}/materials` (multipart → 202), `GET /courses/{id}/materials`, `GET/PATCH/DELETE /materials/{id}`, `POST /materials/{id}/reprocess` | dosen pada mata kuliah tsb |
+| topics | `GET/POST /courses/{id}/topics`, `PATCH/DELETE /topics/{id}`, `POST /topics/{id}/merge`, `PATCH /segments/{id}` (ubah `topic_id`) | dosen |
+| questions | `GET/POST /courses/{id}/questions`, `GET/PATCH/DELETE /questions/{id}` | dosen |
+| generation | `POST /courses/{id}/generations` (→ 202), `GET /courses/{id}/generations`, `GET /generations/{id}`, `PATCH /generated-questions/{id}` (edit), `POST /generated-questions/{id}/accept`, `POST /generated-questions/{id}/reject` | dosen |
+
+Endpoint debug `test-*`, `/test-job`, dan `GET /` dihapus pada M0.
+
+## 4. Authentication dan authorization (D-05)
+
+**Autentikasi.** `POST /auth/login` memverifikasi email+password (argon2) dan mengembalikan `{access_token, token_type, must_change_password, user}`. Token JWT HS256: `sub` (user id), `iat`, `exp` (8 jam). `JWT_SECRET_KEY` wajib. Setiap request terotentikasi memuat user dari DB; user tidak ada atau `is_active = false` → 401.
+
+**Wajib ganti password.** Jika `must_change_password = true`, semua endpoint selain `GET /auth/me` dan `POST /auth/change-password` membalas 403 (`PASSWORD_CHANGE_REQUIRED`). Diterapkan di dependency `get_current_user`/`require_role`, sehingga tidak bisa dilewati lewat klien.
+
+**Otorisasi (tiga lapis):**
+
+1. **Role** — `require_role(...)` per endpoint.
+2. **Akses mata kuliah** — `require_course_access(db, user, course_id)` memastikan dosen ada di `user_courses` mata kuliah tersebut (404 bila bukan, agar keberadaan tidak bocor). Endpoint yang menerima `material_id`, `topic_id`, `question_id`, dst. menurunkan `course_id` dari objeknya lalu memanggil fungsi yang sama.
+3. **Kepemilikan data diri** — mahasiswa hanya data dirinya.
+
+| Sumber daya | Admin | Dosen | Mahasiswa |
+|---|---|---|---|
+| Akun, mata kuliah, penugasan, kelas, peserta (kelola) | ✔ | — | — |
+| Mata kuliah/kelas sendiri (baca) | — | ✔ (yang ditugaskan) | — |
+| Materi, topik, generasi, bank soal | ✘ | ✔ (mata kuliah yang ditugaskan) | ✘ |
+| Profil sendiri, ganti password | ✔ | ✔ | ✔ |
+
+## 5. Database
+
+PostgreSQL 16 + pgvector; 13 tabel; UUID; hard delete; migration Alembic. Seluruh rincian di [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md). Hal yang berdampak ke arsitektur:
+
+- Konfigurasi koneksi dari `Settings.DATABASE_URL`. Session per request via `get_db`; **task latar membuka `SessionLocal()` sendiri**.
+- Migration dijalankan otomatis saat container `api` start (`alembic upgrade head`).
+- Semua state proses (status materi/generasi) ada di database sehingga dapat dipantau tanpa komponen lain.
+
+## 6. File storage (D-09)
+
+`STORAGE_DIR` (default `/data`) dimount dari Docker volume. Tata letak: `materials/{course_id}/{material_id}/original.{ext}` dan `elements.json`. Nama file pengguna **tidak** dipakai di path (dicatat di `materials.original_filename` saja), sehingga tidak ada path traversal. `storage.py`: `save_file`, `read_file`, `delete_material_dir`. Urutan operasi dan konsistensi file ↔ DB: DATABASE_DESIGN §10.1.
+
+## 7. Integrasi LLM (D-10)
+
+`app/llm.py` adalah **satu-satunya** modul yang mengimpor SDK provider.
+
+```python
+def generate_json(prompt: str, schema: type[BaseModel], *, system: str | None = None) -> BaseModel: ...
+def embed(texts: list[str]) -> list[list[float]]: ...
+```
+
+- **Output terstruktur:** meminta JSON (fitur structured output provider bila ada) dan memvalidasi dengan Pydantic. Gagal parse/validasi → satu percobaan ulang dengan pesan kesalahan → tetap gagal = generasi `failed`.
+- **Timeout** per panggilan (mis. 60 detik) dan **retry** 3 kali dengan backoff untuk error sementara (429/5xx).
+- **Konkurensi:** semua pemanggilan AI dari task latar dilindungi `threading.Semaphore(MAX_CONCURRENT_AI_TASKS)` (default 2).
+- **Konfigurasi** dari environment: `LLM_API_KEY`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`. Provider dan model dicatat ke `question_generations.llm_provider/llm_model`.
+- **Pengujian:** tes mengganti `llm.generate_json` dan `llm.embed` dengan pengganti (monkeypatch); tidak ada panggilan jaringan di tes.
+- **Prompt:** disimpan sebagai konstanta di `generation/prompts.py` dan `materials/segment.py`, berbahasa Indonesia, dengan `PROMPT_VERSION` yang ikut disimpan pada setiap generasi.
+
+## 8. Pemrosesan dokumen
+
+Dijalankan oleh `materials/pipeline.py` sebagai task latar. Tahap dan status:
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> extracting
+    extracting --> segmenting
+    segmenting --> chunking
+    chunking --> embedding
+    embedding --> ready
+    extracting --> failed
+    segmenting --> failed
+    chunking --> failed
+    embedding --> failed
+    failed --> pending : Proses ulang
+    ready --> pending : Proses ulang
+```
+
+### 8.1 Ekstraksi (`extract.py`)
+
+Menghasilkan daftar elemen terurut dan menyimpannya sebagai `elements.json`:
+
+```json
+[{"i": 0, "type": "title", "text": "1. Pendahuluan", "page": 1},
+ {"i": 1, "type": "text",  "text": "Basis data adalah ...", "page": 1}]
+```
+
+| Format | Library | Deteksi `title` |
+|---|---|---|
+| PDF | PyMuPDF | blok dengan ukuran font di atas rata-rata isi, atau bold + pendek |
+| DOCX | python-docx | paragraf bergaya `Heading N` |
+| PPTX | python-pptx | judul slide; isi slide sebagai `text`; `page` = nomor slide |
+| TXT | bawaan | baris pendek yang bernomor atau seluruhnya kapital |
+
+Bila hasil ekstraksi kosong (mis. PDF pindai) → `failed` dengan pesan "Dokumen tidak berisi teks yang dapat dibaca".
+
+### 8.2 Segmentasi topik (`segment.py`)
+
+Tiga mode dicoba berurutan; masing-masing menghasilkan daftar `(nama topik, start_index, end_index)`. Ketiganya fungsi biasa.
+
+1. **`numbering`** — elemen `title` dicek terhadap pola penomoran (`1.`, `1.1`, `BAB 1`, `I.`). Dipakai bila pola konsisten: minimal 3 title cocok dan ≥ 60 % title cocok (ambang disetel di PoC-1, notebook 01). Batas topik = title pada tingkat penomoran terdangkal yang menghasilkan ≥ 2 segmen; tingkat lebih dalam tetap di dalam segmen. Tanpa LLM untuk penentuan batas.
+2. **`overview`** — bila ada bagian daftar topik pada elemen awal (mis. "Daftar Isi", "Outline", "Pokok Bahasan", "Agenda"): daftar nama topik diekstrak, lalu LLM diminta menetapkan rentang elemen untuk tiap topik.
+3. **`full_llm`** — LLM menerima ringkasan seluruh elemen (title penuh, teks dipotong awalnya) dan menetapkan nama topik beserta rentang elemen.
+
+Mode `overview` dan `full_llm` memanggil `llm.generate_json` dengan skema `[{topic, start, end}]`. Validasi hasil: rentang berurutan, tidak tumpang tindih, dalam batas; celah digabung ke segmen sebelumnya. Dokumen yang terlalu panjang untuk satu panggilan dibagi menjadi jendela elemen dan hasilnya digabung. Jika tetap tidak valid setelah satu percobaan ulang → `failed`.
+
+Hasil disimpan: nama topik dicocokkan (case-insensitive) dengan `topics` mata kuliah; jika belum ada, dibuat. Satu baris `material_segments` per rentang. `materials.segmentation_mode` dicatat.
+
+### 8.3 Chunking (`chunk.py`)
+
+Per segmen: paragraf (`text`) digabung sampai ± 300–500 token (estimasi karakter / 4), dengan sedikit overlap, **tanpa melintasi batas segmen**. `page_number` diambil dari elemen pertama chunk. Chunk disimpan permanen; **tidak** diproses ulang saat generasi soal (perbaikan terhadap penelitian Khanza). Parameter pasti ditetapkan di PoC-1 (A-13).
+
+### 8.4 Embedding
+
+Chunk di-embed per batch lewat `llm.embed` dan disimpan di `embedding` (M8). Kegagalan embedding **tidak** membatalkan materi: status tetap `ready` dengan peringatan, dan retrieval mode `topic` tetap berjalan; mode `topic_vector` memakai hanya chunk yang sudah ber-embedding.
+
+## 9. RAG Pipeline
+
+```mermaid
+flowchart LR
+    U["Unggah materi"] --> E["Ekstraksi"] --> S["Segmentasi topik"] --> C["Chunking"] --> V["Embedding"] --> D[("material_chunks<br/>+ topik")]
+    D --> R["Retrieval<br/>(topik / topik+vektor)"] --> P["Prompt"] --> L["LLM"] --> Q["Kandidat soal"] --> H["Review dosen"] --> B[("Bank soal")]
+```
+
+Indeks (kiri) berjalan **sekali saat unggah**; generasi (kanan) memakai hasilnya berulang kali.
+
+### 9.1 Retrieval (`generation/retrieval.py`)
+
+Masukan: `topic_ids`, `material_ids?`, `question_count`, `retrieval_mode`, `extra_instruction?`. Jumlah chunk target `k` = antara 3 dan 10 menurut `question_count`, dibatasi anggaran token konteks (mis. ≈ 6.000 token). Bila beberapa topik dipilih, `k` dibagi merata.
+
+- **`topic`**: chunk dari segmen yang `topic_id` terpilih, `ORDER BY used_count ASC, last_used_at ASC NULLS FIRST, random()`, `LIMIT k`.
+- **`topic_vector`**: query dibuat dari nama + deskripsi topik (+ `extra_instruction` bila ada) lalu di-embed. Dalam topik yang sama, ambil `3k` chunk dengan kemiripan kosinus tertinggi (`embedding <=> :q`), lalu pilih `k` yang paling jarang dipakai (`used_count`, `last_used_at`). Fallback ke `topic` bila tidak ada chunk ber-embedding.
+
+Hasil dicatat ke `question_generations.context` (urutan dan skor). Untuk permintaan besar, generasi dibagi per ≤ 10 soal; tiap panggilan LLM memakai set chunk sendiri agar soal beragam.
+
+### 9.2 Prompt dan keluaran
+
+Prompt tersusun dari: peran dan kaidah penulisan soal Pusat Penilaian Pendidikan (aspek materi, konstruksi, bahasa), tipe, kesulitan, level Bloom, jumlah, konteks chunk bernomor, dan instruksi tambahan. Model **dilarang** memakai pengetahuan di luar konteks. Skema keluaran per tipe:
+
+| Tipe | Keluaran |
+|---|---|
+| `multiple_choice` | teks soal, 4 opsi (tepat satu benar), pembahasan |
+| `true_false` | pernyataan, kunci `true`/`false`, pembahasan |
+| `short_answer` | pertanyaan, jawaban **singkat** (kata/frasa/angka/simbol, validasi panjang), pembahasan |
+| `essay` | pertanyaan, jawaban model, rubrik |
+
+Setiap kandidat divalidasi (aturan per tipe di DATABASE_DESIGN §5.12) sebelum disimpan; kandidat tidak valid dibuang dan dicatat di `error_message`. Hasil di bawah jumlah yang diminta tetap `completed` dengan catatan.
+
+### 9.3 Review dan penerimaan
+
+Dosen mengedit, menolak, atau menerima kandidat. Penerimaan satu transaksi: salin ke `questions` (+ `question_options`), tautkan `question_id`, tambah `used_count` dan set `last_used_at` pada chunk dalam `context` (DATABASE_DESIGN §12.3). AI tidak pernah menulis langsung ke bank soal.
+
+## 10. Background Processing (D-06)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API (request)
+    participant T as Task latar (threadpool)
+    participant D as PostgreSQL
+    C->>A: POST /courses/{id}/materials
+    A->>D: INSERT materials (pending)
+    A-->>C: 202 {id}
+    A->>T: add_task(process_material, id)
+    T->>D: status = extracting / segmenting / ...
+    loop polling 2-3 detik
+        C->>A: GET /materials/{id}
+        A-->>C: status
+    end
+    T->>D: status = ready atau failed (+ error_message)
+```
+
+**Aturan implementasi**
+
+1. Fungsi task berupa `def` biasa (dijalankan di threadpool; tidak memblokir event loop).
+2. Task membuka `SessionLocal()` sendiri dan menutupnya di `finally`.
+3. Commit di setiap tahap agar status terlihat dan kemajuan parsial aman.
+4. Seluruh isi task dibungkus `try/except` → `status='failed'` + `error_message` + log.
+5. Pemanggilan LLM/embedding dibatasi `Semaphore(MAX_CONCURRENT_AI_TASKS)`.
+6. **Startup:** semua `materials.status IN (extracting, segmenting, chunking, embedding)` dan `question_generations.status = 'processing'` dipindah ke `failed` ("Terhenti karena server restart"). `pending` yang tertinggal juga ditandai `failed` agar dosen menekan "Proses ulang" (lebih jelas daripada otomatis diulang).
+7. Satu proses uvicorn; **jangan** `--workers N` (A-11).
+
+**Batasan dan konsekuensi**
+
+| Situasi | Perilaku |
+|---|---|
+| Server restart saat memproses | Tugas hilang; ditandai `failed`; dosen memproses ulang manual |
+| Banyak upload bersamaan | Antre di Semaphore; sisanya menunggu; tidak ada prioritas |
+| Error di tengah pipeline | `failed` + pesan; bisa diproses ulang (hapus segmen → `pending`) |
+| Rate limit provider | Retry + backoff; bila habis → `failed` |
+| Kebutuhan retry otomatis lintas restart, banyak pengguna, atau job > 10 menit rutin | Naik ke poller DB dalam proses (`FOR UPDATE SKIP LOCKED`); skema tidak berubah |
+
+## 11. Docker deployment (D-20)
+
+| Service | Image | Isi | Volume | Port (demo) |
+|---|---|---|---|---|
+| `postgres` | `pgvector/pgvector:pg16` | database | `postgres_data` | tidak dipublikasikan |
+| `api` | build `server/` | FastAPI; start: `alembic upgrade head && uvicorn app.main:app` | `storage_data` → `/data` | 8000 |
+| `client` | build `client/` (multi-stage: Node build → nginx) | file statis | — | 3000 → 80 |
+
+Development: `docker compose up postgres` saja; API dengan `uvicorn --reload`, klien dengan `pnpm dev`.
+
+Variabel environment (satu `.env`, semuanya terdokumentasi di `.env.example`):
+
+| Variabel | Fungsi |
+|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | kredensial database |
+| `DATABASE_URL` | dibentuk dari variabel di atas |
+| `JWT_SECRET_KEY` | **wajib**, aplikasi gagal start bila kosong |
+| `JWT_EXPIRE_MINUTES` | default 480 |
+| `CORS_ORIGINS` | origin klien |
+| `STORAGE_DIR`, `MAX_UPLOAD_MB` | storage dan batas unggah (default 20) |
+| `LLM_API_KEY`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM` | integrasi LLM |
+| `MAX_CONCURRENT_AI_TASKS` | default 2 |
+| `VITE_API_BASE_URL` | build-time klien |
+
+Tidak ada variabel `REDIS_*`.
+
+## 12. Keamanan, logging, pengujian
+
+- **Keamanan:** password argon2; CORS dari environment; validasi ekstensi, ukuran, dan keterbacaan file saat upload; nama file pengguna tidak masuk path; role dan akses mata kuliah diperiksa di server; frontend tidak memakai `dangerouslySetInnerHTML`; teks materi dan hasil LLM diperlakukan sebagai data tidak tepercaya (ditampilkan sebagai teks). Tidak ada pembatasan laju login pada MVP (risiko diterima).
+- **Logging:** logger standar Python ke stdout; log awal/akhir tiap tahap pipeline dengan `material_id`/`generation_id` dan durasi.
+- **Pengujian (D-21):** `pytest` + `TestClient`; LLM di-mock; prioritas auth/RBAC, akses mata kuliah, segmentasi tiga mode, retrieval, parser keluaran LLM, transaksi terima-kandidat.

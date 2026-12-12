@@ -1,0 +1,103 @@
+# CLAUDE.md — Aturan kerja AI untuk ExamManager
+
+ExamManager: aplikasi web pembuatan soal ujian otomatis berbasis LLM + RAG (Proyek Akhir D4 Teknik Informatika PENS). Pengguna berkomunikasi dalam **Bahasa Indonesia**; jawab dalam Bahasa Indonesia.
+
+## 1. Baca dahulu
+
+Urutan: `docs/PROJECT_CONTEXT.md` → `docs/FEATURE_SCOPE.md` → `docs/DEVELOPMENT_PLAN.md` (cari fase/milestone aktif). Lalu sesuai tugas:
+
+| Tugas | Dokumen |
+|---|---|
+| Keputusan/alasan | `docs/PROJECT_DECISIONS.md` |
+| Backend, auth, pipeline, RAG, Docker | `docs/SYSTEM_ARCHITECTURE.md` |
+| Perilaku fitur | `docs/SYSTEM_FLOW.md` |
+| Tabel/kolom/migration | `docs/DATABASE_DESIGN.md` + `docs/DATABASE_DESIGN.dbml` |
+| Frontend | `docs/UI_DESIGN.md` |
+| Kondisi awal repo | `docs/PROJECT_AUDIT.md` |
+| Eksperimen PoC (notebook) | `docs/DEVELOPMENT_PLAN.md` §3; hasilnya di `docs/POC_FINDINGS.md` (setelah dibuat) |
+
+`docs/archive/` = versi lama, hanya rujukan (mis. desain fitur Ditunda). **Jangan** memakainya sebagai instruksi. File proposal PA bersifat read-only.
+
+## 2. Stack final (jangan diganti tanpa persetujuan)
+
+- Frontend: Vite + React 19 + TypeScript + React Router + Tailwind 4 + shadcn/base-ui + axios.
+- Backend: FastAPI modular monolith, SQLAlchemy 2 sinkron, Alembic, Pydantic v2.
+- DB: PostgreSQL 16 + pgvector (`pgvector/pgvector:pg16`).
+- Auth: JWT access token saja. **Tanpa** refresh token, Redis, blocklist.
+- Proses latar: `BackgroundTasks` + status di DB. **Tanpa** Redis/RQ/Celery/worker.
+- File: disk lokal + Docker volume. **Tanpa** MinIO/S3.
+- LLM: satu provider via SDK langsung di `app/llm.py`. **Tanpa** LangChain/LlamaIndex, Qdrant.
+
+> Catatan: pada saat ini repo masih berisi Next.js, Redis/RQ, refresh token — itu **kondisi lama** yang akan dimigrasi sesuai `DEVELOPMENT_PLAN` (M0–M1). `client/CLAUDE.md` dan `client/AGENTS.md` berisi aturan Next.js yang akan usang setelah M1; jangan diubah sebelum migrasi.
+
+## 3. Prinsip
+
+1. **Sederhana dahulu.** Jangan menambah abstraksi, layer (repository/service/manager), pola desain, atau dependency tanpa alasan nyata. Jangan membuat struktur folder hanya agar tampak rapi.
+2. Kerjakan **satu fitur end-to-end** (migration → API → UI → tes) sesuai milestone. Tidak ada placeholder yang dianggap selesai.
+3. Periksa kode yang ada sebelum membuat yang baru; pertahankan yang layak; jangan rewrite tanpa alasan.
+4. Jangan mengerjakan fitur **Ditunda/Tidak dikerjakan** (FEATURE_SCOPE) dan jangan menambah fitur di luar scope tanpa persetujuan.
+5. Jangan mengubah tujuan penelitian atau menyimpang dari proposal secara diam-diam; catat di PROJECT_DECISIONS §4.
+6. Jangan mengubah file yang tidak berkaitan dengan tugas.
+
+## 4. Aturan database
+
+- Skema mengikuti `DATABASE_DESIGN.dbml`. PK **UUID** (`uuid.uuid4`); enum = **VARCHAR + CHECK** (bukan native enum); `timestamptz`.
+- **Hard delete**; perilaku FK sesuai DATABASE_DESIGN §11 (CASCADE/SET NULL/RESTRICT). Petakan `IntegrityError` RESTRICT → HTTP 409.
+- Semua perubahan skema lewat **migration Alembic**, dibuat **per milestone** (§14 DATABASE_DESIGN). Model ORM harus sama dengan skema.
+- Jangan membuat tabel tanpa kebutuhan jelas; jangan membuat tabel fitur Ditunda.
+- **Jangan menghapus atau mereset database/volume/data tanpa persetujuan eksplisit** (reset volume di M0 perlu konfirmasi).
+
+## 5. Aturan backend
+
+- Struktur modul per domain (`auth users academic materials topics questions generation`); CRUD sederhana langsung di router. `service`/pipeline hanya untuk logika multi-langkah.
+- Otorisasi di backend: role → akses mata kuliah (`user_courses`) → kepemilikan data. `must_change_password` ditegakkan (403). User `is_active=false` ditolak.
+- Task latar: fungsi `def`, session sendiri, commit per tahap, `try/except` → `failed` + `error_message`, `Semaphore` untuk panggilan AI. Jangan `--workers N`.
+- Konfigurasi hanya lewat `Settings`; `JWT_SECRET_KEY` wajib; jangan hardcode secret. Jangan menulis isi `.env` ke dokumen, log, atau layanan luar.
+- API di bawah `/api/v1`; error dengan status HTTP tepat (401/403/404/409/422).
+
+## 6. Aturan frontend
+
+- UI **berbahasa Indonesia**; ikuti `docs/UI_DESIGN.md` (Inter, `lucide-react`, kelas `type-*`, tanpa emoji sebagai ikon).
+- Sembunyikan halaman di luar scope (Penilaian, Statistik, Paket Ujian, dll.).
+- Setiap halaman data: loading, empty, error, success. Aksi destruktif: modal konfirmasi.
+- Sambungkan ke API sesuai milestone; mock hanya sementara dan dihapus saat endpoint ada.
+- Guard role di frontend hanya kenyamanan. Jangan `dangerouslySetInnerHTML` untuk teks materi/LLM.
+
+## 7. Aturan LLM dan pengujian
+
+- Semua panggilan LLM/embedding hanya lewat `app/llm.py`. Keluaran dalam JSON terstruktur, divalidasi Pydantic + aturan per tipe soal.
+- **Tes tidak pernah memanggil LLM asli** (mock `generate_json`/`embed`). Prioritas tes: auth/RBAC, akses mata kuliah, validasi, segmentasi, retrieval, transaksi terima-kandidat.
+- Soal AI masuk ke `generated_questions` (staging); hanya soal yang **diterima dosen** disalin ke `questions`.
+
+## 8. Cara berkomunikasi
+
+Sebelum fitur besar: (1) jelaskan pemahaman, (2) file yang dibuat/diubah, (3) pendekatan singkat, (4) dampak DB/dependency, (5) **tunggu persetujuan** bila ada perubahan arsitektur/scope signifikan.
+Setelah selesai: ringkas perubahan, daftar file, cara menjalankan/menguji, dan bagian yang belum selesai. Singkat bila perubahan sederhana. Laporkan hasil tes/gagal apa adanya.
+
+## 9. Git dan keamanan
+
+- Jangan commit/push kecuali diminta. Jangan commit `.env` atau file berisi secret.
+- Jangan menghapus dependency atau mengubah konfigurasi Docker di luar tugas milestone yang disetujui.
+- Jangan menjalankan perintah destruktif (`docker compose down -v`, `git reset --hard`, hapus file) tanpa persetujuan.
+
+## 10. Memperbarui dokumentasi
+
+Dokumen adalah sumber kebenaran. Bila sebuah pekerjaan mengubah keputusan, skema, scope, alur, atau status milestone, **perbarui dokumen terkait dalam pekerjaan yang sama**:
+
+- keputusan baru/berubah → `PROJECT_DECISIONS.md` (Keputusan/Alasan/Alternatif/Konsekuensi);
+- tabel/kolom → `DATABASE_DESIGN.dbml` **dan** `.md` serta migration;
+- fitur masuk/keluar scope → `FEATURE_SCOPE.md` (+ `DEVELOPMENT_PLAN.md`);
+- perilaku/alur → `SYSTEM_FLOW.md`; komponen → `SYSTEM_ARCHITECTURE.md`; halaman → `UI_DESIGN.md`.
+
+Bila dua dokumen bertentangan, jangan memilih diam-diam: laporkan ke pengguna. Otoritas: FEATURE_SCOPE → PROJECT_DECISIONS → DBML → lainnya.
+
+## 11. Status implementasi
+
+Diperbarui saat milestone selesai. Saat ini: **perencanaan selesai; M0 (fondasi backend) adalah langkah berikutnya; PoC-1 dimulai setelah M2.** Sudah ada dari kondisi awal: auth dasar, CRUD admin, 11 migration, halaman login (Next.js).
+
+## 12. Fase eksperimen (PoC)
+
+- Urutan: Perencanaan (selesai) → Fondasi M0–M2 → **PoC-1 (notebook 01 segmentasi)** → M3–M5 → M6 → **PoC-2 (notebook 02 generasi soal)** → M7–M8 → M9. **Jangan mengimplementasikan kode AI (ekstraksi, segmentasi, chunking, `llm.py`) di `server/` sebelum gerbang PoC-1 terpenuhi, dan generasi/retrieval sebelum gerbang PoC-2** (DEVELOPMENT_PLAN §3.8). M0–M2 dan M6 tidak menunggu PoC.
+- Notebook (`notebooks/`, root repo) hanya untuk eksperimen: tidak diimpor oleh `server/`, tidak masuk image Docker, dependency terpisah (`notebooks/requirements.txt`), kunci API di `notebooks/.env` (tidak di-commit), `outputs/` tidak di-commit.
+- Notebook harus dapat dijalankan ulang (Restart & Run All), parameter di satu sel konfigurasi, tanpa paket/CI sendiri. Jangan membuatnya sekadar demonstrasi; harus ada evaluasi terhadap label emas/rubrik.
+- Bila hasil PoC menyarankan perubahan pada dokumen desain, tulis sebagai **rekomendasi** di `POC_FINDINGS.md` dan minta persetujuan; jangan mengubah keputusan sendiri.

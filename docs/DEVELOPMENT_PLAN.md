@@ -1,0 +1,339 @@
+# ExamManager — Development Plan
+
+> Roadmap implementasi. Scope: [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md) (ID fitur dirujuk di bawah). Arsitektur: [`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md). Migration: [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §14.
+
+## 1. Fase dan urutan pengerjaan
+
+Urutan yang dipilih: **fondasi aplikasi dikerjakan lebih dulu (refactor sesuai audit, auth, admin), lalu PoC per fitur AI tepat sebelum fitur itu diimplementasikan.** Fondasi tidak bergantung pada hasil eksperimen, sedangkan pendekatan segmentasi dan generasi soal harus tervalidasi sebelum kodenya ditulis.
+
+```mermaid
+flowchart LR
+    P1["Fase 1<br/>Perencanaan<br/>(selesai)"] --> F["Fase 2<br/>Fondasi<br/>M0 M1 M2"] --> X1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> A["Fase 3a<br/>Pipeline materi<br/>M3 M4 M5"] --> M6["M6<br/>Bank soal"] --> X2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> B["Fase 3b<br/>Generasi<br/>M7 M8"] --> P4["Fase 4<br/>Integrasi dan evaluasi<br/>M9"]
+```
+
+| Tahap | Isi | Gerbang keluar |
+|---|---|---|
+| **1. Perencanaan & desain** | Konteks, scope, database, arsitektur, alur, UI, rencana | Dokumen final (selesai) |
+| **2. Fondasi (M0–M2)** | Refactor backend, auth sederhana, migrasi frontend ke Vite, admin user/mata kuliah/kelas | Admin dan login berjalan; tes lulus |
+| **PoC-1** | Notebook 01: ekstraksi dan segmentasi topik (§3) | Keputusan segmentasi tercatat di `docs/POC_FINDINGS.md` |
+| **3a. Pipeline materi (M3–M5)** | Porting hasil PoC-1, upload materi, ekstraksi, segmentasi, topik, chunk | Materi menjadi topik dan chunk di UI |
+| **M6** | Bank soal manual (tidak bergantung AI) | Bank soal berjalan |
+| **PoC-2** | Notebook 02: generasi soal dari topik hasil segmentasi | Keputusan generasi tercatat di `POC_FINDINGS.md` |
+| **3b. Generasi (M7–M8)** | Generasi, review, pgvector, retrieval | Alur materi → soal → bank soal end-to-end |
+| **4. Integrasi & evaluasi (M9)** | Pengujian end-to-end, evaluasi terhadap tujuan | Skenario demo dan data evaluasi |
+
+**Aturan gerbang:**
+- **M0–M2 dan M6 boleh dikerjakan tanpa PoC** (tidak memuat logika AI).
+- **M3–M5 (ekstraksi, segmentasi, chunking, `llm.py`) tidak dimulai sebelum PoC-1 memenuhi gerbangnya** (§3.8).
+- **M7–M8 (generasi, retrieval) tidak dimulai sebelum PoC-2 memenuhi gerbangnya.**
+- Tidak ada kode AI di `server/` yang mendahului PoC-nya.
+- Notebook hanya lingkungan eksperimen; bukan bagian runtime aplikasi dan tidak diimpor oleh `server/`.
+
+
+## 2. Prinsip perencanaan
+
+- **End-to-end per milestone** (DB → API → UI → tes), bukan semua frontend dahulu.
+- **Risiko terbesar divalidasi paling awal.** Fondasi dikerjakan dulu; segmentasi topik dan kualitas soal (inti penelitian) diuji di PoC tepat sebelum kode AI terkait ditulis.
+- **Ukuran relatif, tanpa tanggal** (A-01): S ≈ 2–4 hari kerja, M ≈ 1 minggu, L ≈ 2 minggu.
+- **Satu milestone selesai = tes lulus + dokumen yang berubah diperbarui + commit.**
+- Migration dibuat **per milestone yang membutuhkannya**.
+- Hasil PoC yang menyimpang dari dokumen desain ditulis sebagai **rekomendasi** di `POC_FINDINGS.md`; dokumen desain baru diubah setelah disetujui pengguna (CLAUDE.md §10).
+- Di luar scope: fitur Ditunda (Tahap 2).
+
+## 3. Eksperimen (PoC) dengan Jupyter Notebook
+
+Status: **direncanakan; notebook belum dibuat. Dimulai setelah M2.** Tidak ada dependency yang dipasang pada tahap perencanaan ini.
+
+### 3.1 Urutan
+
+```mermaid
+flowchart LR
+    M2["M2 selesai"] --> E0["E0 Persiapan<br/>provider, dokumen, label emas"] --> E1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> D1["Catat keputusan<br/>POC_FINDINGS bagian 1"] --> M3["M3 - M5"]
+    M3 --> M6["M6"] --> E2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> D2["Catat keputusan<br/>POC_FINDINGS bagian 2"] --> M7["M7 - M8"]
+    E1 -. "keluaran segmentasi (JSON)" .-> E2
+```
+
+- **PoC-1** dikerjakan setelah M2 dan sebelum M3. **PoC-2** dikerjakan setelah M6 dan sebelum M7; ia memakai keluaran PoC-1 (berkas JSON), bukan data dari aplikasi, sehingga tidak bergantung pada M3–M5.
+- Selama PoC berlangsung, pekerjaan aplikasi yang tidak memuat AI (mis. M6) boleh berjalan.
+
+**E0 — Persiapan (sebelum PoC-1):** (1) pilih provider LLM dan pastikan kuota/kunci API (A-02); (2) kumpulkan dokumen uji dan catat di `MANIFEST.md`; (3) buat label emas untuk ≥ 6 dokumen; (4) siapkan `notebooks/requirements.txt` dan `.env.example`; (5) tambahkan `notebooks/.env` dan `notebooks/outputs/` ke `.gitignore` (perubahan di luar dokumentasi; dilakukan saat E0 dimulai dan atas persetujuan pengguna). Untuk PoC-2 cukup menambah rubrik dan, bila ada, penilai kedua.
+
+### 3.2 Struktur direktori
+
+```text
+notebooks/
+├─ README.md                  # cara menyiapkan environment dan menjalankan
+├─ requirements.txt           # dependency khusus notebook (terpisah dari server/)
+├─ .env.example               # LLM_API_KEY, LLM_MODEL, EMBEDDING_MODEL (tanpa nilai rahasia)
+├─ 01_topic_segmentation.ipynb
+├─ 02_question_generation.ipynb
+├─ data/
+│  ├─ raw/                    # dokumen uji (tidak di-commit bila berhak cipta / besar)
+│  ├─ gold/                   # label topik manual per dokumen (JSON)
+│  └─ MANIFEST.md             # daftar dokumen: sumber, format, jumlah halaman, karakteristik
+└─ outputs/                   # keluaran run (elements, segmen, soal, skor); di-gitignore
+   ├─ segmentation/
+   └─ generation/
+```
+
+`notebooks/` berada di root repo, di luar `server/` dan `client/`; tidak masuk image Docker. `.env` dan `outputs/` tidak boleh di-commit. Logika pembantu dijaga **di dalam notebook** (sel fungsi) agar tidak membangun paket tersendiri; bila fungsi sudah stabil, ia dipindah ke modul aplikasi pada M3, bukan diimpor dari notebook.
+
+### 3.3 Dependency dan kebutuhan data (belum dipasang)
+
+| Kebutuhan | Rincian |
+|---|---|
+| Python | Versi sama dengan server (3.12), virtual environment terpisah |
+| Notebook | `jupyterlab` (atau `notebook`), `ipykernel` |
+| Ekstraksi dokumen | `pymupdf`, `python-docx`, `python-pptx` (sama dengan rencana server) |
+| LLM | SDK satu provider terpilih (A-02) + `pydantic` untuk validasi keluaran |
+| Analisis | `pandas` untuk tabel hasil; `matplotlib` bila perlu grafik sederhana |
+| Embedding (opsional di PoC) | Panggilan embedding provider yang sama + `numpy` untuk kosinus (cukup untuk membandingkan konteks; tanpa database) |
+| Kunci API | Disimpan di `notebooks/.env` lokal; kuota provider perlu dipastikan (A-02) |
+| Semua versi | Dipin di `notebooks/requirements.txt` agar reproducible |
+
+**Data yang dibutuhkan:**
+
+- **Dokumen uji, 8–12 berkas** dari materi kuliah nyata (izin penggunaan perlu dipastikan), mencakup: PDF slide dosen, PDF modul/buku bab, DOCX terstruktur dengan heading, PPTX, TXT; dengan/tanpa penomoran judul; dengan/tanpa daftar isi/outline; panjang pendek (≤ 10 halaman) hingga panjang (≥ 50 halaman); minimal 2 mata kuliah berbeda. Sertakan 1–2 kasus sulit (PDF hampir tanpa struktur, banyak gambar).
+- **Label emas (gold):** untuk ≥ 6 dokumen, daftar topik dan batas manual (judul topik + elemen/halaman awal-akhir), dibuat oleh Anda atau dosen pengampu.
+- **Rubrik penilaian soal** (§3.6) dan, bila memungkinkan, **penilai manusia kedua** (dosen) untuk sampel soal.
+
+### 3.4 Notebook 01 — `01_topic_segmentation.ipynb`
+
+**Tujuan (sesuai permintaan):** menguji ekstraksi, pendekatan segmentasi, kebermaknaan batas topik, ketahanan lintas format dan karakteristik dokumen, dan kualitas sebelum dipakai generasi soal.
+
+**Isi notebook:**
+
+1. Konfigurasi (path data, model, parameter) di satu sel; seed dan versi library dicetak.
+2. **Ekstraksi:** fungsi per format menghasilkan daftar `elements` `{i, type, text, page}` (skema = SYSTEM_ARCHITECTURE §8.1). Ringkasan per dokumen: jumlah elemen, jumlah `title`, jumlah halaman, teks kosong.
+3. **Tiga pendekatan segmentasi** (SYSTEM_ARCHITECTURE §8.2): `numbering`, `overview`, `full_llm`; masing-masing dijalankan pada semua dokumen, plus pembanding **baseline** sederhana (potong tiap N elemen tanpa makna) untuk menunjukkan nilai tambah.
+4. **Varian yang diuji:** ambang konsistensi penomoran (jumlah minimum dan persentase title cocok), strategi deteksi judul PDF (ukuran font vs bold), ukuran jendela untuk dokumen panjang, dan dua model LLM (murah vs kuat) bila kuota memungkinkan.
+5. **Chunking:** ukuran target (mis. 200/350/500 token) dan overlap; statistik distribusi ukuran chunk; pastikan tidak melintasi batas segmen.
+6. **Evaluasi** terhadap label emas (§3.5) dan tinjauan manual; tabel hasil per dokumen × metode.
+7. **Keluaran:** `outputs/segmentation/{doc}.{metode}.json` (segmen dan chunk) dalam format yang sama dengan tabel `material_segments` / `material_chunks`; ringkasan CSV; ringkasan keputusan.
+
+**Metrik evaluasi segmentasi:**
+
+| Metrik | Definisi singkat |
+|---|---|
+| Akurasi batas | Persentase batas topik prediksi yang berada dalam toleransi (mis. ±1 elemen atau ±1 halaman) dari batas emas; presisi dan recall |
+| Kecocokan jumlah topik | Selisih jumlah topik prediksi vs emas |
+| Kesamaan nama topik | Penilaian manual 0/1/2 (salah / sebagian / tepat) |
+| Kebermaknaan | Skor manual 1–5: apakah isi tiap segmen koheren dan satu topik |
+| Kelengkapan | Persentase elemen teks yang masuk segmen (tanpa celah) |
+| Biaya dan waktu | Jumlah panggilan LLM, token, detik per dokumen |
+| Kegagalan | Persentase dokumen yang gagal valid/ekstraksi kosong |
+
+**Deliverables:**
+
+- `01_topic_segmentation.ipynb` yang dapat dijalankan dari awal sampai akhir (Restart & Run All) pada data di `notebooks/data/`.
+- Tabel hasil per dokumen dan metode; contoh keluaran per format.
+- Bagian "Kesimpulan" di akhir notebook: mode mana yang dipakai, urutan fallback, nilai ambang, parameter chunk, batas dokumen, dan keterbatasan.
+
+**Kriteria keberhasilan (target awal, dapat disesuaikan dengan persetujuan pengguna dan dicatat):**
+
+- Ekstraksi menghasilkan teks bermakna pada ≥ 90 % dokumen uji non-pindai; kegagalan (mis. PDF pindai) terdeteksi dan terlapor, bukan menghasilkan data kosong diam-diam.
+- Metode terpilih (dengan fallback) mencapai **F1 batas topik ≥ 0,7** terhadap label emas dan **skor kebermaknaan rata-rata ≥ 3,5/5**, serta jelas lebih baik dari baseline.
+- Strategi terbaik per jenis dokumen dapat dipilih secara otomatis oleh aturan sederhana (numbering → overview → full_llm) atau aturan itu direvisi.
+- Biaya/waktu per dokumen tipikal dapat diterima untuk pemrosesan latar (mis. < 3 menit dan kuota provider mencukupi).
+- Hasil dapat direproduksi: menjalankan ulang menghasilkan keluaran setara (LLM `temperature` rendah; perbedaan kecil dicatat).
+
+### 3.5 Label emas segmentasi
+
+Per dokumen, berkas JSON `{doc, topics:[{name, start_page|start_index, end_page|end_index}]}`. Dibuat manual sebelum menjalankan evaluasi agar tidak bias terhadap keluaran sistem. Toleransi pencocokan batas dan aturan pencocokan nama ditulis di sel konfigurasi notebook.
+
+### 3.6 Notebook 02 — `02_question_generation.ipynb`
+
+**Tujuan (sesuai permintaan):** menguji generasi soal dari topik tersegmentasi, penggunaan konten topik sebagai konteks, variasi prompt dan parameter, relevansi, format keluaran, dan kualitas soal.
+
+**Masukan:** keluaran segmentasi terbaik dari notebook 01 (topik + chunk) untuk ≥ 4 dokumen / ≥ 8 topik.
+
+**Isi notebook:**
+
+1. Konfigurasi dan pemuatan topik/chunk dari `outputs/segmentation/`.
+2. **Pemilihan konteks** sesuai SYSTEM_ARCHITECTURE §9.1: mode `topic` (least-used + acak) dan, bila embedding tersedia, `topic_vector` (kandidat teratas kosinus di dalam topik lalu least-used). Variasi jumlah chunk `k` dan anggaran token konteks.
+3. **Skema keluaran** (Pydantic) untuk empat tipe: `multiple_choice`, `true_false`, `short_answer`, `essay`, sama dengan kebutuhan `generated_questions` (DATABASE_DESIGN §5.11–5.12), plus validator per tipe.
+4. **Varian prompt** (versi bernomor): minimal 3 — (A) dasar, (B) dengan kaidah penulisan soal + larangan pengetahuan luar, (C) B + contoh (few-shot) dan level Bloom. Variasi bahasa instruksi bila relevan.
+5. **Varian parameter LLM:** `temperature` (mis. 0.2 / 0.7), model (murah vs kuat), dan jumlah soal per panggilan (5 vs 10).
+6. **Desain eksperimen terkontrol:** untuk set topik tetap, jalankan kombinasi terpilih (bukan seluruh grid; pilih satu faktor berubah per langkah agar kecil dan murah), simpan keluaran mentah, parse-nya, dan catat kegagalan.
+7. **Evaluasi otomatis:** keberhasilan parse, kepatuhan skema, validitas per tipe (satu kunci benar, panjang jawaban singkat), duplikasi antar soal (kemiripan), proporsi soal yang istilah kuncinya ada di konteks (pemeriksaan *grounding* sederhana), biaya/token/waktu.
+8. **Evaluasi manual** pada sampel (mis. 60–100 soal): rubrik di bawah, minimal oleh Anda; ideal juga satu dosen.
+9. **Keluaran:** `outputs/generation/{run_id}/…` (konfigurasi run, konteks, keluaran mentah, soal terparse, skor), tabel ringkasan perbandingan, rekomendasi konfigurasi.
+
+**Rubrik penilaian manual (skala 1–5 per aspek, mengacu kaidah penulisan soal):**
+
+| Aspek | Pertanyaan |
+|---|---|
+| Relevansi | Soal berasal dari dan sesuai konteks/topik terpilih |
+| Kejelasan | Bahasa dan konstruksi soal tidak ambigu |
+| Ketepatan jawaban | Kunci benar menurut konteks; pengecoh masuk akal tetapi salah (pilihan ganda) |
+| Kesesuaian kesulitan | Tingkat kesulitan sesuai label yang diminta |
+| Kelayakan pakai | Dosen akan menerima apa adanya / dengan edit kecil / menolak |
+
+**Deliverables:**
+
+- `02_question_generation.ipynb` yang dapat dijalankan ulang (Restart & Run All) dengan data keluaran notebook 01.
+- Tabel perbandingan varian prompt, parameter, dan mode retrieval (otomatis + manual).
+- Versi prompt final (teks) siap dipindah ke `prompts.py`, skema keluaran final, dan nilai default parameter (model, temperature, `k`, batch).
+- Bagian "Kesimpulan": konfigurasi terpilih, alasan, kegagalan yang diketahui, dan keterbatasan.
+
+**Kriteria keberhasilan (target awal):**
+
+- **≥ 95 %** panggilan menghasilkan keluaran yang dapat di-parse dan valid skema (setelah ≤ 1 percobaan ulang).
+- Pada konfigurasi terpilih, rata-rata skor manual **≥ 3,5/5** untuk Relevansi, Kejelasan, dan Ketepatan jawaban; **≥ 70 %** soal sampel "layak dipakai (apa adanya atau edit kecil)".
+- Pemeriksaan grounding menunjukkan mayoritas soal (≥ 85 %) bersandar pada konteks.
+- Duplikasi dalam satu generasi rendah (< 10 % pasangan sangat mirip).
+- Perbedaan antar varian prompt/parameter terdokumentasi sehingga pilihan konfigurasi memiliki dasar; bila tersedia, perbandingan `topic` vs `topic_vector` tercatat (bahan Bab 4).
+- Keempat tipe soal menghasilkan struktur data yang dapat langsung dimasukkan ke skema database.
+
+### 3.7 E3 — Dokumentasi keputusan PoC
+
+Berkas baru **`docs/POC_FINDINGS.md`** (dibuat setelah eksperimen, bukan sekarang) berisi: konfigurasi dan versi yang dipakai, set data, tabel hasil, pendekatan yang dipilih beserta alasannya, parameter final (ambang numbering, ukuran/overlap chunk, `k`, model, temperature, prompt version), kegagalan dan keterbatasan, dan **rekomendasi perubahan dokumen desain** (mis. A-02, A-04 dimensi embedding, A-13, skema keluaran) dalam tabel *dokumen — bagian — perubahan yang disarankan — alasan*. Dokumen desain **tidak diubah otomatis**; pengguna menyetujui rekomendasi lebih dahulu.
+
+### 3.8 Gerbang PoC
+
+**Gerbang PoC-1 (membuka M3–M5):** (1) notebook 01 memenuhi kriteria §3.4, atau penyimpangannya diputuskan pengguna; (2) `POC_FINDINGS.md` bagian segmentasi selesai (mode terpilih, urutan fallback, ambang, parameter chunk, batas dokumen); (3) provider LLM dikonfirmasi (A-02); (4) rekomendasi perubahan desain terkait segmentasi diputuskan pengguna.
+
+**Gerbang PoC-2 (membuka M7–M8):** (1) notebook 02 memenuhi kriteria §3.6, atau penyimpangannya diputuskan; (2) `POC_FINDINGS.md` bagian generasi selesai (prompt final, skema keluaran, model, temperature, `k`, ukuran batch, perbandingan mode retrieval bila ada); (3) dimensi embedding dikonfirmasi (A-04); (4) rekomendasi perubahan desain terkait generasi diputuskan.
+
+M3 dan M7 hanya memindahkan hasil PoC ke kode aplikasi, bukan menemukan ulang pendekatannya. M0–M2 dan M6 tidak menunggu gerbang apa pun.
+
+### 3.9 Risiko PoC
+
+| Risiko | Mitigasi |
+|---|---|
+| Dokumen uji tidak mewakili materi sebenarnya | Libatkan ≥ 2 mata kuliah dan kasus sulit; tambah dokumen bila hasil tidak stabil |
+| Penilaian manual subjektif/bias | Rubrik tertulis; sampel acak; penilai kedua untuk sebagian sampel |
+| Biaya/kuota LLM | Grid terbatas (satu faktor per langkah), cache keluaran mentah ke `outputs/`, model murah untuk iterasi |
+| Notebook membengkak jadi proyek sendiri | Logika di sel notebook; tanpa paket/CI; berhenti saat kriteria terpenuhi |
+| Hasil tidak dapat direproduksi | Versi dipin, seed/`temperature` rendah, keluaran mentah disimpan |
+| Hak cipta/privasi dokumen | Dokumen uji tidak di-commit bila tidak boleh; hanya MANIFEST dan label emas |
+
+## 4. Ringkasan milestone
+
+```mermaid
+flowchart LR
+    M0["M0 Fondasi backend"] --> M1["M1 Fondasi frontend"] --> M2["M2 Admin akademik"] --> M3["M3 Porting hasil PoC"] --> M4["M4 Materi + ekstraksi"] --> M5["M5 Segmentasi + topik + chunk"] --> M6["M6 Bank soal"] --> M7["M7 Generasi + review"] --> M8["M8 pgvector + retrieval"] --> M9["M9 Evaluasi + rilis"]
+```
+
+| Milestone | Hasil yang bisa didemokan | Ukuran |
+|---|---|---|
+| M0 | API bersih, auth sederhana, tes berjalan | M |
+| M1 | Login dan shell tiga role di Vite | M |
+| M2 | Admin mengelola user, mata kuliah, kelas, peserta | M |
+| PoC-1 | Notebook 01 + keputusan segmentasi | S–M |
+| M3 | Modul ekstraksi/segmentasi/chunk/llm hasil PoC, teruji | S–M |
+| M4 | Dosen upload materi dan melihat status ekstraksi | M |
+| M5 | Materi menjadi topik dan chunk, dikoreksi dosen | L |
+| M6 | Bank soal manual dengan filter | M |
+| PoC-2 | Notebook 02 + keputusan generasi | S–M |
+| M7 | Generasi soal (mode `topic`), review, simpan | L |
+| M8 | Embedding + mode `topic_vector` | M |
+| M9 | Evaluasi, polish, dashboard, deploy demo | M |
+
+## 5. Milestone (detail)
+
+### M0 — Fondasi backend
+
+- **Tujuan:** Backend mengikuti arsitektur final; titik awal bersih untuk fitur.
+- **Fitur:** AUTH-1..5 (disederhanakan), fondasi seluruh fitur.
+- **Frontend:** — (belum disentuh).
+- **Backend:** commit titik aman (perubahan Docker/dependency yang menggantung); `postgres` → `pgvector/pgvector:pg16` (volume lama direset, `docker compose down -v` + seed ulang); hapus Redis, RQ, `worker`, token blocklist, refresh token, endpoint `test-*`; `JWT_SECRET_KEY` wajib; `must_change_password` ditegakkan (403); user nonaktif ditolak; restruktur ke modul per domain (`auth/ users/ academic/`), hapus lapisan `crud`; `GET /auth/me`; pytest + fixture DB uji + tes auth/RBAC.
+- **Perubahan DB:** M0: `users.is_active`, email lowercase + unique, unique parsial NIP/NRP, CHECK identitas per role; unique `classes (user_course_id, academic_year, term, class_index)` (extension `vector` baru dibuat di M8; M0 hanya mengganti image Postgres).
+- **Kriteria:** `docker compose up` berjalan dengan `postgres` dan `api` (tanpa Redis/worker); semua tes lulus; login/ganti password berfungsi; tidak ada referensi Redis/RQ tersisa; `.env.example` sesuai.
+
+### M1 — Fondasi frontend
+
+- **Tujuan:** Frontend Vite berjalan dan terhubung ke API.
+- **Fitur:** AUTH-1..7, PRO-1.
+- **Frontend:** migrasi Next.js → Vite + React Router (komponen UI, token Tailwind, form login diportasi); `lib/api.ts`, `AuthProvider`, `RequireAuth`/`RequireRole`; halaman login dan ganti password; shell (sidebar/topbar) untuk admin, dosen, mahasiswa dengan navigasi MVP; halaman profil; halaman placeholder untuk rute yang belum ada; nginx untuk image produksi.
+- **Backend:** penyesuaian kecil (CORS, bentuk error).
+- **Perubahan DB:** —
+- **Kriteria:** login tiga role mengarah ke shell masing-masing; reload mempertahankan sesi; role salah dialihkan; build produksi berjalan di container `client`; `client/CLAUDE.md`/`AGENTS.md` Next.js diganti.
+
+### M2 — Admin: user, mata kuliah, kelas
+
+- **Tujuan:** Data akademik dasar dapat dikelola lewat UI.
+- **Fitur:** ADM-1..6, DASH-1 (admin), CLS-1.
+- **Frontend:** halaman admin Dosen, Mahasiswa, Mata Kuliah (penugasan dosen), Kelas (peserta); modal tambah/ubah/hapus; state loading/empty/error; dashboard admin minimal.
+- **Backend:** lengkapi endpoint users (aktivasi, reset password), `courses`, `user_courses`, `classes`, `class_students`; 409 untuk duplikat; `/me/courses`, `/me/classes` untuk dosen.
+- **Perubahan DB:** perubahan kecil pada tabel yang ada bila diperlukan; `class_students` bila belum sesuai desain.
+- **Kriteria:** admin dapat alur lengkap: buat dosen → mata kuliah → penugasan → kelas → peserta; dosen melihat mata kuliah dan kelasnya; tes RBAC dan duplikasi lulus.
+
+### M3 — Porting hasil PoC ke modul pemrosesan
+
+- **Prasyarat:** gerbang PoC-1 (§3.8).
+- **Tujuan:** Memindahkan pendekatan yang **sudah tervalidasi di PoC** (PoC-1) menjadi modul backend yang teruji, tanpa UI.
+- **Fitur:** (persiapan) PROC-1..3, TOP-1.
+- **Frontend:** —
+- **Backend:** `extract.py`, `segment.py`, `chunk.py`, `llm.py` (`generate_json`, `embed`) mengikuti `docs/POC_FINDINGS.md`; tes unit dengan LLM di-mock; fixture dokumen kecil dari set PoC (tanpa dokumen berhak cipta di repo bila tidak boleh).
+- **Perubahan DB:** —
+- **Kriteria:** modul dapat dipanggil dari skrip CLI pada dokumen uji dan menghasilkan keluaran setara hasil notebook; parameter hasil PoC (A-13) tertulis di SYSTEM_ARCHITECTURE; tes lulus.
+
+### M4 — Materi: upload dan ekstraksi
+
+- **Tujuan:** Dosen dapat mengunggah materi dan melihat statusnya.
+- **Fitur:** MAT-1..5, PROC-1, PROC-4 (status/polling).
+- **Frontend:** halaman `Materials` mata kuliah (upload dengan validasi, daftar + status badge, detail, hapus, proses ulang), polling status.
+- **Backend:** modul `materials` (router, `storage.py`); `BackgroundTasks` + pipeline tahap ekstraksi; status machine; recovery saat startup; batas ukuran dan ekstensi.
+- **Perubahan DB:** M4: `materials`.
+- **Kriteria:** upload PDF/DOCX/PPTX/TXT → `ready` tahap ekstraksi (`elements.json` tersimpan); file rusak/kosong → `failed` dengan pesan jelas; restart server mengubah status menggantung menjadi `failed`; dosen lain tidak bisa mengakses.
+
+### M5 — Segmentasi, topik, chunking
+
+- **Tujuan:** Materi otomatis menjadi topik dan chunk yang bisa dikoreksi.
+- **Fitur:** PROC-2..3, TOP-1..2, TOP-3 (pendukung bila sempat).
+- **Frontend:** halaman `Topics`: daftar topik + segmen/chunk, ubah nama, tambah, hapus, gabung, pindah segmen; status pemrosesan menampilkan tahap.
+- **Backend:** pipeline lengkap (segmentasi 3 mode → chunking, tanpa embedding); modul `topics`; pencocokan nama topik antar materi.
+- **Perubahan DB:** M5: `topics`, `material_segments`, `material_chunks` (tanpa kolom embedding).
+- **Kriteria:** dokumen uji PoC menghasilkan topik/chunk di UI; koreksi dosen tersimpan; hapus materi menghapus segmen/chunk; tes segmentasi tiga mode lulus.
+
+### M6 — Bank soal
+
+- **Tujuan:** Bank soal dapat dipakai penuh tanpa AI.
+- **Fitur:** BANK-1..4.
+- **Frontend:** halaman `Bank` (daftar + filter topik/tipe/kesulitan/sumber/kata kunci, form tambah/ubah per tipe, hapus); halaman `Questions` ringkas bila diperlukan.
+- **Backend:** modul `questions`: CRUD + validasi per tipe (opsi, kunci, rubrik).
+- **Perubahan DB:** M6: `questions`, `question_options`, CHECK dan unique parsial.
+- **Kriteria:** dosen membuat soal keempat tipe; validasi menolak data tidak sah; filter dan paginasi berjalan; tes validasi lulus.
+
+### M7 — Generasi soal dan review
+
+- **Prasyarat:** gerbang PoC-2 (§3.8); M5 dan M6 selesai.
+- **Tujuan:** Alur inti sistem: materi → soal AI → review → bank soal.
+- **Fitur:** GEN-1..5, GEN-6..7 (pendukung bila sempat).
+- **Frontend:** halaman `Generate` (form: topik, satu tipe, satu kesulitan, jumlah, bloom opsional, instruksi, mode), polling status, layar review (edit/tolak/terima/terima semua valid), riwayat generasi.
+- **Backend:** modul `generation`: retrieval mode `topic`, prompt versioned, parser + validator per tipe, transaksi penerimaan (+ `used_count`), batch ≤ 10 soal, recovery.
+- **Perubahan DB:** M7: `question_generations`, `generated_questions`.
+- **Kriteria:** dari materi nyata, dosen menghasilkan soal keempat tipe, mengedit, dan menyimpan ke bank; `context` merekam chunk; kegagalan LLM menghasilkan `failed` rapi; semua tes memakai LLM mock.
+
+### M8 — pgvector dan retrieval vektor
+
+- **Tujuan:** Melengkapi RAG sesuai metodologi dan memungkinkan perbandingan mode.
+- **Fitur:** PROC-3 (embedding), GEN-2 (mode `topic_vector`).
+- **Frontend:** pilihan mode retrieval di form generasi; status `embedding` pada materi.
+- **Backend:** embedding batch pada pipeline; retrieval `topic_vector` + fallback; backfill materi lama (perintah/tombol proses ulang).
+- **Perubahan DB:** M8: `material_chunks.embedding vector(768)` + indeks HNSW.
+- **Kriteria:** generasi memakai kedua mode dan mencatatnya; materi lama dapat di-embed; tes retrieval (urutan, fallback) lulus.
+
+### M9 — Evaluasi, polish, rilis demo
+
+- **Tujuan:** Siap untuk pengujian Bab 4 dan demo/sidang.
+- **Fitur:** DASH-1..3, OPS-1, EVAL-1, penutupan celah PRO-1/COM-1.
+- **Frontend:** dashboard dosen/mahasiswa/admin dengan data nyata; pesan error; responsif dasar; penyisiran `UI_DESIGN` §9.
+- **Backend:** ekspor/query data evaluasi (kueri atau skrip dari `question_generations`, `generated_questions`, `questions`); logging; seed demo.
+- **Perubahan DB:** hanya bila temuan nyata.
+- **Kriteria:** `docker compose up` dari clone bersih + `.env` menjalankan seluruh sistem; skenario demo lengkap berjalan; data untuk evaluasi (mode, penerimaan/penolakan/edit) dapat diekspor; dokumen sesuai kondisi akhir.
+
+## 6. Tahap 2 (opsional, setelah M9)
+
+Dikerjakan hanya bila waktu tersisa dan atas keputusan eksplisit (FEATURE_SCOPE aturan perubahan scope). Urutan prioritas: paket/penyusunan ujian + ekspor PDF (D-1, D-2) → statistik bank soal (D-5) → regenerate per soal (D-6) → lainnya. Tiap item memerlukan migration baru yang mengacu ke desain di `docs/archive/DATABASE_DESIGN.v1.md`, dan pembaruan dokumen.
+
+## 7. Ketergantungan dan risiko jadwal
+
+| Risiko | Mitigasi |
+|---|---|
+| Kualitas segmentasi rendah pada materi nyata | PoC-1 (notebook 01); mode `full_llm` sebagai jaring pengaman; koreksi manual dosen (TOP-2) |
+| Kuota/rate limit LLM | Retry + semaphore; mock di tes; satu provider; model ekonomis untuk segmentasi |
+| Migrasi Next.js → Vite memakan waktu | Komponen UI sudah ada; hanya lapisan routing/auth yang ditulis ulang; dikerjakan di M1 sebelum fitur |
+| Scope merayap | FEATURE_SCOPE sebagai gerbang; fitur baru masuk Tahap 2 |
+| Hilangnya data saat reset volume Postgres (M0) | Dilakukan sekali, hanya data seed/uji; konfirmasi pengguna sebelum eksekusi |
