@@ -30,7 +30,7 @@ sequenceDiagram
     Note over F,A: Request berikutnya membawa Bearer token
     F->>A: GET endpoint terproteksi
     A->>D: Muat user (aktif?)
-    A->>A: Cek role, lalu akses mata kuliah
+    A->>A: Cek role, akses mata kuliah, lalu kepemilikan
     A-->>F: 200 / 401 / 403 / 404
 ```
 
@@ -49,7 +49,9 @@ flowchart TD
     B -->|Nonaktifkan| H["is_active=false, token lama langsung ditolak"]
     B -->|Reset password| I["Password baru, must_change_password=true"]
     B -->|Hapus| J{Konfirmasi}
-    J -->|ya| K["DELETE users, cascade ke user_courses dan class_students, atribusi created_by_user_id menjadi NULL"]
+    J -->|ya| K{"Dosen masih memiliki konten?"}
+    K -->|ya| L["Ditolak 409 (FK RESTRICT), nonaktifkan saja"]
+    K -->|tidak| M["DELETE users, cascade ke user_courses dan class_students"]
 ```
 
 Penyerahan password awal ke pengguna dilakukan di luar sistem (A-09).
@@ -139,7 +141,7 @@ flowchart TD
     G -->|tidak valid| H{Sudah diulang sekali?}
     H -->|belum| E2[Ulang panggilan LLM]
     H -->|sudah| X[failed]
-    G -->|valid| I["Cocokkan nama dengan topics mata kuliah (case-insensitive), buat bila belum ada"]
+    G -->|valid| I["Cocokkan nama dengan topics milik dosen di mata kuliah ini (case-insensitive), buat bila belum ada"]
     I --> J["INSERT material_segments per rentang, catat segmentation_mode"]
 ```
 
@@ -171,7 +173,7 @@ sequenceDiagram
     participant L as LLM
     participant D as DB
     U->>A: POST /courses/{id}/generations (topik, tipe, kesulitan, jumlah, mode retrieval, instruksi)
-    A->>A: Validasi (jumlah 1-20, topik milik mata kuliah, ada chunk)
+    A->>A: Validasi (jumlah 1-20, topik milik dosen pada mata kuliah, ada chunk)
     A->>D: INSERT question_generations status=pending, params
     A-->>U: 202 id
     A->>T: add_task jalankan generasi
@@ -235,7 +237,7 @@ sequenceDiagram
     participant A as API
     participant D as DB
     U->>A: POST /generated-questions/{id}/accept
-    A->>A: Cek akses mata kuliah dan status pending
+    A->>A: Cek akses mata kuliah, kepemilikan, dan status pending
     A->>D: BEGIN
     A->>D: INSERT questions (course_id, topic_id, source=ai, created_by_user_id)
     A->>D: INSERT question_options (hanya multiple_choice, dari generated_questions.options)

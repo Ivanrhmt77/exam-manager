@@ -22,7 +22,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-10 | LLM: satu provider, SDK langsung, satu file `llm.py` (tanpa LangChain) |
 | D-11 | Pemrosesan dokumen: PyMuPDF, python-docx, python-pptx (tanpa `unstructured`) |
 | D-12 | Primary key UUID; enum sebagai VARCHAR |
-| D-13 | Model akademik: `user_courses`; konten milik mata kuliah |
+| D-13 | Model akademik: `user_courses`; konten pribadi per dosen |
 | D-14 | Hasil AI masuk tabel staging; jejak RAG disimpan sebagai JSONB |
 | D-15 | Retrieval: dua mode (`topic`, `topic_vector`) untuk eksperimen |
 | D-16 | Fitur ujian, penilaian, statistik ditunda dari MVP |
@@ -119,12 +119,12 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alternatif:** `BIGINT identity` + native enum (desain v1).
 - **Konsekuensi:** ID tak berurutan; index sedikit lebih besar (tidak berpengaruh pada skala ini). Validasi nilai enum di aplikasi, tidak di database.
 
-### D-13 — `user_courses`; konten milik mata kuliah
+### D-13 — `user_courses`; konten pribadi per dosen
 
-- **Keputusan:** Dosen ditugaskan ke mata kuliah lewat `user_courses`. Kelas menunjuk `user_course_id` (satu dosen per kelas). Tidak ada `course_lecturers`/`class_lecturers`. Materi, topik, generasi, dan bank soal memiliki `course_id`; semua dosen pada mata kuliah itu dapat mengakses (asumsi A-05).
-- **Alasan:** Sudah ada di kode; menghilangkan satu tabel dan satu aturan integritas; mendukung dosen bersama pada satu mata kuliah.
-- **Alternatif:** Konten pribadi per dosen — duplikasi materi pada mata kuliah dengan tim dosen.
-- **Konsekuensi:** Team teaching per kelas tidak didukung. Mencabut penugasan dosen menghapus kelasnya (konfirmasi wajib di UI), tetapi tidak menghapus konten.
+- **Keputusan:** Dosen ditugaskan ke mata kuliah lewat `user_courses`. Kelas menunjuk `user_course_id` (satu dosen per kelas). Tidak ada `course_lecturers`/`class_lecturers`. Materi, topik, generasi, dan bank soal memiliki `course_id` **dan pemilik (dosen)**; hanya pemiliknya yang dapat mengakses, termasuk terhadap sesama pengampu mata kuliah yang sama. Dikonfirmasi pengguna pada 2026-12-13, menggantikan asumsi A-05 (konten dibagi per mata kuliah).
+- **Alasan:** Materi, topik, dan bank soal setiap dosen memang berbeda.
+- **Alternatif:** Konten dibagi semua pengampu mata kuliah (asumsi A-05, ditolak). Mengikat konten ke `user_courses` — ditolak karena mencabut penugasan akan ikut menghapus konten.
+- **Konsekuensi:** Kolom pemilik wajib diisi dengan FK `RESTRICT`; `topics` mendapat `created_by_user_id`; nama topik unik per (mata kuliah, dosen). Dosen yang sudah punya konten (termasuk topik atau riwayat generasi) tidak dapat dihapus (409), hanya dinonaktifkan. Mencabut penugasan menghapus kelasnya (konfirmasi wajib di UI); konten tetap tersimpan dan dapat diakses lagi bila ditugaskan kembali. Tidak ada fitur berbagi atau menyalin konten antar dosen. Team teaching per kelas tidak didukung.
 
 ### D-14 — Staging kandidat AI; jejak RAG di JSONB
 
@@ -199,7 +199,6 @@ Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cu
 | A-02 | Provider LLM default: Google Gemini (ada API embedding, JSON terstruktur, free tier) | Ganti isi `llm.py`, variabel env; periksa A-04 | D-10, SYSTEM_ARCHITECTURE |
 | A-03 | Nama model LLM dan embedding hanya di environment, tidak ditulis di dokumen | — | — |
 | A-04 | Dimensi embedding **768** (`vector(768)`) | Ubah sebelum migration M8; setelah ada data = embed ulang | DATABASE_DESIGN §10.2, DBML |
-| A-05 | Materi, topik, bank soal dibagi semua dosen pada mata kuliah yang sama | Jika pribadi: filter `created_by_user_id`; skema sama | D-13, DATABASE_DESIGN |
 | A-06 | Satu permintaan generasi = satu tipe + satu kesulitan; 1–20 soal | Pindahkan tipe/kesulitan ke `generated_questions`; ubah CHECK | DATABASE_DESIGN §5.10 |
 | A-07 | Masa berlaku token 8 jam cukup | Ubah `JWT_EXPIRE_MINUTES` | D-05 |
 | A-08 | Hanya dokumen berbasis teks; tanpa OCR, gambar, tabel kompleks | Tambah OCR sebagai fitur baru | FEATURE_SCOPE §4 |

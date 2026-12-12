@@ -39,8 +39,8 @@ Satu database PostgreSQL 16 dengan ekstensi **pgvector**. Isi file materi tidak 
 Prinsip:
 
 - **Satu tabel `users` untuk semua role**; role berupa satu kolom, tanpa tabel RBAC.
-- **Konten milik mata kuliah** (`course_id`), bukan milik satu dosen. Dosen mengaksesnya jika ada barisnya di `user_courses`.
-- **Topik di level mata kuliah.** Hubungan materi ↔ topik terbentuk lewat `material_segments`.
+- **Konten pribadi per dosen** di dalam mata kuliah: `course_id` + kolom pemilik. Dosen mengaksesnya jika ia pemiliknya **dan** ada barisnya di `user_courses`.
+- **Topik per dosen per mata kuliah.** Hubungan materi ↔ topik terbentuk lewat `material_segments`.
 - **Soal hasil AI dipisah dari bank soal.** Kandidat hidup di `generated_questions`; hanya yang diterima dosen disalin ke `questions`.
 - **Embedding di PostgreSQL** (`material_chunks.embedding`), tanpa vector database terpisah.
 - **Hard delete** dengan perilaku `ON DELETE` yang eksplisit (§11).
@@ -69,7 +69,7 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 | 13 | `questions.status` (`archived`), `questions.points` | Ada, untuk ujian | — | **Dihapus**; baru relevan saat fitur ujian dikerjakan |
 | 14 | Lokasi file materi | Kolom `storage_key`, `extracted_storage_key` | — | **Tanpa kolom**; path diturunkan dari konvensi (§10) |
 | 15 | Status materi | `pending → extracting → segmenting → embedding → ready` | — | Ditambah tahap **`chunking`** agar sesuai alur proposal dan memudahkan diagnosa |
-| 16 | Kepemilikan konten | Milik mata kuliah (asumsi A1) | — | **Milik mata kuliah** (asumsi A-05, belum dikonfirmasi) |
+| 16 | Kepemilikan konten | Milik mata kuliah (asumsi A1) | — | **Pribadi per dosen** per mata kuliah (D-13) |
 | 17 | Normalisasi email | Wajib lowercase | Tidak | **Wajib lowercase** (schema + CHECK) |
 | 18 | Unique `classes` | `(course_id, academic_year, semester, name)` | `(user_course_id, class_index)` **tanpa periode** | **`(user_course_id, academic_year, term, class_index)`**. Aturan lama membuat satu dosen tidak bisa mengajar "Kelas A" yang sama di semester berikutnya |
 
@@ -104,11 +104,11 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 |---|---|---|---|
 | 1 | `users` | Akun semua role | Ada (+`is_active`) |
 | 2 | `courses` | Master mata kuliah | Ada |
-| 3 | `user_courses` | Penugasan dosen ke mata kuliah; dasar hak akses konten | Ada |
+| 3 | `user_courses` | Penugasan dosen ke mata kuliah; syarat akses konten | Ada |
 | 4 | `classes` | Kelas: satu dosen + satu mata kuliah + satu periode | Ada (ubah unique) |
 | 5 | `class_students` | Mahasiswa peserta kelas | Ada (belum ada endpoint) |
 | 6 | `materials` | Metadata file materi + status pemrosesan | Baru |
-| 7 | `topics` | Topik pembelajaran per mata kuliah | Baru |
+| 7 | `topics` | Topik pembelajaran per dosen per mata kuliah | Baru |
 | 8 | `material_segments` | Bagian materi yang dipetakan ke satu topik | Baru |
 | 9 | `material_chunks` | Potongan teks + embedding + statistik pemakaian | Baru |
 | 10 | `question_generations` | Satu permintaan generasi: parameter, status, metadata LLM, jejak RAG | Baru |
@@ -154,7 +154,7 @@ Akun admin hanya dibuat lewat seed/skrip, tidak lewat API (sudah demikian di `Us
 
 ### 5.3 `user_courses` *(ada)*
 
-Penugasan dosen ke mata kuliah. **Dasar hak akses**: dosen hanya boleh mengakses konten mata kuliah yang ada di tabel ini.
+Penugasan dosen ke mata kuliah. **Syarat hak akses**: dosen hanya boleh mengakses konten miliknya pada mata kuliah yang ada di tabel ini.
 
 | Kolom | Tipe | Null | Keterangan |
 |---|---|---|---|
@@ -199,8 +199,8 @@ Unique `(class_id, user_id)`.
 | Kolom | Tipe | Null | Default | Keterangan |
 |---|---|---|---|---|
 | `id` | `uuid` PK | | | Juga dipakai menyusun path file (§10) |
-| `course_id` | `uuid` FK → `courses.id` | NOT NULL | | Materi milik satu mata kuliah |
-| `uploaded_by_user_id` | `uuid` FK → `users.id` | NULL | | Pengunggah (NULL jika akun dihapus) |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | | Mata kuliah materi ini |
+| `uploaded_by_user_id` | `uuid` FK → `users.id` | NOT NULL | | Pengunggah sekaligus pemilik |
 | `title` | `varchar(255)` | NOT NULL | | Dapat diedit dosen |
 | `description` | `text` | NULL | | |
 | `original_filename` | `varchar(255)` | NOT NULL | | Nama file saat upload |
@@ -222,11 +222,12 @@ Format `.ppt` (lama) tidak didukung; hanya `pptx`.
 |---|---|---|---|
 | `id` | `uuid` PK | | |
 | `course_id` | `uuid` FK → `courses.id` | NOT NULL | |
-| `name` | `varchar(255)` | NOT NULL | Unik per mata kuliah, tanpa membedakan huruf besar/kecil |
+| `created_by_user_id` | `uuid` FK → `users.id` | NOT NULL | Dosen pemilik topik |
+| `name` | `varchar(255)` | NOT NULL | Unik per mata kuliah dan dosen, tanpa membedakan huruf besar/kecil |
 | `description` | `text` | NULL | Ringkasan (dari LLM atau dosen) |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
 
-Unique `(course_id, lower(name))`. Ketiga mode segmentasi menghasilkan pasangan *(nama topik, rentang elemen)*; nama dicocokkan dengan topik yang sudah ada (case-insensitive) sebelum membuat topik baru.
+Unique `(course_id, created_by_user_id, lower(name))`. Ketiga mode segmentasi menghasilkan pasangan *(nama topik, rentang elemen)*; nama dicocokkan dengan topik milik dosen pengunggah pada mata kuliah itu (case-insensitive) sebelum membuat topik baru.
 
 ### 5.8 `material_segments` *(baru)*
 
@@ -269,7 +270,7 @@ Satu baris = satu permintaan generasi sekaligus jejak eksperimen. Memakai satu t
 |---|---|---|---|---|
 | `id` | `uuid` PK | | | |
 | `course_id` | `uuid` FK → `courses.id` | NOT NULL | | |
-| `requested_by_user_id` | `uuid` FK → `users.id` | NULL | | Dosen peminta |
+| `requested_by_user_id` | `uuid` FK → `users.id` | NOT NULL | | Dosen peminta sekaligus pemilik |
 | `question_type` | `varchar(20)` | NOT NULL | | `multiple_choice`, `true_false`, `short_answer`, `essay` |
 | `difficulty` | `varchar(10)` | NOT NULL | | `easy`, `medium`, `hard` |
 | `bloom_level` | `varchar(20)` | NULL | | `remember` … `create` (opsional) |
@@ -314,10 +315,10 @@ Unique `(question_generation_id, position)`. Tipe, kesulitan, dan Bloom level ka
 | Kolom | Tipe | Null | Keterangan |
 |---|---|---|---|
 | `id` | `uuid` PK | | |
-| `course_id` | `uuid` FK → `courses.id` | NOT NULL | Bank soal per mata kuliah |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | Bank soal per dosen per mata kuliah |
 | `topic_id` | `uuid` FK → `topics.id` | NULL | NULL jika belum diklasifikasi atau topiknya dihapus |
 | `material_id` | `uuid` FK → `materials.id` | NULL | Materi acuan (opsional) |
-| `created_by_user_id` | `uuid` FK → `users.id` | NULL | Pembuat, atau dosen yang menerima kandidat AI |
+| `created_by_user_id` | `uuid` FK → `users.id` | NOT NULL | Pemilik: pembuat, atau dosen yang menerima kandidat AI |
 | `question_type` | `varchar(20)` | NOT NULL | |
 | `difficulty` | `varchar(10)` | NOT NULL | |
 | `bloom_level` | `varchar(20)` | NULL | |
@@ -419,18 +420,22 @@ PostgreSQL tidak membuat index otomatis untuk FK. Setiap FK yang dipakai join/fi
 | `classes` | `(academic_year, term)` | B-tree | Filter periode |
 | `class_students` | `(class_id, user_id)` | UNIQUE (ada) | |
 | `class_students` | `user_id` | B-tree | "Kelas Saya" mahasiswa |
-| `materials` | `(course_id, created_at)` | B-tree | Daftar materi terbaru |
+| `materials` | `(course_id, uploaded_by_user_id, created_at)` | B-tree | Daftar materi terbaru milik dosen |
+| `materials` | `uploaded_by_user_id` | B-tree | FK (`RESTRICT`) |
 | `materials` | `status` | B-tree | Pemulihan saat startup (SYSTEM_ARCHITECTURE, bagian Background Processing) |
-| `topics` | `(course_id, lower(name))` | UNIQUE ekspresi | Pencocokan topik, cegah duplikat |
+| `topics` | `(course_id, created_by_user_id, lower(name))` | UNIQUE ekspresi | Pencocokan topik, cegah duplikat |
+| `topics` | `created_by_user_id` | B-tree | FK (`RESTRICT`) |
 | `material_segments` | `(material_id, position)` | UNIQUE | Struktur materi |
 | `material_segments` | `topic_id` | B-tree | **Retrieval per topik** |
 | `material_chunks` | `(material_segment_id, position)` | UNIQUE | |
 | `material_chunks` | `embedding` | **HNSW** `vector_cosine_ops` | Similarity search (§10.2) |
-| `question_generations` | `(course_id, created_at)`, `status` | B-tree | Riwayat dan pemulihan startup |
+| `question_generations` | `(course_id, requested_by_user_id, created_at)`, `status` | B-tree | Riwayat dan pemulihan startup |
+| `question_generations` | `requested_by_user_id` | B-tree | FK (`RESTRICT`) |
 | `generated_questions` | `(question_generation_id, position)` | UNIQUE | Layar review |
 | `generated_questions` | `question_id` | UNIQUE | 1 : 0..1 |
 | `generated_questions` | `topic_id` | B-tree | FK |
-| `questions` | `(course_id, question_type, difficulty)` | B-tree | **Filter bank soal** |
+| `questions` | `(course_id, created_by_user_id, question_type, difficulty)` | B-tree | **Filter bank soal** |
+| `questions` | `created_by_user_id` | B-tree | FK (`RESTRICT`) |
 | `questions` | `topic_id`, `material_id` | B-tree | Filter, FK |
 | `question_options` | `(question_id, position)` | UNIQUE | |
 | `question_options` | `(question_id) WHERE is_correct` | UNIQUE parsial | Maksimal satu jawaban benar |
@@ -463,11 +468,11 @@ OR (question_type = 'essay')
 ### 9.2 Aturan lintas tabel (ditegakkan di backend, dalam satu transaksi)
 
 1. `user_courses.user_id` harus `lecturer`; `class_students.user_id` harus `student`.
-2. `material_segments.topic_id` harus milik `course_id` yang sama dengan materinya. Berlaku juga untuk topik/materi pada generasi dan soal.
+2. `material_segments.topic_id` harus milik `course_id` yang sama dengan materinya. Berlaku juga untuk topik/materi pada generasi dan soal. Pemiliknya juga harus sama: topik, materi, generasi, dan soal yang saling merujuk milik dosen yang sama.
 3. Soal pilihan ganda: ≥ 2 opsi dan tepat satu `is_correct`.
-4. Akses dosen: **hanya mata kuliah yang ada di `user_courses` miliknya**. Admin mengelola data master, tetapi **tidak** mengakses materi/soal (PROJECT_CONTEXT §3).
+4. Akses dosen: **hanya konten miliknya, pada mata kuliah yang ada di `user_courses` miliknya**. Segmen, chunk, kandidat, dan opsi mengikuti pemilik induknya. Admin mengelola data master, tetapi **tidak** mengakses materi/soal (PROJECT_CONTEXT §3).
 5. Mahasiswa hanya mengakses data dirinya sendiri.
-6. Jumlah soal per generasi 1–20; `params.topic_ids` minimal satu dan semuanya milik mata kuliah tersebut.
+6. Jumlah soal per generasi 1–20; `params.topic_ids` minimal satu dan semuanya milik dosen peminta pada mata kuliah tersebut.
 7. Penghapusan mata kuliah yang masih memiliki materi atau soal ditolak (`RESTRICT` → endpoint memetakan ke HTTP 409).
 
 ---
@@ -530,7 +535,7 @@ LIMIT :k;
 Tidak ada `deleted_at`/`is_deleted`. `is_active` pada user adalah status bisnis, bukan soft delete.
 
 - **CASCADE**: data turunan yang tak bermakna tanpa induk (komposisi).
-- **RESTRICT**: aset utama yang tidak boleh hilang diam-diam (materi dan bank soal pada mata kuliah).
+- **RESTRICT**: aset utama yang tidak boleh hilang diam-diam (materi dan bank soal pada mata kuliah; konten milik dosen).
 - **SET NULL**: atribusi dan referensi opsional.
 
 | FK | ON DELETE | Alasan |
@@ -539,25 +544,27 @@ Tidak ada `deleted_at`/`is_deleted`. `is_active` pada user adalah status bisnis,
 | `classes.user_course_id` | CASCADE | Kelas bergantung pada penugasan *(sudah)* |
 | `class_students.class_id`, `.user_id` | CASCADE | Keanggotaan *(sudah)* |
 | `materials.course_id` | **RESTRICT** | Hapus mata kuliah tidak boleh menghilangkan materi |
-| `materials.uploaded_by_user_id` | SET NULL | Materi milik mata kuliah |
+| `materials.uploaded_by_user_id` | **RESTRICT** | Materi pribadi; tanpa pemilik tidak bisa diakses siapa pun |
 | `topics.course_id` | CASCADE | Topik tak berarti tanpa mata kuliah (mata kuliah baru dapat dihapus jika materi dan soalnya sudah kosong) |
+| `topics.created_by_user_id` | **RESTRICT** | Topik pribadi |
 | `material_segments.material_id` | CASCADE | Komposisi materi |
 | `material_segments.topic_id` | SET NULL | Hapus topik → segmen "belum terklasifikasi" |
 | `material_chunks.material_segment_id` | CASCADE | Komposisi |
 | `question_generations.course_id` | CASCADE | Riwayat ikut hilang bersama mata kuliah |
-| `question_generations.requested_by_user_id` | SET NULL | Atribusi |
+| `question_generations.requested_by_user_id` | **RESTRICT** | Riwayat pribadi |
 | `generated_questions.question_generation_id` | CASCADE | Kandidat milik generasi |
 | `generated_questions.topic_id`, `.reviewed_by_user_id` | SET NULL | |
 | `generated_questions.question_id` | SET NULL | Hapus soal bank tidak menghapus catatan penerimaan |
 | `questions.course_id` | **RESTRICT** | Bank soal adalah aset utama |
-| `questions.topic_id`, `.material_id`, `.created_by_user_id` | SET NULL | Soal tetap valid tanpa topik/materi/pembuat |
+| `questions.topic_id`, `.material_id` | SET NULL | Soal tetap valid tanpa topik/materi |
+| `questions.created_by_user_id` | **RESTRICT** | Bank soal pribadi |
 | `question_options.question_id` | CASCADE | Komposisi |
 
 Konsekuensi per entitas:
 
 | Dihapus | Ikut terhapus | Diblokir jika | Menjadi NULL |
 |---|---|---|---|
-| User (dosen) | `user_courses` → `classes` → `class_students` | — | `uploaded_by`, `created_by`, `requested_by`, `reviewed_by` |
+| User (dosen) | `user_courses` → `classes` → `class_students` | masih memiliki materi, topik, generasi, atau soal (nonaktifkan saja) | `reviewed_by` |
 | User (mahasiswa) | `class_students` | — | — |
 | Course | `user_courses`, kelas, topik, riwayat generasi | masih ada materi atau soal | — |
 | Material | segmen → chunk | — | `questions.material_id` |
@@ -565,7 +572,7 @@ Konsekuensi per entitas:
 | Question generation | kandidat | — | — (soal bank yang sudah diterima tetap ada) |
 | Question | opsi | — | `generated_questions.question_id` |
 
-> **Perhatian:** menghapus `user_courses` (mencabut penugasan dosen) ikut menghapus **kelas** dosen tersebut dan keanggotaan mahasiswanya, tetapi tidak menghapus materi/soal (milik mata kuliah). UI wajib menampilkan *confirmation modal* yang menyebut dampak ini, begitu pula saat menghapus materi (chunk dan jejak RAG hilang).
+> **Perhatian:** menghapus `user_courses` (mencabut penugasan dosen) ikut menghapus **kelas** dosen tersebut dan keanggotaan mahasiswanya, tetapi tidak menghapus materi/soal (tetap milik dosen tersebut dan dapat diakses lagi bila ditugaskan kembali). UI wajib menampilkan *confirmation modal* yang menyebut dampak ini, begitu pula saat menghapus materi (chunk dan jejak RAG hilang).
 
 ---
 
@@ -640,6 +647,6 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore.
 
-**Endpoint yang terdampak (kode, bukan migration):** `DELETE /courses/{id}` harus memetakan `IntegrityError` akibat `RESTRICT` menjadi HTTP 409 setelah M4 dan M6.
+**Endpoint yang terdampak (kode, bukan migration):** `DELETE /courses/{id}` harus memetakan `IntegrityError` akibat `RESTRICT` menjadi HTTP 409 setelah M4 dan M6. `DELETE /users/{id}` juga harus memetakannya menjadi 409 sejak M4 (dosen yang memiliki konten).
 
 Setiap migration diuji: `alembic upgrade head` pada database kosong, lalu `downgrade -1`, lalu `upgrade head` lagi.

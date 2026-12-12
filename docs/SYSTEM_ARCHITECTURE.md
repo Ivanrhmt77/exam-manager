@@ -146,13 +146,13 @@ Endpoint debug `test-*`, `/test-job`, dan `GET /` dihapus pada M0.
 
 1. **Role** — `require_role(...)` per endpoint.
 2. **Akses mata kuliah** — `require_course_access(db, user, course_id)` memastikan dosen ada di `user_courses` mata kuliah tersebut (404 bila bukan, agar keberadaan tidak bocor). Endpoint yang menerima `material_id`, `topic_id`, `question_id`, dst. menurunkan `course_id` dari objeknya lalu memanggil fungsi yang sama.
-3. **Kepemilikan data diri** — mahasiswa hanya data dirinya.
+3. **Kepemilikan data** — dosen hanya konten miliknya (`uploaded_by_user_id`, `created_by_user_id`, `requested_by_user_id`; segmen, chunk, dan kandidat mengikuti induknya), 404 bila bukan. Daftar difilter dengan `course_id` **dan** pemilik. Mahasiswa hanya data dirinya.
 
 | Sumber daya | Admin | Dosen | Mahasiswa |
 |---|---|---|---|
 | Akun, mata kuliah, penugasan, kelas, peserta (kelola) | ✔ | — | — |
 | Mata kuliah/kelas sendiri (baca) | — | ✔ (yang ditugaskan) | — |
-| Materi, topik, generasi, bank soal | ✘ | ✔ (mata kuliah yang ditugaskan) | ✘ |
+| Materi, topik, generasi, bank soal | ✘ | ✔ (miliknya sendiri, pada mata kuliah yang ditugaskan) | ✘ |
 | Profil sendiri, ganti password | ✔ | ✔ | ✔ |
 
 ## 5. Database
@@ -231,7 +231,7 @@ Tiga mode dicoba berurutan; masing-masing menghasilkan daftar `(nama topik, star
 
 Mode `overview` dan `full_llm` memanggil `llm.generate_json` dengan skema `[{topic, start, end}]`. Validasi hasil: rentang berurutan, tidak tumpang tindih, dalam batas; celah digabung ke segmen sebelumnya. Dokumen yang terlalu panjang untuk satu panggilan dibagi menjadi jendela elemen dan hasilnya digabung. Jika tetap tidak valid setelah satu percobaan ulang → `failed`.
 
-Hasil disimpan: nama topik dicocokkan (case-insensitive) dengan `topics` mata kuliah; jika belum ada, dibuat. Satu baris `material_segments` per rentang. `materials.segmentation_mode` dicatat.
+Hasil disimpan: nama topik dicocokkan (case-insensitive) dengan `topics` milik dosen pengunggah pada mata kuliah itu; jika belum ada, dibuat. Satu baris `material_segments` per rentang. `materials.segmentation_mode` dicatat.
 
 ### 8.3 Chunking (`chunk.py`)
 

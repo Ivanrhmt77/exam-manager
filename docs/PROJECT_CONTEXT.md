@@ -24,7 +24,7 @@
 | Aktor | Dapat | Tidak dapat |
 |---|---|---|
 | **Admin** | Kelola akun dosen/mahasiswa (tambah, ubah, aktif/nonaktif, reset password, hapus); mata kuliah; penugasan dosen; kelas; peserta kelas; profil sendiri | Melihat/mengelola materi, topik, soal dosen |
-| **Dosen** | Pada mata kuliah yang ditugaskan: unggah materi, lihat status pemrosesan, kelola topik, generasi soal, review, kelola bank soal; lihat kelas sendiri; profil | Mengelola akun/mata kuliah; mengakses mata kuliah dosen lain |
+| **Dosen** | Pada mata kuliah yang ditugaskan: unggah materi, lihat status pemrosesan, kelola topik, generasi soal, review, kelola bank soal; lihat kelas sendiri; profil | Mengelola akun/mata kuliah; mengakses mata kuliah atau konten dosen lain |
 | **Mahasiswa** | Login, ganti password, profil, melihat kelasnya | Semua fitur dosen/admin. (Ujian online ditunda) |
 
 Tidak ada registrasi mandiri; akun dibuat admin dengan password awal dan `must_change_password`. Login hanya dengan email + password.
@@ -95,9 +95,9 @@ Alasan setiap pilihan: [`PROJECT_DECISIONS.md`](PROJECT_DECISIONS.md).
 ## 9. Prinsip database
 
 - PK **UUID**; kolom enum **VARCHAR + CHECK**; timestamp `timestamptz`.
-- **Hard delete** dengan FK di level database: CASCADE untuk komposisi, SET NULL untuk atribusi, RESTRICT untuk mata kuliah yang masih punya materi/soal.
+- **Hard delete** dengan FK di level database: CASCADE untuk komposisi, SET NULL untuk atribusi, RESTRICT untuk mata kuliah yang masih punya materi/soal dan untuk dosen yang masih punya konten.
 - Perubahan skema **selalu lewat migration Alembic**; model ORM harus sama dengan skema.
-- Konten (materi, topik, soal) **milik mata kuliah**, dosen mendapat akses lewat `user_courses`.
+- Konten (materi, topik, soal) **pribadi per dosen** di dalam mata kuliah; akses mensyaratkan kepemilikan dan penugasan di `user_courses`.
 - Tidak membuat tabel untuk fitur yang ditunda.
 
 ## 10. Pedoman pengembangan

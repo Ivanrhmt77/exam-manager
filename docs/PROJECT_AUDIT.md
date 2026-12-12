@@ -560,7 +560,7 @@ Audit di atas adalah **masukan**; keputusan resmi ada di [`PROJECT_DECISIONS.md`
 | Docker | 3 container | 3 container; image `pgvector/pgvector:pg16` | Sesuai | D-20 |
 | Pengujian | Tambah pytest | pytest, LLM selalu di-mock | Sesuai | D-21 |
 
-Jawaban atas 10 pertanyaan §11: #1 Vite (D-02); #2 ya (D-05); #3 satu dosen per kelas (D-13); #4 JSONB (D-14); #5 embedding + pgvector dipertahankan (D-08, D-15); #6 Gemini sebagai asumsi (A-02, **perlu konfirmasi**); #7 konten milik mata kuliah, dibagi antar dosen pengampu (D-13); #8 **belum dikonfirmasi** — dosen pembimbing perlu diberi tahu bahwa stack berbeda dari proposal (PROJECT_DECISIONS §4); #9 Compose lokal (D-20); #10 diuji di spike M3.
+Jawaban atas 10 pertanyaan §11: #1 Vite (D-02); #2 ya (D-05); #3 satu dosen per kelas (D-13); #4 JSONB (D-14); #5 embedding + pgvector dipertahankan (D-08, D-15); #6 Gemini sebagai asumsi (A-02, **perlu konfirmasi**); #7 konten milik mata kuliah, dibagi antar dosen pengampu (D-13; **diubah 2026-12-13**: konten pribadi per dosen); #8 **belum dikonfirmasi** — dosen pembimbing perlu diberi tahu bahwa stack berbeda dari proposal (PROJECT_DECISIONS §4); #9 Compose lokal (D-20); #10 diuji di spike M3.
 
 Dokumen hasil konsolidasi: [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md), [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md), [`PROJECT_DECISIONS.md`](PROJECT_DECISIONS.md), [`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md), [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md), [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) / [`.dbml`](DATABASE_DESIGN.dbml), [`UI_DESIGN.md`](UI_DESIGN.md), [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md). Versi lama: `docs/archive/`.
 

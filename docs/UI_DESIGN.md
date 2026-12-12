@@ -448,7 +448,7 @@ Login (dan ganti password awal), melihat kelas yang diikuti, mengelola profil. A
 
 ### 10.3 Admin
 
-CRUD dosen dan mahasiswa (tambah, ubah, aktif/nonaktif, reset password, hapus); CRUD mata kuliah; menugaskan dosen ke mata kuliah; CRUD kelas; mengelola peserta kelas.
+CRUD dosen dan mahasiswa (tambah, ubah, aktif/nonaktif, reset password, hapus; bila hapus dosen ditolak 409 karena masih punya konten, sarankan menonaktifkan); CRUD mata kuliah; menugaskan dosen ke mata kuliah; CRUD kelas; mengelola peserta kelas.
 
 ### 10.4 Pengguna baru
 

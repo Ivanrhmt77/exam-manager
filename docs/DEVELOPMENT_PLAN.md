@@ -276,7 +276,7 @@ flowchart LR
 - **Frontend:** halaman `Materials` mata kuliah (upload dengan validasi, daftar + status badge, detail, hapus, proses ulang), polling status.
 - **Backend:** modul `materials` (router, `storage.py`); `BackgroundTasks` + pipeline tahap ekstraksi; status machine; recovery saat startup; batas ukuran dan ekstensi.
 - **Perubahan DB:** M4: `materials`.
-- **Kriteria:** upload PDF/DOCX/PPTX/TXT → `ready` tahap ekstraksi (`elements.json` tersimpan); file rusak/kosong → `failed` dengan pesan jelas; restart server mengubah status menggantung menjadi `failed`; dosen lain tidak bisa mengakses.
+- **Kriteria:** upload PDF/DOCX/PPTX/TXT → `ready` tahap ekstraksi (`elements.json` tersimpan); file rusak/kosong → `failed` dengan pesan jelas; restart server mengubah status menggantung menjadi `failed`; dosen lain (termasuk pengampu mata kuliah yang sama) tidak bisa mengakses; hapus dosen yang punya materi → 409.
 
 ### M5 — Segmentasi, topik, chunking
 

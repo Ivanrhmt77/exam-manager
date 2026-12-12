@@ -34,7 +34,7 @@ ID dipakai di `DEVELOPMENT_PLAN.md` untuk menelusuri fitur ke milestone.
 | AUTH-4 | Ganti password; **wajib** pada login pertama (`must_change_password`) | Backend menolak endpoint lain (HTTP 403) selama flag aktif |
 | AUTH-5 | RBAC tiga role: admin, lecturer, student | `require_role()` per endpoint |
 | AUTH-6 | Akun nonaktif (`is_active = false`) ditolak di setiap request | Berlaku seketika karena user dimuat dari DB tiap request |
-| AUTH-7 | Dosen hanya mengakses mata kuliah yang ditugaskan (`user_courses`) | `require_course_access` |
+| AUTH-7 | Dosen hanya mengakses mata kuliah yang ditugaskan (`user_courses`), dan di dalamnya hanya materi, topik, generasi, serta soal miliknya | `require_course_access` + cek pemilik |
 
 Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
@@ -42,7 +42,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| ADM-1 | CRUD dosen + aktivasi/nonaktif | Password awal = NIP |
+| ADM-1 | CRUD dosen + aktivasi/nonaktif | Password awal = NIP. Hapus ditolak (409) jika dosen masih punya konten |
 | ADM-2 | CRUD mahasiswa + aktivasi/nonaktif | Password awal = NRP |
 | ADM-3 | CRUD mata kuliah | Hapus ditolak (409) jika masih punya materi/soal |
 | ADM-4 | Penugasan dosen ke mata kuliah (`user_courses`) | |
@@ -67,7 +67,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| TOP-1 | Daftar topik per mata kuliah (kartu) + jumlah segmen/chunk/soal | Dihitung lewat query |
+| TOP-1 | Daftar topik milik dosen per mata kuliah (kartu) + jumlah segmen/chunk/soal | Dihitung lewat query |
 | TOP-2 | Koreksi topik: ubah nama, tambah topik, hapus topik, **pindahkan segmen ke topik lain** | Persyaratan PROJECT_CONTEXT 4.6 |
 
 ### 1.5 Generasi soal otomatis — M7, M8
