@@ -55,7 +55,7 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 | # | Topik | Desain v1 | Kode saat ini | **Final** |
 |---|---|---|---|---|
 | 1 | Tipe primary key | `BIGINT identity` | **`UUID`** (commit `0da955f`, semua migration) | **UUID**, dibuat aplikasi (`uuid.uuid4`). Mengubah ke BIGINT berarti menulis ulang semua migration dan relasi tanpa manfaat nyata |
-| 2 | Enum | PostgreSQL native `ENUM` | `Enum(native_enum=False)` → `VARCHAR` | **VARCHAR** + validasi SQLAlchemy/Pydantic. Menambah nilai tidak perlu `ALTER TYPE` |
+| 2 | Enum | PostgreSQL native `ENUM` | `Enum(native_enum=False)` → `VARCHAR` | **VARCHAR + CHECK** (`ck_<tabel>_<kolom>`) + validasi SQLAlchemy/Pydantic. Menambah nilai cukup mengganti CHECK lewat migration, tanpa `ALTER TYPE` |
 | 3 | Penugasan dosen–matkul | `course_lecturers` | `user_courses` | **`user_courses`** |
 | 4 | Dosen pengajar kelas | `classes.course_id` + `class_lecturers` (M:N) | `classes.user_course_id` (satu dosen per kelas) | **`classes.user_course_id`**; tabel `class_lecturers` dihapus |
 | 5 | Kolom user | `password_hash`, `full_name`, `identity_number`, `department`, `last_login_at` | `hashed_password`, `name`, `nip`, `nrp`, `must_change_password` | **Nama kolom kode dipertahankan.** `department` dan `last_login_at` tidak dipakai di MVP |
@@ -89,7 +89,7 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 | Timestamp | `TIMESTAMPTZ`, akhiran `_at` | `created_at`, `started_at` |
 | Status proses | kolom `status` | `materials.status`, `question_generations.status` |
 | Urutan | `position` (integer, mulai 1) | `material_segments.position` |
-| Enum | VARCHAR; nilai `snake_case` Inggris | `multiple_choice` |
+| Enum | VARCHAR + CHECK `ck_<tabel>_<kolom>`; nilai `snake_case` Inggris | `multiple_choice` |
 | Index | `ix_<table>_<kolom>`; unik: `ux_<table>_<kolom>` (index unik lama `ix_*_unique` dipertahankan namanya) | `ix_questions_course_type_difficulty` |
 
 - Nama tabel/kolom/nilai enum memakai **bahasa Inggris**. Label UI berbahasa Indonesia dipetakan di frontend (`multiple_choice` → "Pilihan Ganda", `odd` → "Ganjil").
@@ -450,6 +450,7 @@ Pencarian teks soal: mulai dengan `ILIKE`. Tambahkan `pg_trgm` + GIN hanya jika 
 
 | Tabel | Constraint |
 |---|---|
+| Semua kolom enum | `ck_<tabel>_<kolom>`: `kolom IN (nilai enum)`. Ada sejak M2 untuk `users.role`, `courses.category`, `courses.delivery_type`, `classes.term`, `classes.status`; kolom enum di tabel baru (M4–M7) dibuat bersama CHECK-nya |
 | `users` | `email = lower(email)`; `role <> 'lecturer' OR nip IS NOT NULL`; `role <> 'student' OR nrp IS NOT NULL` |
 | `materials` | `file_size_bytes > 0` |
 | `material_segments` | `position >= 1`; `end_element_index >= start_element_index` |
@@ -640,6 +641,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M0 | `users` | `ADD COLUMN is_active boolean NOT NULL DEFAULT true`; normalisasi email ke huruf kecil (data) + `CHECK email = lower(email)`; unique parsial `nip` dan `nrp`; CHECK identitas per role; index `role` | Data lama dengan email huruf besar atau NIP/NRP ganda akan membuat migration gagal. Periksa dulu (`SELECT lower(email), count(*) … HAVING count(*) > 1`) |
 | M0 | `classes` | Ganti unique `(user_course_id, class_index)` → `(user_course_id, academic_year, term, class_index)`; index `(academic_year, term)`; default `status = 'active'` | Longgar, tidak ada data yang melanggar |
 | M0 | nilai enum, index FK | Kolom enum lama menyimpan **nama** anggota Python (`LECTURER`, `ODD`, `THEORETICAL`); dikonversi ke **value** huruf kecil sesuai dokumen ini (`users.role`, `courses.delivery_type`, `classes.term`, `classes.status`). Index `user_courses.course_id`, `class_students.user_id` (§8) | Model memakai `values_callable`, jadi kode dan data harus naik bersama |
+| M2 | CHECK enum | `ck_users_role`, `ck_courses_category`, `ck_courses_delivery_type`, `ck_classes_term`, `ck_classes_status` (revisi `7c1e4b2a9d55`) | Gagal bila ada data dengan nilai di luar daftar; periksa dengan `SELECT DISTINCT` per kolom dahulu |
 | M4 | `materials` | Tabel `materials` + index | — |
 | M5 | `topics`, `material_segments`, `material_chunks` | Tanpa kolom `embedding` | — |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` | — |

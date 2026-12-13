@@ -115,10 +115,10 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 
 ### D-12 — UUID dan VARCHAR enum
 
-- **Keputusan:** Semua primary key `uuid` yang dibuat aplikasi. Enum disimpan `VARCHAR` (SQLAlchemy `Enum(native_enum=False)`).
-- **Alasan:** Itu yang sudah ada di kode dan migration (commit `0da955f`). Mengubahnya berarti menulis ulang semua migration. Enum VARCHAR menghindari `ALTER TYPE`.
+- **Keputusan:** Semua primary key `uuid` yang dibuat aplikasi. Enum disimpan `VARCHAR` (SQLAlchemy `Enum(native_enum=False)`) dan dijaga `CHECK (kolom IN (...))` bernama `ck_<tabel>_<kolom>` (helper `enum_check` di `app/database.py`). CHECK ditambahkan sebelum M2 atas keputusan pengguna.
+- **Alasan:** Itu yang sudah ada di kode dan migration (commit `0da955f`). Mengubahnya berarti menulis ulang semua migration. Enum VARCHAR menghindari `ALTER TYPE`. CHECK membuat database ikut menolak nilai di luar daftar (mis. dari seed atau psql); kasus M0, saat enum tersimpan sebagai nama anggota Python (`LECTURER`), akan langsung tertolak.
 - **Alternatif:** `BIGINT identity` + native enum (desain v1).
-- **Konsekuensi:** ID tak berurutan; index sedikit lebih besar (tidak berpengaruh pada skala ini). Validasi nilai enum di aplikasi, tidak di database. Yang disimpan adalah *value* enum (`lecturer`, `odd`), bukan nama anggota Python (`str_enum` di `app/database.py`; dikonversi oleh migration M0).
+- **Konsekuensi:** ID tak berurutan; index sedikit lebih besar (tidak berpengaruh pada skala ini). Nilai enum divalidasi di aplikasi (Pydantic/SQLAlchemy) **dan** di database (CHECK). Menambah atau mengubah nilai enum wajib disertai migration yang mengganti CHECK terkait; `alembic check` hanya membandingkan nama CHECK, jadi kelupaan ditangkap oleh `tests/test_schema.py` (daftar nilai CHECK harus sama dengan enum Python). Yang disimpan adalah *value* enum (`lecturer`, `odd`), bukan nama anggota Python (`str_enum` di `app/database.py`; dikonversi oleh migration M0).
 
 ### D-13 — `user_courses`; konten pribadi per dosen
 

@@ -3,7 +3,7 @@ from collections.abc import Generator
 from fastapi import HTTPException, status
 import enum
 
-from sqlalchemy import Enum, create_engine
+from sqlalchemy import CheckConstraint, Enum, create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
@@ -22,6 +22,11 @@ def str_enum(enum_cls: type[enum.Enum], length: int) -> Enum:
         length=length,
         values_callable=lambda e: [m.value for m in e],
     )
+
+
+def enum_check(column: str, enum_cls: type[enum.Enum], name: str) -> CheckConstraint:
+    allowed = ", ".join(f"'{member.value}'" for member in enum_cls)
+    return CheckConstraint(f"{column} IN ({allowed})", name=name)
 
 
 def get_db() -> Generator[Session, None, None]:

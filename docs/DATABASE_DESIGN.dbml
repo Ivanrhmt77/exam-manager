@@ -5,8 +5,8 @@
 //
 // Konvensi:
 //   - Semua PK: uuid, dibuat aplikasi (uuid4), bukan server default.
-//   - "Enum" disimpan sebagai VARCHAR (SQLAlchemy Enum(native_enum=False));
-//     daftar nilai ada di blok Enum di bawah sebagai dokumentasi.
+//   - "Enum" disimpan sebagai VARCHAR (SQLAlchemy Enum(native_enum=False))
+//     dan dijaga CHECK ck_<tabel>_<kolom>; daftar nilai ada di blok Enum di bawah.
 //   - Hard delete. Perilaku ON DELETE ditulis eksplisit pada tiap relasi.
 //   - Tabel [EXISTING] sudah ada di migration. Tabel [NEW] belum dibuat.
 //
@@ -28,7 +28,7 @@ Project exam_manager {
 }
 
 // ---------------------------------------------------------------------
-// Nilai "enum" (VARCHAR di database, divalidasi aplikasi)
+// Nilai "enum" (VARCHAR + CHECK di database, juga divalidasi aplikasi)
 // ---------------------------------------------------------------------
 
 Enum user_role {

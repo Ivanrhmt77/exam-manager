@@ -100,7 +100,7 @@ server/
    └─ seed.py
 ```
 
-Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. `require_course_access`, `storage.py`, `llm.py`, dan modul konten dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
+Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`, `enum_check`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. `require_course_access`, `storage.py`, `llm.py`, dan modul konten dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
 
 ### 3.2 Tanggung jawab modul
 
@@ -117,6 +117,7 @@ Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_
 Aturan:
 
 - CRUD sederhana ditulis langsung di router dengan `Session` dari `Depends(get_db)`. Duplikasi ditangani oleh unique index dan `IntegrityError` → HTTP 409.
+- Skema `*Update` (PATCH) menolak `null` untuk kolom NOT NULL (validator `reject_null` di `app/users/schemas.py`) sehingga hasilnya 422, bukan `IntegrityError` → 409. Kolom yang boleh kosong (mis. `description`, `room`) tetap menerima `null`.
 - File `service`/pipeline dibuat **hanya** ketika ada logika multi-langkah (materi, generasi). Tidak ada kelas repository, factory, atau manager.
 - Dependency antar modul: `materials`, `topics`, `questions`, `generation` boleh mengimpor model `academic`; tidak sebaliknya. `generation` boleh mengimpor model `materials`, `topics`, `questions`.
 - Logika yang dipakai ≥ 2 tempat dijadikan fungsi bantu (contoh: `get_or_404`).

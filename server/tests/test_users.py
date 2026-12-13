@@ -69,6 +69,7 @@ def test_update_user(client, admin_headers, make_user):
     assert res.json()["name"] == "Nama Baru"
 
     assert client.patch(url, headers=admin_headers, json={"nip": None}).status_code == 422
+    assert client.patch(url, headers=admin_headers, json={"name": None}).status_code == 422
     assert client.patch(url, headers=admin_headers, json={"nip": other.nip}).status_code == 409
 
 

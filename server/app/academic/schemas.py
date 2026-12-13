@@ -1,10 +1,10 @@
 from datetime import time
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, Term
-from app.users.schemas import UserOut
+from app.users.schemas import UserOut, reject_null
 
 
 class CourseOut(BaseModel):
@@ -35,6 +35,10 @@ class CourseUpdate(BaseModel):
     credits: int | None = Field(default=None, ge=0)
     category: CourseCategory | None = None
     delivery_type: CourseDeliveryType | None = None
+
+    _required_not_null = field_validator("code", "name", "credits", "category", "delivery_type")(
+        reject_null
+    )
 
 
 class UserCourseOut(BaseModel):
@@ -84,3 +88,5 @@ class ClassUpdate(BaseModel):
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
     room: str | None = None
+
+    _required_not_null = field_validator("academic_year", "term", "status")(reject_null)

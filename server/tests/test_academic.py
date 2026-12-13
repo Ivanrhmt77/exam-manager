@@ -53,6 +53,12 @@ def test_course_crud(client, admin_headers, course):
     assert res.status_code == 200
     assert res.json()["description"] == "Dasar web"
 
+    res = client.patch(url, headers=admin_headers, json={"description": None})
+    assert res.status_code == 200
+    assert res.json()["description"] is None
+    for field in ("code", "name", "credits", "category", "delivery_type"):
+        assert client.patch(url, headers=admin_headers, json={field: None}).status_code == 422
+
     assert client.delete(url, headers=admin_headers).status_code == 204
     assert client.get(url, headers=admin_headers).status_code == 404
 
@@ -135,6 +141,15 @@ def test_update_class_into_existing_period_conflicts(client, admin_headers, assi
     assert res.status_code == 409
 
 
+def test_update_class_rejects_null_required_fields(client, admin_headers, assignment):
+    cls = new_class(client, admin_headers, assignment["id"]).json()
+    url = f"/api/v1/classes/{cls['id']}"
+    for field in ("academic_year", "term", "status"):
+        assert client.patch(url, headers=admin_headers, json={field: None}).status_code == 422
+    res = client.patch(url, headers=admin_headers, json={"room": None})
+    assert res.status_code == 200
+
+
 def test_create_class_unknown_assignment(client, admin_headers):
     res = new_class(client, admin_headers, "00000000-0000-0000-0000-000000000000")
     assert res.status_code == 400
@@ -143,3 +158,4 @@ def test_create_class_unknown_assignment(client, admin_headers):
 @pytest.mark.parametrize("index, label", [(0, "A"), (25, "Z"), (26, "AA"), (27, "AB")])
 def test_class_label(index, label):
     assert class_label(index) == label
+

@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
-from app.database import Base, str_enum
+from app.database import Base, enum_check, str_enum
 
 
 def _timestamps():
@@ -60,7 +60,11 @@ class Course(Base):
     delivery_type = Column(str_enum(CourseDeliveryType, 20), nullable=False)
     created_at, updated_at = _timestamps()
 
-    __table_args__ = (Index("ix_courses_code_unique", "code", unique=True),)
+    __table_args__ = (
+        Index("ix_courses_code_unique", "code", unique=True),
+        enum_check("category", CourseCategory, "ck_courses_category"),
+        enum_check("delivery_type", CourseDeliveryType, "ck_courses_delivery_type"),
+    )
 
 
 class UserCourse(Base):
@@ -121,6 +125,8 @@ class Class(Base):
             unique=True,
         ),
         Index("ix_classes_academic_year_term", "academic_year", "term"),
+        enum_check("term", Term, "ck_classes_term"),
+        enum_check("status", ClassStatus, "ck_classes_status"),
     )
 
 

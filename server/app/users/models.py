@@ -5,7 +5,7 @@ from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Index, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 
-from app.database import Base, str_enum
+from app.database import Base, enum_check, str_enum
 
 
 class UserRole(str, enum.Enum):
@@ -41,6 +41,7 @@ class User(Base):
         Index("ux_users_nip", "nip", unique=True, postgresql_where=text("nip IS NOT NULL")),
         Index("ux_users_nrp", "nrp", unique=True, postgresql_where=text("nrp IS NOT NULL")),
         Index("ix_users_role", "role"),
+        enum_check("role", UserRole, "ck_users_role"),
         CheckConstraint("email = lower(email)", name="ck_users_email_lowercase"),
         CheckConstraint("role <> 'lecturer' OR nip IS NOT NULL", name="ck_users_lecturer_nip"),
         CheckConstraint("role <> 'student' OR nrp IS NOT NULL", name="ck_users_student_nrp"),

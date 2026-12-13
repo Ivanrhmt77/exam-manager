@@ -12,6 +12,12 @@ def _blank_to_none(value: str | None) -> str | None:
     return value or None
 
 
+def reject_null(value):
+    if value is None:
+        raise ValueError("must not be null")
+    return value
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -57,6 +63,8 @@ class UserUpdate(BaseModel):
     name: str | None = None
     nip: str | None = None
     nrp: str | None = None
+
+    _name_not_null = field_validator("name")(reject_null)
 
     @field_validator("nip", "nrp")
     @classmethod
