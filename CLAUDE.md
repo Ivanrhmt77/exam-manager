@@ -38,6 +38,7 @@ Urutan: `docs/PROJECT_CONTEXT.md` → `docs/FEATURE_SCOPE.md` → `docs/DEVELOPM
 4. Jangan mengerjakan fitur **Ditunda/Tidak dikerjakan** (FEATURE_SCOPE) dan jangan menambah fitur di luar scope tanpa persetujuan.
 5. Jangan mengubah tujuan penelitian atau menyimpang dari proposal secara diam-diam; catat di PROJECT_DECISIONS §4.
 6. Jangan mengubah file yang tidak berkaitan dengan tugas.
+7. **Tanpa komentar di kode.** Jangan menulis komentar (`#`, `//`, `/* */`, `<!-- -->`) maupun docstring di kode, konfigurasi, Dockerfile, compose, atau `.env.example`. Penjelasan ditulis di `docs/` atau pesan commit.
 
 ## 4. Aturan database
 

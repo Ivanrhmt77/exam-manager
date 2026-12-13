@@ -98,7 +98,7 @@ server/
    └─ seed.py
 ```
 
-Struktur **[ada]** saat ini berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan dipindahkan pada M0.
+Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. `require_course_access`, `storage.py`, `llm.py`, dan modul konten dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
 
 ### 3.2 Tanggung jawab modul
 
@@ -321,7 +321,7 @@ sequenceDiagram
 
 | Service | Image | Isi | Volume | Port (demo) |
 |---|---|---|---|---|
-| `postgres` | `pgvector/pgvector:pg16` | database | `postgres_data` | tidak dipublikasikan |
+| `postgres` | `pgvector/pgvector:pg16` | database | `postgres_data` | `127.0.0.1:5432` (hanya mesin lokal, untuk API/pytest di luar Docker) |
 | `api` | build `server/` | FastAPI; start: `alembic upgrade head && uvicorn app.main:app` | `storage_data` → `/data` | 8000 |
 | `client` | build `client/` (multi-stage: Node build → nginx) | file statis | — | 3000 → 80 |
 
@@ -333,7 +333,7 @@ Variabel environment (satu `.env`, semuanya terdokumentasi di `.env.example`):
 |---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | kredensial database |
 | `DATABASE_URL` | dibentuk dari variabel di atas |
-| `JWT_SECRET_KEY` | **wajib**, aplikasi gagal start bila kosong |
+| `JWT_SECRET_KEY` | **wajib**, minimal 32 karakter; aplikasi gagal start bila kosong/terlalu pendek. Buat dengan `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `JWT_EXPIRE_MINUTES` | default 480 |
 | `CORS_ORIGINS` | origin klien |
 | `STORAGE_DIR`, `MAX_UPLOAD_MB` | storage dan batas unggah (default 20) |
@@ -347,4 +347,4 @@ Tidak ada variabel `REDIS_*`.
 
 - **Keamanan:** password argon2; CORS dari environment; validasi ekstensi, ukuran, dan keterbacaan file saat upload; nama file pengguna tidak masuk path; role dan akses mata kuliah diperiksa di server; frontend tidak memakai `dangerouslySetInnerHTML`; teks materi dan hasil LLM diperlakukan sebagai data tidak tepercaya (ditampilkan sebagai teks). Tidak ada pembatasan laju login pada MVP (risiko diterima).
 - **Logging:** logger standar Python ke stdout; log awal/akhir tiap tahap pipeline dengan `material_id`/`generation_id` dan durasi.
-- **Pengujian (D-21):** `pytest` + `TestClient`; LLM di-mock; prioritas auth/RBAC, akses mata kuliah, segmentasi tiga mode, retrieval, parser keluaran LLM, transaksi terima-kandidat.
+- **Pengujian (D-21):** `pytest` + `TestClient`; LLM di-mock; prioritas auth/RBAC, akses mata kuliah, segmentasi tiga mode, retrieval, parser keluaran LLM, transaksi terima-kandidat. Database tes = nama database utama + `_test` di server Postgres yang sama; dibuat otomatis, skemanya dibangun ulang dengan `alembic upgrade head` tiap sesi (migration ikut teruji), dan tiap tes di-rollback. Dependency tes di `server/requirements-dev.txt`; jalankan `pytest` dari `server/`.

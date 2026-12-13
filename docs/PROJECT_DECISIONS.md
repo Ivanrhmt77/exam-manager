@@ -117,7 +117,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Keputusan:** Semua primary key `uuid` yang dibuat aplikasi. Enum disimpan `VARCHAR` (SQLAlchemy `Enum(native_enum=False)`).
 - **Alasan:** Itu yang sudah ada di kode dan migration (commit `0da955f`). Mengubahnya berarti menulis ulang semua migration. Enum VARCHAR menghindari `ALTER TYPE`.
 - **Alternatif:** `BIGINT identity` + native enum (desain v1).
-- **Konsekuensi:** ID tak berurutan; index sedikit lebih besar (tidak berpengaruh pada skala ini). Validasi nilai enum di aplikasi, tidak di database.
+- **Konsekuensi:** ID tak berurutan; index sedikit lebih besar (tidak berpengaruh pada skala ini). Validasi nilai enum di aplikasi, tidak di database. Yang disimpan adalah *value* enum (`lecturer`, `odd`), bukan nama anggota Python (`str_enum` di `app/database.py`; dikonversi oleh migration M0).
 
 ### D-13 — `user_courses`; konten pribadi per dosen
 
@@ -173,7 +173,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Keputusan:** `postgres` (pgvector), `api` (FastAPI), `client` (nginx menyajikan build statis). Volume: data Postgres dan `STORAGE_DIR`. Satu `.env`/`.env.example` yang lengkap. API menjalankan `alembic upgrade head` sebelum uvicorn. Port database tidak dipublikasikan di compose demo. Untuk development, cukup `postgres` di Docker dengan API dan Vite dijalankan lokal.
 - **Alasan:** Tidak ada Redis, worker, MinIO, atau Qdrant.
 - **Alternatif:** Compose penuh untuk dev — reload lambat.
-- **Konsekuensi:** `Dockerfile.worker` dan service `worker`/`redis` dihapus.
+- **Konsekuensi:** `Dockerfile.worker` dan service `worker`/`redis` dihapus. Port Postgres dipetakan hanya ke `127.0.0.1` agar API dan pytest lokal dapat terhubung tanpa membuka database ke jaringan; untuk demo di mesin bersama, pemetaan itu dapat dihapus.
 
 ### D-21 — Strategi pengujian
 

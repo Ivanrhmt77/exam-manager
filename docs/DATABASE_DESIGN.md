@@ -90,7 +90,7 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 | Status proses | kolom `status` | `materials.status`, `question_generations.status` |
 | Urutan | `position` (integer, mulai 1) | `material_segments.position` |
 | Enum | VARCHAR; nilai `snake_case` Inggris | `multiple_choice` |
-| Index | `ix_<table>_<kolom>`; unik: `ux_<table>_<kolom>` | `ix_questions_course_type_difficulty` |
+| Index | `ix_<table>_<kolom>`; unik: `ux_<table>_<kolom>` (index unik lama `ix_*_unique` dipertahankan namanya) | `ix_questions_course_type_difficulty` |
 
 - Nama tabel/kolom/nilai enum memakai **bahasa Inggris**. Label UI berbahasa Indonesia dipetakan di frontend (`multiple_choice` → "Pilihan Ganda", `odd` → "Ganjil").
 - `created_at` dan `updated_at` ada pada semua tabel entitas (`updated_at` diisi `onupdate=func.now()`). Pengecualian: `question_generations` (memakai `created_at`/`started_at`/`completed_at`) dan `question_options` (anak murni).
@@ -637,8 +637,9 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 
 | Milestone | Migration | Isi | Risiko |
 |---|---|---|---|
-| M0 | `users` | `ADD COLUMN is_active boolean NOT NULL DEFAULT true`; normalisasi email ke huruf kecil (data) + `CHECK email = lower(email)`; unique parsial `nip` dan `nrp`; CHECK identitas per role | Data lama dengan email huruf besar atau NIP/NRP ganda akan membuat migration gagal. Periksa dulu (`SELECT lower(email), count(*) … HAVING count(*) > 1`) |
-| M0/M2 | `classes` | Ganti unique `(user_course_id, class_index)` → `(user_course_id, academic_year, term, class_index)` | Longgar, tidak ada data yang melanggar |
+| M0 | `users` | `ADD COLUMN is_active boolean NOT NULL DEFAULT true`; normalisasi email ke huruf kecil (data) + `CHECK email = lower(email)`; unique parsial `nip` dan `nrp`; CHECK identitas per role; index `role` | Data lama dengan email huruf besar atau NIP/NRP ganda akan membuat migration gagal. Periksa dulu (`SELECT lower(email), count(*) … HAVING count(*) > 1`) |
+| M0 | `classes` | Ganti unique `(user_course_id, class_index)` → `(user_course_id, academic_year, term, class_index)`; index `(academic_year, term)`; default `status = 'active'` | Longgar, tidak ada data yang melanggar |
+| M0 | nilai enum, index FK | Kolom enum lama menyimpan **nama** anggota Python (`LECTURER`, `ODD`, `THEORETICAL`); dikonversi ke **value** huruf kecil sesuai dokumen ini (`users.role`, `courses.delivery_type`, `classes.term`, `classes.status`). Index `user_courses.course_id`, `class_students.user_id` (§8) | Model memakai `values_callable`, jadi kode dan data harus naik bersama |
 | M4 | `materials` | Tabel `materials` + index | — |
 | M5 | `topics`, `material_segments`, `material_chunks` | Tanpa kolom `embedding` | — |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` | — |
