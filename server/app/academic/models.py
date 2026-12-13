@@ -1,0 +1,145 @@
+import enum
+import uuid
+
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Time, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+
+from app.database import Base, str_enum
+
+
+def _timestamps():
+    return (
+        Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+        Column(
+            "updated_at",
+            DateTime(timezone=True),
+            server_default=func.now(),
+            onupdate=func.now(),
+            nullable=False,
+        ),
+    )
+
+
+class CourseCategory(str, enum.Enum):
+    MW = "MW"
+    MPP = "MPP"
+    MPI = "MPI"
+    MPK = "MPK"
+    MBKM = "MBKM"
+
+
+class CourseDeliveryType(str, enum.Enum):
+    THEORETICAL = "theoretical"
+    PRACTICUM = "practicum"
+    WORKSHOP = "workshop"
+
+
+class Term(str, enum.Enum):
+    ODD = "odd"
+    EVEN = "even"
+    ODD_SHORT = "odd_short"
+    EVEN_SHORT = "even_short"
+
+
+class ClassStatus(str, enum.Enum):
+    ACTIVE = "active"
+    COMPLETED = "completed"
+
+
+class Course(Base):
+    __tablename__ = "courses"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    description = Column(String, nullable=True)
+    credits = Column(Integer, nullable=False)
+    category = Column(str_enum(CourseCategory, 10), nullable=False)
+    delivery_type = Column(str_enum(CourseDeliveryType, 20), nullable=False)
+    created_at, updated_at = _timestamps()
+
+    __table_args__ = (Index("ix_courses_code_unique", "code", unique=True),)
+
+
+class UserCourse(Base):
+
+    __tablename__ = "user_courses"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    course_id = Column(
+        UUID(as_uuid=True), ForeignKey("courses.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at, updated_at = _timestamps()
+
+    course = relationship("Course")
+    user = relationship("User")
+
+    __table_args__ = (
+        Index("ix_user_courses_user_id_course_id_unique", "user_id", "course_id", unique=True),
+        Index("ix_user_courses_course_id", "course_id"),
+    )
+
+
+class Class(Base):
+
+    __tablename__ = "classes"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_course_id = Column(
+        UUID(as_uuid=True), ForeignKey("user_courses.id", ondelete="CASCADE"), nullable=False
+    )
+    class_index = Column(Integer, nullable=False)
+    name = Column(String, nullable=False)
+    academic_year = Column(Integer, nullable=False)
+    term = Column(str_enum(Term, 20), nullable=False)
+    status = Column(
+        str_enum(ClassStatus, 20),
+        nullable=False,
+        default=ClassStatus.ACTIVE,
+        server_default=text("'active'"),
+    )
+    schedule_day = Column(String, nullable=True)
+    schedule_start_time = Column(Time, nullable=True)
+    schedule_end_time = Column(Time, nullable=True)
+    room = Column(String, nullable=True)
+    created_at, updated_at = _timestamps()
+
+    user_course = relationship("UserCourse")
+
+    __table_args__ = (
+        Index(
+            "ux_classes_user_course_period_index",
+            "user_course_id",
+            "academic_year",
+            "term",
+            "class_index",
+            unique=True,
+        ),
+        Index("ix_classes_academic_year_term", "academic_year", "term"),
+    )
+
+
+class ClassStudent(Base):
+    __tablename__ = "class_students"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    class_id = Column(
+        UUID(as_uuid=True), ForeignKey("classes.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at, updated_at = _timestamps()
+
+    class_ = relationship("Class")
+    user = relationship("User")
+
+    __table_args__ = (
+        Index("ix_class_students_class_id_user_id_unique", "class_id", "user_id", unique=True),
+        Index("ix_class_students_user_id", "user_id"),
+    )
