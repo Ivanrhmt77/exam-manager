@@ -1,0 +1,287 @@
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react"
+import { Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { getApiErrorMessage } from "@/lib/api"
+import { useAsync } from "@/lib/useAsync"
+import Alert from "@/shared/Alert"
+import FormField from "@/shared/FormField"
+import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
+import ComboboxField from "@/shared/ComboboxField"
+import SelectField from "@/shared/SelectField"
+import {
+  CLASS_STATUS_LABELS,
+  DAYS,
+  TERM_LABELS,
+  classLetter,
+  formatAcademicYear,
+  nextClassIndex,
+  toOptions,
+  type ClassItem,
+  type ClassStatus,
+  type Course,
+  type Term,
+} from "@/shared/academic"
+import { adminApi } from "@/features/admin/api"
+import { validateClassForm, type ClassFormValues } from "@/features/admin/validation"
+
+type ClassFormModalProps = {
+  open: boolean
+  classItem: ClassItem | null
+  courses: Course[]
+  classes?: ClassItem[]
+  onClose: () => void
+  onSaved: (item: ClassItem, created: boolean) => void
+}
+
+const CURRENT_YEAR = new Date().getFullYear()
+
+const EMPTY: ClassFormValues = {
+  course_id: "",
+  lecturer_id: "",
+  academic_year: String(CURRENT_YEAR),
+  term: "",
+  status: "active",
+  schedule_day: "",
+  schedule_start_time: "",
+  schedule_end_time: "",
+  room: "",
+}
+
+const YEAR_OPTIONS = Array.from({ length: 6 }, (_, index) => {
+  const year = CURRENT_YEAR - 3 + index
+  return { value: String(year), label: formatAcademicYear(year) }
+})
+const DAY_OPTIONS = DAYS.map((day) => ({ value: day, label: day }))
+
+export default function ClassFormModal({ open, classItem, courses, classes = [], onClose, onSaved }: ClassFormModalProps) {
+  const [values, setValues] = useState<ClassFormValues>(EMPTY)
+  const [errors, setErrors] = useState<Partial<Record<keyof ClassFormValues, string>>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const creating = !classItem
+  const lecturers = useAsync(
+    () => (open && creating ? adminApi.users("lecturer") : Promise.resolve([])),
+    [open, creating],
+  )
+
+  useEffect(() => {
+    if (!open) return
+    setValues(
+      classItem
+        ? {
+            course_id: classItem.course.id,
+            lecturer_id: classItem.lecturer.id,
+            academic_year: String(classItem.academic_year),
+            term: classItem.term,
+            status: classItem.status,
+            schedule_day: classItem.schedule_day ?? "",
+            schedule_start_time: classItem.schedule_start_time?.slice(0, 5) ?? "",
+            schedule_end_time: classItem.schedule_end_time?.slice(0, 5) ?? "",
+            room: classItem.room ?? "",
+          }
+        : EMPTY,
+    )
+    setErrors({})
+    setError(null)
+  }, [open, classItem])
+
+  const courseOptions = useMemo(
+    () => courses.map((course) => ({ value: course.id, label: course.name, description: course.code })),
+    [courses],
+  )
+  const assignedIds = useMemo(
+    () => new Set(courses.find((course) => course.id === values.course_id)?.lecturers.map((item) => item.id) ?? []),
+    [courses, values.course_id],
+  )
+  const lecturerOptions = (lecturers.data ?? [])
+    .filter((lecturer) => lecturer.is_active)
+    .sort((a, b) => Number(assignedIds.has(b.id)) - Number(assignedIds.has(a.id)) || a.name.localeCompare(b.name))
+    .map((lecturer) => ({
+      value: lecturer.id,
+      label: lecturer.name,
+      description: lecturer.nip ? `NIP ${lecturer.nip}` : undefined,
+      tag: assignedIds.has(lecturer.id) ? "Pengampu" : undefined,
+    }))
+  const predictedLetter =
+    creating && values.course_id && values.lecturer_id && values.term
+      ? classLetter(
+          nextClassIndex(classes, {
+            courseId: values.course_id,
+            lecturerId: values.lecturer_id,
+            academicYear: Number(values.academic_year),
+            term: values.term as Term,
+          }),
+        )
+      : null
+  const yearOptions = YEAR_OPTIONS.some((option) => option.value === values.academic_year)
+    ? YEAR_OPTIONS
+    : [...YEAR_OPTIONS, { value: values.academic_year, label: formatAcademicYear(Number(values.academic_year)) }]
+
+  const setField = (field: keyof ClassFormValues) => (value: string) =>
+    setValues((current) => ({ ...current, [field]: value }))
+
+  const set = (field: keyof ClassFormValues) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const value = event.target.value
+    setValues((current) => ({ ...current, [field]: value }))
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const found = validateClassForm(values, creating)
+    setErrors(found)
+    setError(null)
+    if (Object.keys(found).length > 0) return
+    const schedule = {
+      schedule_day: values.schedule_day || null,
+      schedule_start_time: values.schedule_start_time || null,
+      schedule_end_time: values.schedule_end_time || null,
+      room: values.room.trim() || null,
+    }
+    setSaving(true)
+    try {
+      const saved = classItem
+        ? await adminApi.updateClass(classItem.id, {
+            ...schedule,
+            academic_year: Number(values.academic_year),
+            term: values.term as Term,
+            status: values.status as ClassStatus,
+          })
+        : await adminApi.createClass({
+            ...schedule,
+            course_id: values.course_id,
+            lecturer_id: values.lecturer_id,
+            academic_year: Number(values.academic_year),
+            term: values.term as Term,
+          })
+      onSaved(saved, creating)
+    } catch (err) {
+      setError(getApiErrorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => !saving && onClose()}
+      title={creating ? "Tambah kelas" : "Ubah kelas"}
+      description={
+        classItem
+          ? classItem.name
+          : "Huruf kelas diberikan otomatis per dosen, mata kuliah, dan periode. Dosen yang belum mengampu mata kuliah ini akan ditugaskan otomatis."
+      }
+      size="lg"
+    >
+      <form onSubmit={submit} noValidate>
+        <ModalBody>
+          {error && <Alert variant="error">{error}</Alert>}
+          {creating ? (
+            <>
+              <ComboboxField
+                id="class-course"
+                label="Mata kuliah"
+                required
+                placeholder="Cari nama atau kode mata kuliah"
+                emptyText="Mata kuliah tidak ditemukan."
+                options={courseOptions}
+                value={values.course_id}
+                onValueChange={setField("course_id")}
+                error={errors.course_id}
+                disabled={saving}
+              />
+              <ComboboxField
+                id="class-lecturer"
+                label="Dosen pengampu"
+                required
+                placeholder={lecturers.loading ? "Memuat dosen…" : lecturerOptions.length ? "Cari nama atau NIP dosen" : "Belum ada dosen aktif"}
+                emptyText="Dosen tidak ditemukan."
+                options={lecturerOptions}
+                value={values.lecturer_id}
+                onValueChange={setField("lecturer_id")}
+                error={errors.lecturer_id ?? (lecturers.error ? getApiErrorMessage(lecturers.error) : undefined)}
+                disabled={saving || lecturerOptions.length === 0}
+              />
+            </>
+          ) : (
+            <div className="rounded-lg bg-neutral-50 px-4 py-3 type-body-sm text-neutral-600">
+              {classItem.course.code} · {classItem.course.name} — {classItem.lecturer.name}. Mata kuliah, dosen, dan huruf kelas
+              tidak dapat diubah.
+            </div>
+          )}
+          <div className={creating ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-3"}>
+            <SelectField
+              id="class-year"
+              label="Tahun akademik"
+              required
+              options={yearOptions}
+              value={values.academic_year}
+              onChange={set("academic_year")}
+              error={errors.academic_year}
+              disabled={saving}
+            />
+            <SelectField
+              id="class-term"
+              label="Semester"
+              required
+              placeholder="Pilih semester"
+              options={toOptions(TERM_LABELS)}
+              value={values.term}
+              onChange={set("term")}
+              error={errors.term}
+              disabled={saving}
+            />
+            {!creating && (
+              <SelectField
+                id="class-status"
+                label="Status"
+                required
+                options={toOptions(CLASS_STATUS_LABELS)}
+                value={values.status}
+                onChange={set("status")}
+                disabled={saving}
+              />
+            )}
+          </div>
+          {predictedLetter && (
+            <div className="rounded-lg bg-primary-50 px-4 py-3 type-body-sm text-primary-700">
+              Kelas ini akan menjadi <span className="font-semibold">Kelas {predictedLetter}</span>
+              {assignedIds.has(values.lecturer_id) ? "." : "; dosen akan ditugaskan sebagai pengampu mata kuliah ini."}
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-4">
+            <SelectField
+              id="class-day"
+              label="Hari"
+              placeholder="Tidak diatur"
+              options={DAY_OPTIONS}
+              value={values.schedule_day}
+              onChange={set("schedule_day")}
+              disabled={saving}
+            />
+            <FormField id="class-start" type="time" label="Mulai" value={values.schedule_start_time} onChange={set("schedule_start_time")} disabled={saving} />
+            <FormField
+              id="class-end"
+              type="time"
+              label="Selesai"
+              value={values.schedule_end_time}
+              onChange={set("schedule_end_time")}
+              error={errors.schedule_end_time}
+              disabled={saving}
+            />
+            <FormField id="class-room" label="Ruang" value={values.room} onChange={set("room")} disabled={saving} />
+          </div>
+        </ModalBody>
+        <ModalFooter>
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            Batal
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
+            {creating ? "Tambah kelas" : "Simpan perubahan"}
+          </Button>
+        </ModalFooter>
+      </form>
+    </Modal>
+  )
+}

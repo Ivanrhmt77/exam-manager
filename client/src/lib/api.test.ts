@@ -28,10 +28,11 @@ describe("getApiErrorMessage", () => {
   it("translates known backend messages", () => {
     expect(getApiErrorMessage(apiError(401, "Incorrect email or password"))).toBe("Email atau password salah.")
     expect(getApiErrorMessage(apiError(400, "Current password is incorrect"))).toBe("Password saat ini salah.")
+    expect(getApiErrorMessage(apiError(409, "Email already registered"))).toBe("Email sudah terdaftar.")
   })
 
   it("passes through unknown string details", () => {
-    expect(getApiErrorMessage(apiError(409, "Email already registered"))).toBe("Email already registered")
+    expect(getApiErrorMessage(apiError(409, "Something new happened"))).toBe("Something new happened")
   })
 
   it("summarizes validation and server errors", () => {

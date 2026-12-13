@@ -68,6 +68,30 @@ const DETAIL_MESSAGES: Record<string, string> = {
   PASSWORD_CHANGE_REQUIRED: "Anda harus mengganti password terlebih dahulu.",
   "You don't have permission to access this resource":
     "Anda tidak memiliki akses ke halaman ini.",
+  "Email already registered": "Email sudah terdaftar.",
+  "NIP already registered": "NIP sudah terdaftar.",
+  "NRP already registered": "NRP sudah terdaftar.",
+  "Email, NIP, or NRP already registered": "Email, NIP, atau NRP sudah terdaftar.",
+  "nip is required for lecturer role": "NIP wajib diisi untuk dosen.",
+  "nrp is required for student role": "NRP wajib diisi untuk mahasiswa.",
+  "User not found": "Pengguna tidak ditemukan.",
+  "User still owns data and cannot be deleted":
+    "Pengguna masih memiliki data sehingga tidak dapat dihapus. Nonaktifkan akun ini sebagai gantinya.",
+  "Admin accounts cannot be managed via this endpoint": "Akun admin tidak dapat dikelola di sini.",
+  "Course not found": "Mata kuliah tidak ditemukan.",
+  "Course still has materials or questions":
+    "Mata kuliah masih memiliki materi atau soal sehingga tidak dapat dihapus.",
+  "user_id must belong to an existing lecturer": "Dosen tidak ditemukan.",
+  "Lecturer is already assigned to this course": "Dosen sudah ditugaskan pada mata kuliah ini.",
+  "Assignment not found": "Penugasan dosen tidak ditemukan.",
+  "course_id must reference an existing course": "Mata kuliah tidak ditemukan.",
+  "lecturer_id must belong to an existing lecturer": "Dosen tidak ditemukan.",
+  "class_index already used for this assignment and period":
+    "Kelas sedang dibuat bersamaan untuk dosen, mata kuliah, dan periode ini. Coba lagi.",
+  "Course code already registered": "Kode mata kuliah sudah terdaftar.",
+  "Class not found": "Kelas tidak ditemukan.",
+  "Student is already enrolled in this class": "Mahasiswa sudah terdaftar di kelas ini.",
+  "Student is not enrolled in this class": "Mahasiswa tidak terdaftar di kelas ini.",
 }
 
 export function getApiErrorMessage(error: unknown, fallback = "Terjadi kesalahan. Coba lagi.") {

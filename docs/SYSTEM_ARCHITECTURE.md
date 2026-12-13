@@ -48,7 +48,9 @@ client/
 
 Aturan: kode khusus satu fitur berada di folder fiturnya (halaman, komponen, fungsi panggilan API, tipe). `shared/` hanya untuk yang dipakai ≥ 2 fitur.
 
-Sejak M1 yang **[ada]**: `index.html`, `vite.config.ts` (alias `@` → `src`, konfigurasi Vitest), `nginx.conf`, `main.tsx`, `routes.tsx`, `lib/{api.ts, auth.tsx, utils.ts}`, `components/ui/{button,checkbox,input,label}`, `shared/` (`RoleShell`, `navigation.ts`, `PageHeader`, `PlaceholderPage`, `NotFoundPage`, `FormField`, `Alert`, `AppLogo`), `features/auth/` (login, ganti password, profil, validasi form), `features/student/` (dashboard ringkas). Halaman admin dan dosen masih `PlaceholderPage` sampai M2; `features/{admin,lecturer,course}` dibuat pada milestone masing-masing. Seluruh kode Next.js (`src/app`, `proxy.ts`, auth lama berbasis cookie/refresh token, `next.config.ts`, ESLint Next, `client/CLAUDE.md`, `client/AGENTS.md`) sudah dihapus. Tes frontend: Vitest (`pnpm test`) untuk fungsi murni (pengalihan per role, klasifikasi error auth, pesan error API, validasi form).
+Sejak M1 yang **[ada]**: `index.html`, `vite.config.ts` (alias `@` → `src`, konfigurasi Vitest), `nginx.conf`, `main.tsx`, `routes.tsx`, `lib/{api.ts, auth.tsx, utils.ts}`, `components/ui/{button,checkbox,input,label}`, `shared/` (`RoleShell`, `navigation.ts`, `PageHeader`, `NotFoundPage`, `FormField`, `Alert`, `AppLogo`), `features/auth/` (login, ganti password, profil, validasi form), `features/student/` (dashboard ringkas). `features/course` dibuat pada M4.
+
+Sejak M2 yang **[ada]**: `lib/useAsync.ts` (hook muat data: `data/error/loading/reload`), `lib/pagination.ts`; `shared/` `Modal` (base-ui Dialog), `ConfirmDialog`, `Toast` (`ToastProvider`/`useToast`), `DataState` (loading/empty/error), `Table`, `Pagination`, `SearchInput`, `SelectField`, `Badge`, `StatCard`, `ClassViews`, `academic.ts` (tipe dan label mata kuliah/kelas); `features/admin/` (dashboard, dosen, mahasiswa, mata kuliah + dosen pengampu, kelas, detail kelas + peserta); `features/lecturer/` (dashboard, Mata Kuliah Saya, Kelas Saya, detail kelas hanya baca). Seluruh kode Next.js (`src/app`, `proxy.ts`, auth lama berbasis cookie/refresh token, `next.config.ts`, ESLint Next, `client/CLAUDE.md`, `client/AGENTS.md`) sudah dihapus. Tes frontend: Vitest (`pnpm test`) untuk fungsi murni (pengalihan per role, klasifikasi error auth, pesan error API, validasi form).
 
 ### 2.2 Routing dan akses
 
@@ -68,7 +70,8 @@ Struktur rute mengikuti prototype Figma (UI_DESIGN §5) dengan nama rute berbaha
 
 - Satu instance `axios`; `baseURL` dari `VITE_API_BASE_URL` (variabel build-time).
 - Token disimpan di `localStorage`. Interceptor request menempelkan `Authorization: Bearer`. Interceptor response: 401 pada request bertoken (bukan login) → hapus token, arahkan ke `/login` dengan pesan "Sesi Anda berakhir"; setelah login ulang pengguna dikembalikan ke halaman terakhir bila role-nya boleh membukanya. 403 `PASSWORD_CHANGE_REQUIRED` → arahkan ke `/change-password`. Pesan `detail` backend (bahasa Inggris) dipetakan ke pesan Indonesia di `getApiErrorMessage`; `detail` yang belum dipetakan ditampilkan apa adanya.
-- Data dimuat lewat hook sederhana per fitur (state lokal). Tanpa library state global (D-18).
+- Data dimuat lewat hook sederhana per fitur (state lokal, `useAsync`). Tanpa library state global (D-18).
+- Daftar data master (pengguna, mata kuliah, kelas) dimuat utuh; pencarian, filter, dan pagination (10 baris) dilakukan di klien. Skala MVP (puluhan–ratusan baris) tidak membutuhkan pagination server; bila daftar tumbuh besar, tambahkan `limit/offset` pada endpoint terkait.
 - Status proses panjang (materi, generasi): polling `GET` tiap 2–3 detik selama status bukan terminal (`ready`/`completed`/`failed`); polling berhenti saat halaman ditutup.
 - Setiap halaman data memiliki state loading, empty, error, success (UI_DESIGN §9.3).
 
@@ -128,10 +131,10 @@ Awalan `/api/v1` (D-17). **[ada]** = sudah di kode; sisanya rencana.
 
 | Modul | Endpoint | Akses |
 |---|---|---|
-| auth | `POST /auth/login` [ada], `GET /auth/me`, `POST /auth/change-password` [ada] | publik / login |
-| users | `POST/GET/PATCH/DELETE /users`, `/users/{id}` [ada]; `POST /users/{id}/reset-password` | admin |
-| academic | `/courses` CRUD [ada]; `/courses/{id}/lecturers` assign/unassign [ada]; `/classes` CRUD [ada]; `/classes/{id}/students` list/add/remove | admin |
-| academic | `GET /me/courses`, `GET /me/classes` | dosen |
+| auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password` [ada] | publik / login |
+| users | `POST/GET/PATCH/DELETE /users`, `/users/{id}` (PATCH juga untuk `is_active`); `POST /users/{id}/reset-password` (kembali ke NIP/NRP + wajib ganti) [ada]; `POST /users/import` (body `{role: lecturer|student, rows:[{line,name,email,number}]}`, `number` = NIP/NRP, 1–200 baris; balasan `{created, skipped:[{line,reason}]}`) [ada]. Akun admin tidak dapat diubah/dihapus/direset lewat endpoint ini (403) | admin |
+| academic | `/courses` CRUD (respons memuat `lecturers`); `POST /courses/import` (body `{rows:[{line,code,name,description,credits,category,delivery_type}]}`, 1–200 baris; balasan `{created, skipped}`); `/courses/{id}/lecturers` assign/unassign; `/classes` CRUD (respons memuat `course`, `lecturer`, `student_count`; `POST /classes` menerima `course_id` + `lecturer_id`, membuat `user_courses` bila belum ada, dan menentukan `class_index` otomatis); `GET /classes/{id}/students`, `POST /classes/{id}/students` (`{nrps: [...]}` → `{added, already_enrolled, not_found}`; dipakai untuk tambah satu maupun massal), `DELETE /classes/{id}/students/{user_id}`; `GET /admin/summary` (jumlah dosen, mahasiswa, mata kuliah, kelas, kelas aktif) [ada] | admin |
+| academic | `GET /me/courses`, `GET /me/classes`, `GET /me/classes/{id}`, `GET /me/classes/{id}/students` (hanya kelas miliknya; lainnya 404) [ada] | dosen |
 | materials | `POST /courses/{id}/materials` (multipart → 202), `GET /courses/{id}/materials`, `GET/PATCH/DELETE /materials/{id}`, `POST /materials/{id}/reprocess` | dosen pada mata kuliah tsb |
 | topics | `GET/POST /courses/{id}/topics`, `PATCH/DELETE /topics/{id}`, `POST /topics/{id}/merge`, `PATCH /segments/{id}` (ubah `topic_id`) | dosen |
 | questions | `GET/POST /courses/{id}/questions`, `GET/PATCH/DELETE /questions/{id}` | dosen |

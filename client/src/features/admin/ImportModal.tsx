@@ -1,0 +1,322 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { Download, FileUp, Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { getApiErrorMessage } from "@/lib/api"
+import { paginate } from "@/lib/pagination"
+import { cn } from "@/lib/utils"
+import Alert from "@/shared/Alert"
+import Badge from "@/shared/Badge"
+import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
+import Pagination from "@/shared/Pagination"
+import { Table, Td, Th, Tr } from "@/shared/Table"
+import { IMPORT_BATCH_SIZE, chunk, type ImportResult, type ImportSkipped, type ParseResult } from "@/features/admin/importFile"
+import type { Previewed } from "@/features/admin/importers"
+
+export type ImportColumn<R> = { header: string; value: (row: R) => string; className?: string }
+
+type ImportModalProps<R extends { line: number }> = {
+  open: boolean
+  onClose: () => void
+  onImported: (created: number) => void
+  title: string
+  description: string
+  noun: string
+  templateName: string
+  templateCsv: string
+  columns: ImportColumn<R>[]
+  reasonLabels: Record<string, string>
+  load: (fileName: string, text: string) => Promise<ParseResult<Previewed<R>>>
+  submit: (rows: R[]) => Promise<ImportResult>
+}
+
+type Report = { created: number; skipped: ImportSkipped[]; error: string | null }
+
+const MAX_FILE_BYTES = 2 * 1024 * 1024
+
+function downloadTemplate(name: string, csv: string) {
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }))
+  const link = document.createElement("a")
+  link.href = url
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+export default function ImportModal<R extends { line: number }>({
+  open,
+  onClose,
+  onImported,
+  title,
+  description,
+  noun,
+  templateName,
+  templateCsv,
+  columns,
+  reasonLabels,
+  load,
+  submit,
+}: ImportModalProps<R>) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [fileName, setFileName] = useState("")
+  const [rows, setRows] = useState<Previewed<R>[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [report, setReport] = useState<Report | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setFileName("")
+    setRows([])
+    setError(null)
+    setProgress(null)
+    setReport(null)
+    setPage(1)
+    setOnlyInvalid(false)
+    setSkippedPage(1)
+  }, [open])
+
+  const [page, setPage] = useState(1)
+  const [onlyInvalid, setOnlyInvalid] = useState(false)
+  const [skippedPage, setSkippedPage] = useState(1)
+  const valid = useMemo(() => rows.filter((row) => !row.reason), [rows])
+  const shownRows = useMemo(() => (onlyInvalid ? rows.filter((row) => row.reason) : rows), [rows, onlyInvalid])
+  const preview = paginate(shownRows, page)
+  const skippedView = paginate(report?.skipped ?? [], skippedPage)
+  const invalid = rows.length - valid.length
+  const importing = progress !== null && report === null
+
+  const pickFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    setFileName(file.name)
+    setRows([])
+    setPage(1)
+    setOnlyInvalid(false)
+    setReport(null)
+    setError(null)
+    if (file.size > MAX_FILE_BYTES) {
+      setError("Ukuran file maksimal 2 MB.")
+      return
+    }
+    setReading(true)
+    try {
+      const parsed = await load(file.name, await file.text())
+      if (parsed.error) {
+        setError(parsed.error)
+        return
+      }
+      setRows(parsed.rows)
+    } catch (err) {
+      setError(getApiErrorMessage(err, "File tidak dapat dibaca."))
+    } finally {
+      setReading(false)
+    }
+  }
+
+  const runImport = async () => {
+    const batches = chunk(
+      valid.map(({ reason: _reason, ...row }) => row as unknown as R),
+      IMPORT_BATCH_SIZE,
+    )
+    const skipped: ImportSkipped[] = rows.filter((row) => row.reason).map((row) => ({ line: row.line, reason: row.reason! }))
+    let created = 0
+    setProgress({ done: 0, total: valid.length })
+    for (const batch of batches) {
+      try {
+        const result = await submit(batch)
+        created += result.created.length
+        skipped.push(...result.skipped)
+        setProgress((current) => current && { ...current, done: current.done + batch.length })
+      } catch (err) {
+        setReport({ created, skipped, error: getApiErrorMessage(err) })
+        if (created > 0) onImported(created)
+        return
+      }
+    }
+    skipped.sort((a, b) => a.line - b.line)
+    setReport({ created, skipped, error: null })
+    onImported(created)
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => !importing && onClose()}
+      title={title}
+      description={description}
+      size="lg"
+    >
+      <ModalBody>
+        {report ? (
+          <>
+            {report.error && <Alert variant="error">Impor terhenti: {report.error}</Alert>}
+            <Alert variant={report.created > 0 ? "success" : "info"}>
+              {report.created} {noun} berhasil ditambahkan
+              {report.skipped.length > 0 ? `, ${report.skipped.length} baris dilewati.` : "."}
+            </Alert>
+            {report.skipped.length > 0 && (
+              <div className="overflow-hidden rounded-xl border border-neutral-200">
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>Baris</Th>
+                      <Th>Alasan dilewati</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {skippedView.items.map((item) => (
+                      <Tr key={item.line}>
+                        <Td className="tabular-nums">{item.line}</Td>
+                        <Td>{reasonLabels[item.reason] ?? item.reason}</Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+                {skippedView.pages > 1 && (
+                  <Pagination
+                    page={skippedView.page}
+                    pages={skippedView.pages}
+                    start={skippedView.start}
+                    shown={skippedView.items.length}
+                    total={report.skipped.length}
+                    onChange={setSkippedPage}
+                  />
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-4">
+              <input ref={inputRef} type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" onChange={pickFile} />
+              <Button variant="outline" onClick={() => inputRef.current?.click()} disabled={reading || importing}>
+                {reading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileUp aria-hidden="true" />}
+                Pilih file
+              </Button>
+              <span className="min-w-0 flex-1 truncate type-body-md text-neutral-600">
+                {fileName || "Belum ada file dipilih (.csv atau .json, maks. 2 MB)"}
+              </span>
+            </div>
+            {error && <Alert variant="error">{error}</Alert>}
+            {rows.length > 0 && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Badge tone="success">{valid.length} siap diimpor</Badge>
+                    {invalid > 0 && <Badge tone="danger">{invalid} bermasalah</Badge>}
+                  </div>
+                  {invalid > 0 && (
+                    <div className="flex rounded-lg border border-neutral-200 p-0.5" role="group" aria-label="Filter pratinjau">
+                      {[
+                        { value: false, label: `Semua (${rows.length})` },
+                        { value: true, label: `Bermasalah (${invalid})` },
+                      ].map((option) => (
+                        <button
+                          key={option.label}
+                          type="button"
+                          aria-pressed={onlyInvalid === option.value}
+                          onClick={() => {
+                            setOnlyInvalid(option.value)
+                            setPage(1)
+                          }}
+                          className={cn(
+                            "rounded-md px-2.5 py-1 type-label-md text-neutral-600 transition-colors",
+                            onlyInvalid === option.value && "bg-neutral-100 text-neutral-900",
+                          )}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="overflow-hidden rounded-xl border border-neutral-200">
+                  <Table>
+                    <thead>
+                      <tr>
+                        <Th className="px-3">Baris</Th>
+                        <Th className="px-3">Status</Th>
+                        {columns.map((column) => (
+                          <Th key={column.header} className="px-3">
+                            {column.header}
+                          </Th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.items.map((row) => (
+                        <Tr key={row.line}>
+                          <Td className="px-3 text-neutral-400 tabular-nums">{row.line}</Td>
+                          <Td className="px-3">
+                            {row.reason ? (
+                              <Badge tone="danger">{reasonLabels[row.reason] ?? row.reason}</Badge>
+                            ) : (
+                              <Badge tone="success">Siap</Badge>
+                            )}
+                          </Td>
+                          {columns.map((column) => (
+                            <Td key={column.header} className={column.className ?? "max-w-56 truncate px-3"} title={column.value(row)}>
+                              {column.value(row) || "-"}
+                            </Td>
+                          ))}
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                  {preview.pages > 1 && (
+                    <Pagination
+                      page={preview.page}
+                      pages={preview.pages}
+                      start={preview.start}
+                      shown={preview.items.length}
+                      total={shownRows.length}
+                      onChange={setPage}
+                    />
+                  )}
+                </div>
+                {importing && progress && (
+                  <div className="flex flex-col gap-1.5">
+                    <div
+                      className="h-2 overflow-hidden rounded-full bg-neutral-100"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={progress.total}
+                      aria-valuenow={progress.done}
+                      aria-label="Progres impor"
+                    >
+                      <div className="h-full bg-primary-600 transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+                    </div>
+                    <p className="type-body-sm text-neutral-500 tabular-nums">
+                      Mengimpor {progress.done} / {progress.total}…
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </ModalBody>
+      <ModalFooter>
+        {report ? (
+          <Button onClick={onClose}>Selesai</Button>
+        ) : (
+          <>
+            <Button variant="ghost" className="mr-auto" onClick={() => downloadTemplate(templateName, templateCsv)}>
+              <Download aria-hidden="true" />
+              Unduh template CSV
+            </Button>
+            <Button variant="outline" onClick={onClose} disabled={importing}>
+              Batal
+            </Button>
+            <Button onClick={runImport} disabled={importing || valid.length === 0}>
+              {importing && <Loader2 className="animate-spin" aria-hidden="true" />}
+              Impor {valid.length > 0 ? `${valid.length} ${noun}` : ""}
+            </Button>
+          </>
+        )}
+      </ModalFooter>
+    </Modal>
+  )
+}

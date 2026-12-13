@@ -134,12 +134,16 @@ def test_change_password_validation(client, make_user, auth, body, status):
 
 
 @pytest.mark.parametrize("role", [UserRole.LECTURER, UserRole.STUDENT])
-@pytest.mark.parametrize("path", ["/api/v1/users", "/api/v1/courses", "/api/v1/classes"])
+@pytest.mark.parametrize(
+    "path", ["/api/v1/users", "/api/v1/courses", "/api/v1/classes", "/api/v1/admin/summary"]
+)
 def test_admin_endpoints_forbidden_for_non_admin(client, make_user, auth, role, path):
     assert client.get(path, headers=auth(make_user(role))).status_code == 403
 
 
-@pytest.mark.parametrize("path", ["/api/v1/users", "/api/v1/courses", "/api/v1/classes"])
+@pytest.mark.parametrize(
+    "path", ["/api/v1/users", "/api/v1/courses", "/api/v1/classes", "/api/v1/admin/summary"]
+)
 def test_admin_endpoints_allowed_for_admin(client, admin_headers, path):
     assert client.get(path, headers=admin_headers).status_code == 200
 

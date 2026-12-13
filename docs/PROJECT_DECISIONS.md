@@ -197,6 +197,20 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alternatif:** Mempertahankan rute prototype berbahasa Indonesia (`/mata-kuliah`, `/kelas`, `/mahasiswa`).
 - **Konsekuensi:** Rute berbeda dari prototype Figma; pemetaan di UI_DESIGN §5 memakai rute baru. Menggantikan bagian "rute menyesuaikan prototype" pada D-19.
 
+### D-24 — Impor dosen, mahasiswa, dan mata kuliah dari file CSV/JSON
+
+- **Keputusan:** Admin dapat membuat akun dosen/mahasiswa dan mata kuliah massal dari file `.csv` atau `.json`. File diurai di frontend (tanpa dependency baru), pratinjau ditampilkan, lalu baris valid dikirim sebagai JSON ke `POST /users/import` atau `POST /courses/import` per batch 100 (server maks. 200 baris per permintaan). Baris valid dibuat, baris bermasalah dilewati dan dilaporkan (bukan semua-atau-tidak-sama-sekali).
+- **Alasan:** Jumlah mahasiswa, dosen, dan mata kuliah banyak sehingga input satu per satu tidak praktis; permintaan pengguna saat M2. Excel/Google Sheets dapat menyimpan ke CSV. Hashing argon2 ±100 ms per akun, sehingga batch kecil menjaga permintaan tetap singkat dan memungkinkan indikator progres.
+- **Alternatif:** Dukungan `.xlsx` (butuh dependency parser tambahan); upload file multipart ke server; impor transaksional semua-atau-tidak.
+- **Konsekuensi:** Fitur di luar proposal awal (ADM-9, kelompok Pendukung). File `.xlsx` harus diekspor ke CSV dulu. Bila sebuah batch gagal di tengah, batch sebelumnya tetap tersimpan dan dilaporkan.
+
+### D-25 — Huruf kelas otomatis dan penugasan dosen saat membuat kelas
+
+- **Keputusan:** Saat menambah kelas, admin memilih mata kuliah, dosen (semua dosen aktif), tahun akademik, dan semester; huruf kelas tidak dipilih. Server menentukan `class_index` = indeks terkecil yang belum dipakai untuk (dosen, mata kuliah, tahun akademik, semester): kelas pertama A, berikutnya B, dst. Bila dosen belum mengampu mata kuliah tersebut, `user_courses` dibuat otomatis. `POST /classes` menerima `course_id` + `lecturer_id` (bukan `user_course_id` + `class_index`).
+- **Alasan:** Permintaan pengguna saat M2: memilih huruf manual rawan bentrok (409) dan memaksa admin menugaskan dosen lebih dulu. Unique index yang ada `(user_course_id, academic_year, term, class_index)` sudah sesuai aturan ini, sehingga tidak perlu migration.
+- **Alternatif:** Huruf dipilih manual (sebelumnya); `max + 1` (meninggalkan celah bila kelas tengah dihapus); huruf unik per mata kuliah lintas dosen.
+- **Konsekuensi:** Bila kelas B dihapus, kelas baru berikutnya mengisi B lagi. Dua permintaan bersamaan pada kombinasi yang sama dapat menghasilkan 409; admin cukup mengulang. Mengubah periode kelas lewat PATCH ke periode yang hurufnya sudah dipakai tetap 409.
+
 ## 3. Asumsi yang belum dikonfirmasi
 
 Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cukup mengubah entri ini dan dokumen yang disebut.
@@ -234,6 +248,7 @@ Proposal **tidak diubah** pada tahap ini. Bagian berikut berbeda dari sistem yan
 | 1.3 Tujuan #1–#4, 2.3 kontribusi | Segmentasi topik, jawaban singkat benar, variasi soal, relevansi | Tetap dipenuhi oleh MVP | Tidak perlu diubah |
 | 2.3 Kontribusi terhadap Salsabilla | Integrasi penilaian esai | Ditunda | Pindahkan ke saran pengembangan |
 | Tabel 3.1 / 3.2 | Format "PPT" | `pptx` | Samakan |
+| 3.1 / 3.2.1 Fitur admin | Kelola user satu per satu | Tambahan: impor mahasiswa dari CSV/JSON (D-24) | Tambahkan sebagai fitur pendukung (opsional) |
 
 Rekomendasi: bawa tabel ini ke dosen pembimbing sebelum milestone M4.
 

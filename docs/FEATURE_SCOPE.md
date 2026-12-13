@@ -47,7 +47,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | ADM-3 | CRUD mata kuliah | Hapus ditolak (409) jika masih punya materi/soal |
 | ADM-4 | Penugasan dosen ke mata kuliah (`user_courses`) | |
 | ADM-5 | CRUD kelas (satu dosen + satu mata kuliah + periode) | Backend sudah ada |
-| ADM-6 | Kelola peserta kelas (tambah/keluarkan mahasiswa) | Model `class_students` ada; **endpoint belum ada** |
+| ADM-6 | Kelola peserta kelas (tambah/keluarkan mahasiswa) | Selesai di M2 |
 
 ### 1.3 Materi dan pemrosesan dokumen (Dosen) — M4, M5, M8
 
@@ -103,6 +103,7 @@ Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1
 | DASH-3 | Dashboard mahasiswa: sapaan + ringkasan akun | M1 |
 | ADM-7 | Admin reset password pengguna (kembali ke NIP/NRP + `must_change_password`) | M2 |
 | ADM-8 | Tambah peserta kelas massal (tempel daftar NRP) | M2 |
+| ADM-9 | Impor dosen, mahasiswa, dan mata kuliah dari file CSV/JSON (baris valid dibuat, baris bermasalah dilaporkan) | M2 |
 | CLS-1 | "Kelas Saya" dosen dan detail kelas, hanya baca | M2 |
 | GEN-6 | Riwayat generasi per mata kuliah (parameter, status, waktu respons, jumlah diterima) | M7 |
 | GEN-7 | "Simpan semua" pada layar review | M7 |

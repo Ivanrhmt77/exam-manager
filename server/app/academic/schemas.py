@@ -1,10 +1,26 @@
-from datetime import time
+from datetime import datetime, time
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, Term
-from app.users.schemas import UserOut, reject_null
+from app.users.schemas import ImportSkipped, UserOut, reject_null
+
+
+class LecturerBrief(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    nip: str | None = None
+
+
+class CourseBrief(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    code: str
+    name: str
 
 
 class CourseOut(BaseModel):
@@ -17,6 +33,7 @@ class CourseOut(BaseModel):
     credits: int
     category: CourseCategory
     delivery_type: CourseDeliveryType
+    lecturers: list[LecturerBrief] = []
 
 
 class CourseCreate(BaseModel):
@@ -26,6 +43,25 @@ class CourseCreate(BaseModel):
     credits: int = Field(ge=0)
     category: CourseCategory
     delivery_type: CourseDeliveryType
+
+
+class CourseImportRow(BaseModel):
+    line: int
+    code: str = ""
+    name: str = ""
+    description: str = ""
+    credits: str = ""
+    category: str = ""
+    delivery_type: str = ""
+
+
+class CourseImportRequest(BaseModel):
+    rows: list[CourseImportRow] = Field(min_length=1, max_length=200)
+
+
+class CourseImportResult(BaseModel):
+    created: list[CourseOut]
+    skipped: list[ImportSkipped]
 
 
 class CourseUpdate(BaseModel):
@@ -67,11 +103,14 @@ class ClassOut(BaseModel):
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
     room: str | None = None
+    course: CourseBrief
+    lecturer: LecturerBrief
+    student_count: int
 
 
 class ClassCreate(BaseModel):
-    user_course_id: UUID
-    class_index: int = Field(ge=0)
+    course_id: UUID
+    lecturer_id: UUID
     academic_year: int
     term: Term
     schedule_day: str | None = None
@@ -90,3 +129,37 @@ class ClassUpdate(BaseModel):
     room: str | None = None
 
     _required_not_null = field_validator("academic_year", "term", "status")(reject_null)
+
+
+class ClassStudentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    user: UserOut
+    created_at: datetime
+
+
+class ClassStudentsAdd(BaseModel):
+    nrps: list[str] = Field(min_length=1, max_length=500)
+
+    @field_validator("nrps")
+    @classmethod
+    def clean_nrps(cls, values: list[str]) -> list[str]:
+        cleaned = list(dict.fromkeys(value.strip() for value in values if value.strip()))
+        if not cleaned:
+            raise ValueError("at least one NRP is required")
+        return cleaned
+
+
+class ClassStudentsAddResult(BaseModel):
+    added: list[ClassStudentOut]
+    already_enrolled: list[str]
+    not_found: list[str]
+
+
+class AdminSummary(BaseModel):
+    lecturers: int
+    students: int
+    courses: int
+    classes: int
+    active_classes: int

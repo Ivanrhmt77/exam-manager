@@ -41,35 +41,44 @@ Aturan: `must_change_password = true` → semua endpoint kecuali `me` dan `chang
 ```mermaid
 flowchart TD
     A[Admin buka halaman Dosen / Mahasiswa] --> B{Aksi}
-    B -->|Tambah| C["Isi nama, email, NIP atau NRP, password awal"]
+    B -->|Tambah| C["Isi nama, email, NIP atau NRP; password awal = NIP/NRP"]
     C --> D{Validasi: email unik, NIP/NRP unik}
     D -->|gagal| E[409 / 422, tampilkan pesan]
     D -->|lolos| F["INSERT users role dosen/mahasiswa, must_change_password=true"]
     B -->|Ubah| G[PATCH users]
     B -->|Nonaktifkan| H["is_active=false, token lama langsung ditolak"]
-    B -->|Reset password| I["Password baru, must_change_password=true"]
+    B -->|Reset password| I["Password kembali ke NIP/NRP, must_change_password=true"]
     B -->|Hapus| J{Konfirmasi}
     J -->|ya| K{"Dosen masih memiliki konten?"}
     K -->|ya| L["Ditolak 409 (FK RESTRICT), nonaktifkan saja"]
     K -->|tidak| M["DELETE users, cascade ke user_courses dan class_students"]
 ```
 
-Penyerahan password awal ke pengguna dilakukan di luar sistem (A-09).
+Penyerahan password awal ke pengguna dilakukan di luar sistem. Akun admin tidak dikelola lewat halaman ini (endpoint membalas 403).
+
+**Impor dosen/mahasiswa (ADM-9).** Admin memilih file `.csv` (pemisah `,`/`;`/tab, baris pertama header `nama,email,nip` untuk dosen atau `nama,email,nrp` untuk mahasiswa; alias `name`, `nim`, dll.) atau `.json` (array objek atau objek berisi satu array, mis. `{"lecturers": [...]}`), maks. 2 MB dan 2.000 baris. File diurai di browser lalu ditampilkan pratinjau per baris dengan status "Siap" atau alasan: nama kosong, email tidak valid, NIP/NRP kosong, duplikat dalam file, email sudah terdaftar, NIP/NRP sudah terdaftar. Hanya baris "Siap" yang dikirim ke `POST /users/import` per batch 100 baris berurutan. Server memeriksa ulang alasan yang sama (sumber kebenaran), membuat akun yang valid (password awal = NIP/NRP, `must_change_password=true`) dan melaporkan baris yang dilewati beserta nomor barisnya; satu baris gagal tidak membatalkan baris lain. Hasil akhir: jumlah akun dibuat dan daftar baris dilewati.
+
+**Impor mata kuliah (ADM-9).** Sama seperti di atas dengan kolom `kode,nama,sks,kategori,jenis` (+ `deskripsi` opsional). Kategori: MW/MPP/MPI/MPK/MBKM (huruf besar/kecil bebas); jenis: Teori/Praktikum/Workshop atau `theoretical/practicum/workshop`. Alasan dilewati: kode kosong, nama kosong, SKS bukan angka 0–99, kategori/jenis tidak dikenal, kode ganda di file, kode sudah terdaftar. Endpoint `POST /courses/import`. Dosen pengampu ditambahkan setelahnya (modal "Dosen pengampu" atau otomatis saat membuat kelas).
 
 ## 3. Admin mengelola mata kuliah dan kelas (ADM-3..6)
 
 ```mermaid
 flowchart TD
     A[Admin] --> B[Buat mata kuliah: kode, nama]
-    B --> C[Tugaskan dosen: INSERT user_courses]
-    C --> D["Buat kelas untuk satu penugasan: academic_year, term, class_index"]
-    D --> E{"Unik (user_course_id, academic_year, term, class_index)?"}
-    E -->|tidak| F[409]
-    E -->|ya| G[Kelas dibuat]
-    G --> H["Tambah mahasiswa: INSERT class_students"]
-    H --> I{Mahasiswa sudah di kelas ini?}
-    I -->|ya| F
-    I -->|tidak| J[Peserta terdaftar]
+    B --> C["Tugaskan dosen (opsional): INSERT user_courses"]
+    B --> D["Buat kelas: pilih mata kuliah, dosen (semua dosen aktif), academic_year, term"]
+    D --> P{"Dosen sudah mengampu mata kuliah?"}
+    P -->|belum| Q["INSERT user_courses otomatis"]
+    P -->|sudah| R
+    Q --> R["class_index = indeks terkecil yang belum dipakai untuk (user_course, academic_year, term)"]
+    R --> E{"Unik (user_course_id, academic_year, term, class_index)?"}
+    E -->|"tidak (permintaan bersamaan)"| F[409]
+    E -->|ya| G["Kelas dibuat: Kelas A, B, …"]
+    G --> H["Tambah peserta: pilih mahasiswa atau tempel daftar NRP"]
+    H --> I{"Per NRP: mahasiswa ada? sudah di kelas?"}
+    I -->|tidak ada| N["Dilaporkan: NRP tidak ditemukan"]
+    I -->|sudah terdaftar| O["Dilaporkan: sudah terdaftar"]
+    I -->|valid| J[Peserta terdaftar]
     B --> K{"Hapus mata kuliah"}
     K -->|"ada materi atau soal"| L["Ditolak 409 (FK RESTRICT)"]
     K -->|kosong| M["DELETE, cascade user_courses, classes, class_students"]

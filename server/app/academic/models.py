@@ -1,10 +1,9 @@
 import enum
 import uuid
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Time, text
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Time, func, select, text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.orm import column_property, relationship
 
 from app.database import Base, enum_check, str_enum
 
@@ -59,6 +58,10 @@ class Course(Base):
     category = Column(str_enum(CourseCategory, 10), nullable=False)
     delivery_type = Column(str_enum(CourseDeliveryType, 20), nullable=False)
     created_at, updated_at = _timestamps()
+
+    lecturers = relationship(
+        "User", secondary="user_courses", viewonly=True, order_by="User.name"
+    )
 
     __table_args__ = (
         Index("ix_courses_code_unique", "code", unique=True),
@@ -115,6 +118,14 @@ class Class(Base):
 
     user_course = relationship("UserCourse")
 
+    @property
+    def course(self):
+        return self.user_course.course
+
+    @property
+    def lecturer(self):
+        return self.user_course.user
+
     __table_args__ = (
         Index(
             "ux_classes_user_course_period_index",
@@ -149,3 +160,11 @@ class ClassStudent(Base):
         Index("ix_class_students_class_id_user_id_unique", "class_id", "user_id", unique=True),
         Index("ix_class_students_user_id", "user_id"),
     )
+
+
+Class.student_count = column_property(
+    select(func.count(ClassStudent.id))
+    .where(ClassStudent.class_id == Class.id)
+    .correlate_except(ClassStudent)
+    .scalar_subquery()
+)

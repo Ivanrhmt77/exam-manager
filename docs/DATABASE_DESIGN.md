@@ -171,7 +171,7 @@ Unique `(user_id, course_id)`.
 |---|---|---|---|
 | `id` | `uuid` PK | | |
 | `user_course_id` | `uuid` FK → `user_courses.id` | NOT NULL | Menentukan dosen **dan** mata kuliah kelas ini |
-| `class_index` | `integer` | NOT NULL | 0 = A, 1 = B, … |
+| `class_index` | `integer` | NOT NULL | 0 = A, 1 = B, …; ditentukan server: indeks terkecil yang belum dipakai untuk (`user_course_id`, `academic_year`, `term`) (D-25) |
 | `name` | `varchar` | NOT NULL | Dibentuk otomatis: "{mata kuliah} - Class {A..}" |
 | `academic_year` | `integer` | NOT NULL | Tahun mulai, mis. `2026` |
 | `term` | `varchar(20)` | NOT NULL | `odd`, `even`, `odd_short`, `even_short` |
@@ -585,7 +585,7 @@ Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut e
 
 1. `INSERT users` (dosen: `role='lecturer'`, `nip`; mahasiswa: `role='student'`, `nrp`; password awal = NIP/NRP, `must_change_password=true`).
 2. `INSERT courses` → `INSERT user_courses (user_id, course_id)`.
-3. `INSERT classes (user_course_id, class_index, academic_year, term, …)` → `INSERT class_students` (banyak baris).
+3. `INSERT classes (user_course_id, class_index, academic_year, term, …)` (bila dosen belum mengampu, `user_courses` dibuat dalam transaksi yang sama; `class_index` dihitung otomatis) → `INSERT class_students` (banyak baris).
 
 ### 12.2 Upload dan pemrosesan materi
 

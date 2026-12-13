@@ -259,6 +259,7 @@ flowchart LR
 - **Backend:** lengkapi endpoint users (aktivasi, reset password), `courses`, `user_courses`, `classes`, `class_students`; 409 untuk duplikat; `/me/courses`, `/me/classes` untuk dosen.
 - **Perubahan DB:** perubahan kecil pada tabel yang ada bila diperlukan; `class_students` bila belum sesuai desain.
 - **Kriteria:** admin dapat alur lengkap: buat dosen → mata kuliah → penugasan → kelas → peserta; dosen melihat mata kuliah dan kelasnya; tes RBAC dan duplikasi lulus.
+- **Status:** selesai. Termasuk ADM-7 (reset password), ADM-8 (tempel daftar NRP), dan ADM-9 (impor dosen, mahasiswa, dan mata kuliah dari CSV/JSON), serta huruf kelas otomatis saat tambah kelas. pytest 102, Vitest 49. Migration M2: CHECK enum (`7c1e4b2a9d55`). pytest 92 lulus, Vitest 37 lulus, uji browser alur admin → dosen lulus.
 
 ### M3 — Porting hasil PoC ke modul pemrosesan
 

@@ -1,14 +1,21 @@
 from uuid import UUID
 
+from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import commit_or_409, get_db, get_or_404
 from app.deps import require_role
 from app.security import hash_password
 from app.users.models import User, UserRole
-from app.users.schemas import UserCreate, UserOut, UserUpdate
+from app.users.schemas import (
+    UserCreate,
+    UserImportRequest,
+    UserImportResult,
+    UserOut,
+    UserUpdate,
+)
 
 router = APIRouter(
     prefix="/users",
@@ -54,12 +61,85 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)):
     return user
 
 
+def _normalize_email(value: str) -> str | None:
+    try:
+        return validate_email(value.strip(), check_deliverability=False).normalized.lower()
+    except EmailNotValidError:
+        return None
+
+
+@router.post("/import", response_model=UserImportResult)
+def import_users(payload: UserImportRequest, db: Session = Depends(get_db)):
+    role = UserRole(payload.role)
+    number_column = User.nip if role == UserRole.LECTURER else User.nrp
+    rows = []
+    for row in payload.rows:
+        name, number = row.name.strip(), row.number.strip()
+        email = _normalize_email(row.email) if row.email.strip() else None
+        rows.append((row.line, name, email, number))
+
+    emails = [email for _, _, email, _ in rows if email]
+    numbers = [number for _, _, _, number in rows if number]
+    taken_emails = set(db.scalars(select(func.lower(User.email)).where(func.lower(User.email).in_(emails))))
+    taken_numbers = set(db.scalars(select(number_column).where(number_column.in_(numbers))))
+
+    seen_emails, seen_numbers = set(), set()
+    created, skipped = [], []
+    for line, name, email, number in rows:
+        if not name:
+            reason = "missing_name"
+        elif email is None:
+            reason = "invalid_email"
+        elif not number:
+            reason = "missing_number"
+        elif email in seen_emails or number in seen_numbers:
+            reason = "duplicate_in_file"
+        elif email in taken_emails:
+            reason = "email_exists"
+        elif number in taken_numbers:
+            reason = "number_exists"
+        else:
+            reason = None
+        if email:
+            seen_emails.add(email)
+        if number:
+            seen_numbers.add(number)
+        if reason:
+            skipped.append({"line": line, "reason": reason})
+            continue
+        user = User(
+            email=email,
+            name=name,
+            role=role,
+            nip=number if role == UserRole.LECTURER else None,
+            nrp=number if role == UserRole.STUDENT else None,
+            hashed_password=hash_password(number),
+            must_change_password=True,
+        )
+        db.add(user)
+        created.append(user)
+
+    commit_or_409(db, DUPLICATE_DETAIL)
+    for user in created:
+        db.refresh(user)
+    return {"created": created, "skipped": skipped}
+
+
 @router.get("", response_model=list[UserOut])
 def list_users(role: UserRole | None = None, db: Session = Depends(get_db)):
     query = select(User).order_by(User.created_at.desc())
     if role is not None:
         query = query.where(User.role == role)
     return db.scalars(query).all()
+
+
+def _get_managed_user(db: Session, user_id: UUID) -> User:
+    user = get_or_404(db, User, user_id, "User not found")
+    if user.role == UserRole.ADMIN:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Admin accounts cannot be managed via this endpoint"
+        )
+    return user
 
 
 @router.get("/{user_id}", response_model=UserOut)
@@ -69,7 +149,7 @@ def get_user(user_id: UUID, db: Session = Depends(get_db)):
 
 @router.patch("/{user_id}", response_model=UserOut)
 def update_user(user_id: UUID, payload: UserUpdate, db: Session = Depends(get_db)):
-    user = get_or_404(db, User, user_id, "User not found")
+    user = _get_managed_user(db, user_id)
     data = payload.model_dump(exclude_unset=True)
     if user.role == UserRole.LECTURER and not data.get("nip", user.nip):
         raise HTTPException(422, "nip is required for lecturer role")
@@ -84,8 +164,19 @@ def update_user(user_id: UUID, payload: UserUpdate, db: Session = Depends(get_db
     return user
 
 
+@router.post("/{user_id}/reset-password", response_model=UserOut)
+def reset_password(user_id: UUID, db: Session = Depends(get_db)):
+    user = _get_managed_user(db, user_id)
+    initial_password = user.nip if user.role == UserRole.LECTURER else user.nrp
+    user.hashed_password = hash_password(initial_password)
+    user.must_change_password = True
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_user(user_id: UUID, db: Session = Depends(get_db)):
-    user = get_or_404(db, User, user_id, "User not found")
+    user = _get_managed_user(db, user_id)
     db.delete(user)
     commit_or_409(db, "User still owns data and cannot be deleted")

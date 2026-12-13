@@ -1,17 +1,28 @@
 import { Outlet, createBrowserRouter } from "react-router"
 import { AuthProvider, RequireAuth, RequireRole, type UserRole } from "@/lib/auth"
 import RoleShell from "@/shared/RoleShell"
-import PlaceholderPage from "@/shared/PlaceholderPage"
 import NotFoundPage from "@/shared/NotFoundPage"
+import { ToastProvider } from "@/shared/Toast"
 import LoginPage from "@/features/auth/LoginPage"
 import ChangePasswordPage from "@/features/auth/ChangePasswordPage"
 import ProfilePage from "@/features/auth/ProfilePage"
+import AdminDashboardPage from "@/features/admin/AdminDashboardPage"
+import UsersPage from "@/features/admin/UsersPage"
+import CoursesPage from "@/features/admin/CoursesPage"
+import ClassesPage from "@/features/admin/ClassesPage"
+import ClassDetailPage from "@/features/admin/ClassDetailPage"
+import LecturerDashboardPage from "@/features/lecturer/LecturerDashboardPage"
+import MyCoursesPage from "@/features/lecturer/MyCoursesPage"
+import MyClassesPage from "@/features/lecturer/MyClassesPage"
+import MyClassDetailPage from "@/features/lecturer/MyClassDetailPage"
 import StudentDashboardPage from "@/features/student/StudentDashboardPage"
 
 function RootLayout() {
   return (
     <AuthProvider>
-      <Outlet />
+      <ToastProvider>
+        <Outlet />
+      </ToastProvider>
     </AuthProvider>
   )
 }
@@ -43,27 +54,10 @@ export const router = createBrowserRouter([
         path: "/",
         element: <ProtectedShell role="lecturer" />,
         children: [
-          {
-            index: true,
-            element: <PlaceholderPage title="Dashboard" description="Ringkasan aktivitas Anda." milestone="M2" />,
-          },
-          {
-            path: "courses",
-            element: (
-              <PlaceholderPage
-                title="Mata Kuliah Saya"
-                description="Mata kuliah yang ditugaskan kepada Anda."
-                milestone="M2"
-              />
-            ),
-          },
-          {
-            path: "classes",
-            element: (
-              <PlaceholderPage title="Kelas Saya" description="Kelas yang Anda ampu." milestone="M2" />
-            ),
-          },
-          { path: "classes/:id", element: <PlaceholderPage title="Detail Kelas" milestone="M2" /> },
+          { index: true, element: <LecturerDashboardPage /> },
+          { path: "courses", element: <MyCoursesPage /> },
+          { path: "classes", element: <MyClassesPage /> },
+          { path: "classes/:id", element: <MyClassDetailPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],
       },
@@ -71,33 +65,12 @@ export const router = createBrowserRouter([
         path: "/admin",
         element: <ProtectedShell role="admin" />,
         children: [
-          {
-            index: true,
-            element: <PlaceholderPage title="Dashboard" description="Ringkasan data akademik." milestone="M2" />,
-          },
-          {
-            path: "lecturers",
-            element: <PlaceholderPage title="Dosen" description="Kelola akun dosen." milestone="M2" />,
-          },
-          {
-            path: "students",
-            element: <PlaceholderPage title="Mahasiswa" description="Kelola akun mahasiswa." milestone="M2" />,
-          },
-          {
-            path: "courses",
-            element: (
-              <PlaceholderPage
-                title="Mata Kuliah"
-                description="Kelola mata kuliah dan penugasan dosen."
-                milestone="M2"
-              />
-            ),
-          },
-          {
-            path: "classes",
-            element: <PlaceholderPage title="Kelas" description="Kelola kelas dan peserta." milestone="M2" />,
-          },
-          { path: "classes/:id", element: <PlaceholderPage title="Detail Kelas" milestone="M2" /> },
+          { index: true, element: <AdminDashboardPage /> },
+          { path: "lecturers", element: <UsersPage key="lecturer" role="lecturer" /> },
+          { path: "students", element: <UsersPage key="student" role="student" /> },
+          { path: "courses", element: <CoursesPage /> },
+          { path: "classes", element: <ClassesPage /> },
+          { path: "classes/:id", element: <ClassDetailPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],
       },

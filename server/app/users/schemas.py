@@ -1,6 +1,7 @@
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.users.models import UserRole
 
@@ -63,10 +64,33 @@ class UserUpdate(BaseModel):
     name: str | None = None
     nip: str | None = None
     nrp: str | None = None
+    is_active: bool | None = None
 
-    _name_not_null = field_validator("name")(reject_null)
+    _required_not_null = field_validator("name", "is_active")(reject_null)
 
     @field_validator("nip", "nrp")
     @classmethod
     def strip_identifier(cls, value: str | None) -> str | None:
         return _blank_to_none(value)
+
+
+class UserImportRow(BaseModel):
+    line: int
+    name: str = ""
+    email: str = ""
+    number: str = ""
+
+
+class UserImportRequest(BaseModel):
+    role: Literal["lecturer", "student"]
+    rows: list[UserImportRow] = Field(min_length=1, max_length=200)
+
+
+class ImportSkipped(BaseModel):
+    line: int
+    reason: str
+
+
+class UserImportResult(BaseModel):
+    created: list[UserOut]
+    skipped: list[ImportSkipped]

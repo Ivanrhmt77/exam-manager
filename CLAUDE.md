@@ -92,7 +92,7 @@ Bila dua dokumen bertentangan, jangan memilih diam-diam: laporkan ke pengguna. O
 
 ## 11. Status implementasi
 
-Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role, halaman admin/dosen masih placeholder; Vitest; image nginx); berikutnya M2; PoC-1 dimulai setelah M2.** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
+Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role; Vitest; image nginx); M2 selesai (admin: dosen, mahasiswa, mata kuliah + penugasan, kelas + peserta, dashboard; dosen: Mata Kuliah Saya, Kelas Saya; CHECK enum); berikutnya PoC-1 (notebook 01 segmentasi), lalu M3.** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
 
 ## 12. Fase eksperimen (PoC)
 

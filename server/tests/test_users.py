@@ -122,3 +122,135 @@ def test_database_unique_nip(db, make_user):
 def test_admin_may_have_no_identity(db, make_user):
     admin = make_user(UserRole.ADMIN)
     assert db.get(User, admin.id).nip is None
+
+
+def test_deactivate_and_reactivate_user(client, admin_headers, make_user, auth):
+    student = make_user(UserRole.STUDENT)
+    headers = auth(student)
+    url = f"/api/v1/users/{student.id}"
+
+    res = client.patch(url, headers=admin_headers, json={"is_active": False})
+    assert res.status_code == 200
+    assert res.json()["is_active"] is False
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    login = client.post(
+        "/api/v1/auth/login", json={"email": student.email, "password": "password123"}
+    )
+    assert login.status_code == 401
+
+    assert client.patch(url, headers=admin_headers, json={"is_active": True}).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    assert client.patch(url, headers=admin_headers, json={"is_active": None}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "role, identifier", [(UserRole.LECTURER, "nip"), (UserRole.STUDENT, "nrp")]
+)
+def test_reset_password_restores_identifier(client, admin_headers, make_user, role, identifier):
+    user = make_user(role)
+    res = client.post(f"/api/v1/users/{user.id}/reset-password", headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["must_change_password"] is True
+
+    password = getattr(user, identifier)
+    login = client.post("/api/v1/auth/login", json={"email": user.email, "password": password})
+    assert login.status_code == 200
+    assert login.json()["must_change_password"] is True
+
+
+def test_admin_accounts_cannot_be_managed(client, admin_headers, make_user):
+    other_admin = make_user(UserRole.ADMIN)
+    url = f"/api/v1/users/{other_admin.id}"
+    assert client.patch(url, headers=admin_headers, json={"is_active": False}).status_code == 403
+    assert client.post(f"{url}/reset-password", headers=admin_headers).status_code == 403
+    assert client.delete(url, headers=admin_headers).status_code == 403
+
+
+def test_reset_password_unknown_user(client, admin_headers):
+    url = "/api/v1/users/00000000-0000-0000-0000-000000000000/reset-password"
+    assert client.post(url, headers=admin_headers).status_code == 404
+
+
+def test_import_students_creates_valid_rows_and_reports_others(client, admin_headers, make_user):
+    existing = make_user(UserRole.STUDENT)
+    rows = [
+        {"line": 2, "name": " Ani ", "email": "ANI.Import@pens.ac.id ", "number": " 9100000001 "},
+        {"line": 3, "name": "Budi", "email": "budi.import@pens.ac.id", "number": "9100000002"},
+        {"line": 4, "name": "", "email": "x@pens.ac.id", "number": "9100000003"},
+        {"line": 5, "name": "Cici", "email": "bukan-email", "number": "9100000004"},
+        {"line": 6, "name": "Dodi", "email": "dodi.import@pens.ac.id", "number": ""},
+        {"line": 7, "name": "Ani Lagi", "email": "ani.import@pens.ac.id", "number": "9100000005"},
+        {"line": 8, "name": "Eka", "email": existing.email, "number": "9100000006"},
+        {"line": 9, "name": "Fani", "email": "fani.import@pens.ac.id", "number": existing.nrp},
+    ]
+    res = client.post(
+        "/api/v1/users/import", headers=admin_headers, json={"role": "student", "rows": rows}
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert [(u["email"], u["nrp"]) for u in body["created"]] == [
+        ("ani.import@pens.ac.id", "9100000001"),
+        ("budi.import@pens.ac.id", "9100000002"),
+    ]
+    assert all(u["role"] == "student" and u["must_change_password"] for u in body["created"])
+    assert body["skipped"] == [
+        {"line": 4, "reason": "missing_name"},
+        {"line": 5, "reason": "invalid_email"},
+        {"line": 6, "reason": "missing_number"},
+        {"line": 7, "reason": "duplicate_in_file"},
+        {"line": 8, "reason": "email_exists"},
+        {"line": 9, "reason": "number_exists"},
+    ]
+
+    login = client.post(
+        "/api/v1/auth/login", json={"email": "ani.import@pens.ac.id", "password": "9100000001"}
+    )
+    assert login.status_code == 200
+
+    again = client.post(
+        "/api/v1/users/import", headers=admin_headers, json={"role": "student", "rows": rows[:2]}
+    )
+    assert again.json()["created"] == []
+    assert [s["reason"] for s in again.json()["skipped"]] == ["email_exists", "email_exists"]
+
+
+def test_import_lecturers_uses_nip(client, admin_headers, make_user):
+    existing = make_user(UserRole.LECTURER)
+    rows = [
+        {"line": 2, "name": "Dosen Impor", "email": "dosen.impor@pens.ac.id", "number": "198001012020011001"},
+        {"line": 3, "name": "Dosen Lama", "email": "dosen.lama@pens.ac.id", "number": existing.nip},
+    ]
+    res = client.post(
+        "/api/v1/users/import", headers=admin_headers, json={"role": "lecturer", "rows": rows}
+    )
+
+    assert res.status_code == 200
+    created = res.json()["created"]
+    assert [(u["role"], u["nip"], u["nrp"]) for u in created] == [
+        ("lecturer", "198001012020011001", None)
+    ]
+    assert res.json()["skipped"] == [{"line": 3, "reason": "number_exists"}]
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "dosen.impor@pens.ac.id", "password": "198001012020011001"},
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "role, count", [("student", 0), ("student", 201), ("admin", 1), ("lecturer", 0)]
+)
+def test_import_users_rejects_invalid_requests(client, admin_headers, role, count):
+    rows = [{"line": i, "name": "A", "email": f"a{i}@pens.ac.id", "number": str(i)} for i in range(count)]
+    res = client.post("/api/v1/users/import", headers=admin_headers, json={"role": role, "rows": rows})
+    assert res.status_code == 422
+
+
+def test_import_users_admin_only(client, make_user, auth):
+    res = client.post(
+        "/api/v1/users/import",
+        headers=auth(make_user(UserRole.LECTURER)),
+        json={"role": "student", "rows": [{"line": 1, "name": "A", "email": "a@pens.ac.id", "number": "1"}]},
+    )
+    assert res.status_code == 403

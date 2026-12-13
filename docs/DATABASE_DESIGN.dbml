@@ -183,7 +183,7 @@ Table user_courses {
 Table classes {
   id uuid [pk]
   user_course_id uuid [not null, ref: > user_courses.id] // ON DELETE CASCADE
-  class_index integer [not null, note: '0 = A, 1 = B, ...']
+  class_index integer [not null, note: '0 = A, 1 = B, ...; diisi otomatis: indeks terkecil yang belum dipakai per (user_course_id, academic_year, term)']
   name varchar [not null]
   academic_year integer [not null, note: 'tahun mulai, mis. 2026']
   term varchar(20) [not null, note: 'class_term']
