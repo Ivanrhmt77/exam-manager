@@ -249,6 +249,7 @@ flowchart LR
 - **Backend:** penyesuaian kecil (CORS, bentuk error).
 - **Perubahan DB:** —
 - **Kriteria:** login tiga role mengarah ke shell masing-masing; reload mempertahankan sesi; role salah dialihkan; build produksi berjalan di container `client`; `client/CLAUDE.md`/`AGENTS.md` Next.js diganti.
+- **Status:** kode selesai; typecheck, 23 tes Vitest, build produksi, dan container `client` (nginx, port 3000 → 80) terverifikasi. Uji manual alur login tiga role di browser dilakukan pengguna. `client/CLAUDE.md`/`AGENTS.md` dihapus (aturan frontend di `CLAUDE.md` root).
 
 ### M2 — Admin: user, mata kuliah, kelas
 

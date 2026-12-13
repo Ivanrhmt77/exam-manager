@@ -24,7 +24,7 @@ Satu proses API menangani dua jenis beban: request–response cepat (CRUD, auth)
 
 **Stack (D-02):** React 19, TypeScript, Vite, React Router, Tailwind CSS 4, komponen shadcn/base-ui yang sudah ada, `axios`, `lucide-react`. `recharts` baru ditambahkan jika fitur statistik (ditunda) dikerjakan.
 
-### 2.1 Struktur **[rencana]**
+### 2.1 Struktur
 
 ```text
 client/
@@ -48,24 +48,26 @@ client/
 
 Aturan: kode khusus satu fitur berada di folder fiturnya (halaman, komponen, fungsi panggilan API, tipe). `shared/` hanya untuk yang dipakai ≥ 2 fitur.
 
+Sejak M1 yang **[ada]**: `index.html`, `vite.config.ts` (alias `@` → `src`, konfigurasi Vitest), `nginx.conf`, `main.tsx`, `routes.tsx`, `lib/{api.ts, auth.tsx, utils.ts}`, `components/ui/{button,checkbox,input,label}`, `shared/` (`RoleShell`, `navigation.ts`, `PageHeader`, `PlaceholderPage`, `NotFoundPage`, `FormField`, `Alert`, `AppLogo`), `features/auth/` (login, ganti password, profil, validasi form), `features/student/` (dashboard ringkas). Halaman admin dan dosen masih `PlaceholderPage` sampai M2; `features/{admin,lecturer,course}` dibuat pada milestone masing-masing. Seluruh kode Next.js (`src/app`, `proxy.ts`, auth lama berbasis cookie/refresh token, `next.config.ts`, ESLint Next, `client/CLAUDE.md`, `client/AGENTS.md`) sudah dihapus. Tes frontend: Vitest (`pnpm test`) untuk fungsi murni (pengalihan per role, klasifikasi error auth, pesan error API, validasi form).
+
 ### 2.2 Routing dan akses
 
-Rute mengikuti prototype Figma (UI_DESIGN §5). Pada MVP hanya rute berikut yang aktif:
+Struktur rute mengikuti prototype Figma (UI_DESIGN §5) dengan nama rute berbahasa Inggris (D-23). Pada MVP hanya rute berikut yang aktif:
 
 | Role | Rute aktif |
 |---|---|
 | Publik | `/login` |
-| Semua yang login | `/profil` (atau varian per role), halaman wajib ganti password |
-| Dosen | `/` (dashboard), `/mata-kuliah`, `/kelas`, `/kelas/:id`, `/courses/:id/{overview,materials,topics,questions,bank}` |
-| Mahasiswa | `/mahasiswa`, `/mahasiswa/profil` |
-| Admin | `/admin`, `/admin/{dosen,mahasiswa,mata-kuliah,kelas}`, `/admin/kelas/:id`, `/admin/profil` |
+| Semua yang login | `/change-password`; profil per role (`/profile`, `/admin/profile`, `/student/profile`) |
+| Dosen | `/` (dashboard), `/courses`, `/classes`, `/classes/:id`, `/courses/:id/{overview,materials,topics,questions,bank}` |
+| Mahasiswa | `/student`, `/student/profile` |
+| Admin | `/admin`, `/admin/{lecturers,students,courses,classes}`, `/admin/classes/:id`, `/admin/profile` |
 
 `RequireAuth` memulihkan sesi (`GET /auth/me`) sekali saat aplikasi dimuat. `RequireRole` mengarahkan role yang salah ke beranda role-nya. **Guard frontend hanya kenyamanan; keamanan ada di API.**
 
 ### 2.3 Komunikasi dengan backend
 
 - Satu instance `axios`; `baseURL` dari `VITE_API_BASE_URL` (variabel build-time).
-- Interceptor request menempelkan `Authorization: Bearer`. Interceptor response: 401 → hapus token, arahkan ke `/login`; 403 dengan kode ganti-password → arahkan ke halaman ganti password.
+- Token disimpan di `localStorage`. Interceptor request menempelkan `Authorization: Bearer`. Interceptor response: 401 pada request bertoken (bukan login) → hapus token, arahkan ke `/login` dengan pesan "Sesi Anda berakhir"; setelah login ulang pengguna dikembalikan ke halaman terakhir bila role-nya boleh membukanya. 403 `PASSWORD_CHANGE_REQUIRED` → arahkan ke `/change-password`. Pesan `detail` backend (bahasa Inggris) dipetakan ke pesan Indonesia di `getApiErrorMessage`; `detail` yang belum dipetakan ditampilkan apa adanya.
 - Data dimuat lewat hook sederhana per fitur (state lokal). Tanpa library state global (D-18).
 - Status proses panjang (materi, generasi): polling `GET` tiap 2–3 detik selama status bukan terminal (`ready`/`completed`/`failed`); polling berhenti saat halaman ditutup.
 - Setiap halaman data memiliki state loading, empty, error, success (UI_DESIGN §9.3).

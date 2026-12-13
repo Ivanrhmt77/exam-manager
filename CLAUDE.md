@@ -28,8 +28,6 @@ Urutan: `docs/PROJECT_CONTEXT.md` → `docs/FEATURE_SCOPE.md` → `docs/DEVELOPM
 - File: disk lokal + Docker volume. **Tanpa** MinIO/S3.
 - LLM: satu provider via SDK langsung di `app/llm.py`. **Tanpa** LangChain/LlamaIndex, Qdrant.
 
-> Catatan: pada saat ini repo masih berisi Next.js, Redis/RQ, refresh token — itu **kondisi lama** yang akan dimigrasi sesuai `DEVELOPMENT_PLAN` (M0–M1). `client/CLAUDE.md` dan `client/AGENTS.md` berisi aturan Next.js yang akan usang setelah M1; jangan diubah sebelum migrasi.
-
 ## 3. Prinsip
 
 1. **Sederhana dahulu.** Jangan menambah abstraksi, layer (repository/service/manager), pola desain, atau dependency tanpa alasan nyata. Jangan membuat struktur folder hanya agar tampak rapi.
@@ -58,7 +56,7 @@ Urutan: `docs/PROJECT_CONTEXT.md` → `docs/FEATURE_SCOPE.md` → `docs/DEVELOPM
 
 ## 6. Aturan frontend
 
-- UI **berbahasa Indonesia**; ikuti `docs/UI_DESIGN.md` (Inter, `lucide-react`, kelas `type-*`, tanpa emoji sebagai ikon).
+- Teks UI **berbahasa Indonesia**; rute URL dan identifier teknis (file, komponen, variabel) berbahasa Inggris (D-23). Ikuti `docs/UI_DESIGN.md` (Inter, `lucide-react`, kelas `type-*`, tanpa emoji sebagai ikon).
 - Sembunyikan halaman di luar scope (Penilaian, Statistik, Paket Ujian, dll.).
 - Setiap halaman data: loading, empty, error, success. Aksi destruktif: modal konfirmasi.
 - Sambungkan ke API sesuai milestone; mock hanya sementara dan dihapus saat endpoint ada.
@@ -94,7 +92,7 @@ Bila dua dokumen bertentangan, jangan memilih diam-diam: laporkan ke pengguna. O
 
 ## 11. Status implementasi
 
-Diperbarui saat milestone selesai. Saat ini: **perencanaan selesai; M0 (fondasi backend) adalah langkah berikutnya; PoC-1 dimulai setelah M2.** Sudah ada dari kondisi awal: auth dasar, CRUD admin, 11 migration, halaman login (Next.js).
+Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role, halaman admin/dosen masih placeholder; Vitest; image nginx); berikutnya M2; PoC-1 dimulai setelah M2.** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
 
 ## 12. Fase eksperimen (PoC)
 

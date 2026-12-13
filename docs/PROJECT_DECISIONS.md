@@ -32,6 +32,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-20 | Deployment: tiga container (postgres, api, client) |
 | D-21 | Pengujian: pytest untuk backend dan logika inti; LLM selalu di-mock di tes |
 | D-22 | Validasi AI lewat PoC notebook sebelum implementasi (PoC) |
+| D-23 | Rute URL dan identifier teknis berbahasa Inggris; konten UI berbahasa Indonesia |
 
 ## 2. Keputusan
 
@@ -166,7 +167,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Keputusan:** Token warna dan tipografi yang sudah ada di `client/src/app/globals.css` dan komponen shadcn (`button`, `input`, `checkbox`, `label`) menjadi dasar. Halaman dan komponen yang belum ada (Modal, Drawer, Tabel, Pagination, Tabs, Toast, Badge, EmptyState, …) diportasi dari prototype (`shared/ui.tsx`, `shared/kit.tsx`) dan disesuaikan ke token tersebut. Satu komponen per kebutuhan; tidak ada Button ganda. Paket npm `cn` diganti dengan util `cn()` standar (`clsx` + `tailwind-merge`).
 - **Alasan:** Komponen login dan token sudah mengikuti Figma. Prototype memiliki lebih banyak komponen tetapi memakai hex arbitrer.
 - **Alternatif:** Mengganti seluruhnya dengan `ui.tsx`/`kit.tsx` prototype; atau membuang prototype dan menulis ulang.
-- **Konsekuensi:** Porting tiap halaman harus mengganti hex arbitrer dengan token. Rute menyesuaikan prototype (UI_DESIGN §5).
+- **Konsekuensi:** Porting tiap halaman harus mengganti hex arbitrer dengan token. Struktur navigasi menyesuaikan prototype (UI_DESIGN §5); bahasa rute **digantikan oleh D-23**.
 
 ### D-20 — Tiga container
 
@@ -188,6 +189,13 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** Segmentasi dan kualitas soal adalah risiko terbesar dan inti penelitian; parameter (ambang penomoran, chunk, prompt, model, temperature) lebih murah ditemukan di notebook daripada lewat siklus API + UI + migration. Hasilnya juga menjadi bahan Bab 4.
 - **Alternatif:** Langsung implementasi di aplikasi dan menyetel di sana (iterasi lambat, perubahan skema berulang); skrip CLI (kurang nyaman untuk membandingkan dan menampilkan hasil).
 - **Konsekuensi:** Tambahan waktu di awal; butuh dokumen uji, label emas, dan kuota LLM. Hasil PoC yang menyimpang dari dokumen desain diajukan sebagai **rekomendasi**; dokumen diubah setelah disetujui. Dependency notebook terpisah dari `server/requirements.txt`.
+
+### D-23 — Bahasa rute dan identifier teknis
+
+- **Keputusan:** Rute URL frontend (`/courses`, `/classes/:id`, `/admin/lecturers`, `/student/profile`, `/change-password`, …) dan identifier teknis (nama file, komponen, variabel, kunci storage) memakai bahasa Inggris. Teks yang dilihat pengguna (label, judul, pesan, isi halaman) tetap berbahasa Indonesia.
+- **Alasan:** Konsisten dengan endpoint API, nama modul, dan kode yang sudah berbahasa Inggris; prototype sendiri sudah campuran (`/courses/:id/materials` vs `/mata-kuliah`). Permintaan pengguna saat M1.
+- **Alternatif:** Mempertahankan rute prototype berbahasa Indonesia (`/mata-kuliah`, `/kelas`, `/mahasiswa`).
+- **Konsekuensi:** Rute berbeda dari prototype Figma; pemetaan di UI_DESIGN §5 memakai rute baru. Menggantikan bagian "rute menyesuaikan prototype" pada D-19.
 
 ## 3. Asumsi yang belum dikonfirmasi
 

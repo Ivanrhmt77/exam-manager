@@ -1,25 +1,14 @@
-# ---- Base ----
-FROM node:22-alpine AS base
+FROM node:22-alpine AS build
 WORKDIR /app
 RUN corepack enable
-
-# ---- Dependencies ----
-FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
-
-# ---- Build ----
-FROM base AS builder
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+ARG VITE_API_BASE_URL=http://localhost:8000
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN pnpm build
 
-# ---- Run ----
-FROM base AS runner
-ENV NODE_ENV=production
-# COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-
-EXPOSE 3000
-CMD ["node", "server.js"]
+FROM nginx:1.27-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80

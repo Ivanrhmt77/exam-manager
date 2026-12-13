@@ -1,0 +1,79 @@
+import {
+  BookOpen,
+  GraduationCap,
+  LayoutDashboard,
+  Library,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from "lucide-react"
+import type { UserRole } from "@/lib/auth"
+
+export type NavItem = {
+  label: string
+  to: string
+  icon: LucideIcon
+  end?: boolean
+}
+
+export type NavGroup = {
+  label?: string
+  items: NavItem[]
+}
+
+export const NAVIGATION: Record<UserRole, NavGroup[]> = {
+  lecturer: [
+    {
+      label: "Utama",
+      items: [
+        { label: "Dashboard", to: "/", icon: LayoutDashboard, end: true },
+        { label: "Mata Kuliah Saya", to: "/courses", icon: BookOpen },
+        { label: "Kelas Saya", to: "/classes", icon: Users },
+      ],
+    },
+    {
+      label: "Akun",
+      items: [{ label: "Profil", to: "/profile", icon: UserRound }],
+    },
+  ],
+  admin: [
+    {
+      label: "Utama",
+      items: [
+        { label: "Dashboard", to: "/admin", icon: LayoutDashboard, end: true },
+        { label: "Dosen", to: "/admin/lecturers", icon: UserRound },
+        { label: "Mahasiswa", to: "/admin/students", icon: GraduationCap },
+        { label: "Mata Kuliah", to: "/admin/courses", icon: Library },
+        { label: "Kelas", to: "/admin/classes", icon: Users },
+      ],
+    },
+    {
+      label: "Akun",
+      items: [{ label: "Profil", to: "/admin/profile", icon: UserRound }],
+    },
+  ],
+  student: [
+    {
+      label: "Utama",
+      items: [{ label: "Dashboard", to: "/student", icon: LayoutDashboard, end: true }],
+    },
+    {
+      label: "Akun",
+      items: [{ label: "Profil", to: "/student/profile", icon: UserRound }],
+    },
+  ],
+}
+
+export function profilePath(role: UserRole) {
+  if (role === "admin") return "/admin/profile"
+  if (role === "student") return "/student/profile"
+  return "/profile"
+}
+
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "?"
+  const first = parts[0][0]
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : ""
+  return (first + last).toUpperCase()
+}

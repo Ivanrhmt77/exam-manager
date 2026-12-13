@@ -60,29 +60,29 @@ Pola state: state lokal per halaman + hook per fitur; sesi pada `AuthProvider`; 
 
 ## 5. Struktur navigasi dan informasi
 
-Rute prototype dipertahankan agar desain Figma tetap rujukan; kolom **MVP** menunjukkan apakah dipakai.
+Struktur navigasi prototype dipertahankan agar desain Figma tetap rujukan, tetapi rute memakai bahasa Inggris (D-23); label menu dan isi halaman tetap berbahasa Indonesia. Kolom **MVP** menunjukkan apakah dipakai.
 
 ### 5.1 Rute mandiri
 
 | Route | Fungsi | MVP |
 |---|---|---|
 | `/login` | Login email + password (tanpa pilihan peran/akun contoh) | ✔ |
-| `/ganti-password` | Wajib bila `must_change_password` | ✔ |
+| `/change-password` | Wajib bila `must_change_password` | ✔ |
 | `*` | Halaman tidak ditemukan | ✔ |
 | `/screens`, `/design-system` | Dokumentasi/peta layar prototype | ✘ tidak diportasi (§12) |
-| `/mahasiswa/ujian/:id/kerjakan`, `/selesai` | Ruang ujian | ✘ ditunda |
+| `/student/exams/:id/take`, `/finish` | Ruang ujian | ✘ ditunda |
 
 ### 5.2 Navigasi Dosen (shell di root)
 
 | Grup | Item | Route | MVP |
 |---|---|---|---|
 | Utama | Dashboard | `/` | ✔ |
-| | Mata Kuliah Saya | `/mata-kuliah` | ✔ |
-| | Kelas Saya / Detail Kelas | `/kelas`, `/kelas/:id` | ✔ |
-| Hasil Ujian | Penilaian | `/penilaian` | ✘ ditunda |
-| | Statistik Nilai | `/statistik` | ✘ ditunda |
-| Akun | Profil | `/profil` | ✔ |
-| | Pengaturan | `/pengaturan` | ✘ ditunda |
+| | Mata Kuliah Saya | `/courses` | ✔ |
+| | Kelas Saya / Detail Kelas | `/classes`, `/classes/:id` | ✔ |
+| Hasil Ujian | Penilaian | `/grading` | ✘ ditunda |
+| | Statistik Nilai | `/statistics` | ✘ ditunda |
+| Akun | Profil | `/profile` | ✔ |
+| | Pengaturan | `/settings` | ✘ ditunda |
 
 Grup "Hasil Ujian" **disembunyikan** pada MVP.
 
@@ -102,18 +102,18 @@ Sidebar berubah menjadi konteks satu mata kuliah.
 | Penilaian (+detail attempt/esai) | `grading…` | ✘ ditunda |
 | Statistik Nilai | `stats` | ✘ ditunda |
 
-### 5.4 Navigasi Mahasiswa (`/mahasiswa`)
+### 5.4 Navigasi Mahasiswa (`/student`)
 
 | Item | Route | MVP |
 |---|---|---|
-| Dashboard | `/mahasiswa` | ✔ (ringkas: kelas yang diikuti) |
-| Ujian, Detail Ujian | `/mahasiswa/ujian`, `/:id` | ✘ ditunda |
-| Hasil, Detail Hasil | `/mahasiswa/hasil`, `/:id` | ✘ ditunda |
-| Profil | `/mahasiswa/profil` | ✔ |
+| Dashboard | `/student` | ✔ (ringkas: kelas yang diikuti) |
+| Ujian, Detail Ujian | `/student/exams`, `/:id` | ✘ ditunda |
+| Hasil, Detail Hasil | `/student/results`, `/:id` | ✘ ditunda |
+| Profil | `/student/profile` | ✔ |
 
 ### 5.5 Navigasi Admin (`/admin`)
 
-Dashboard `/admin`, Dosen `/admin/dosen`, Mahasiswa `/admin/mahasiswa`, Mata Kuliah `/admin/mata-kuliah`, Kelas `/admin/kelas`, Detail Kelas `/admin/kelas/:id`, Profil `/admin/profil` — **semuanya MVP**.
+Dashboard `/admin`, Dosen `/admin/lecturers`, Mahasiswa `/admin/students`, Mata Kuliah `/admin/courses`, Kelas `/admin/classes`, Detail Kelas `/admin/classes/:id`, Profil `/admin/profile` — **semuanya MVP**.
 
 ### 5.6 Pemetaan prototype → scope
 
@@ -154,6 +154,10 @@ Bagian umum:
 - Identitas pengguna di bawah sidebar.
 
 `RoleShell` dipakai oleh Mahasiswa dan Admin serta memiliki sidebar drawer untuk layar kecil. Shell Dosen dan `CourseLayout` masih merupakan implementasi tersendiri dan belum sepenuhnya memiliki pola responsif yang sama.
+
+**Implementasi target (M1):** satu `RoleShell` (`client/src/shared/RoleShell.tsx`) dipakai ketiga role; menu per role diatur di `shared/navigation.ts` dan hanya memuat item MVP (§5). Sidebar `w-56` tampil mulai `lg`; di bawahnya sidebar menjadi drawer (tombol menu di header, tutup dengan Esc/klik latar). Header berisi tautan profil (nama, peran, avatar inisial); search dan notifikasi tidak ditampilkan (§5.6). Identitas pengguna dan tombol **Keluar** ada di bawah sidebar. `CourseLayout` (sidebar konteks mata kuliah) dibuat saat halaman mata kuliah dikerjakan.
+
+**Login (M1):** diportasi dari halaman login lama; teks panel kiri disesuaikan dengan scope MVP (tanpa ujian online/paket ujian/penilaian); "Ingat saya" dan "Lupa password?" dihapus karena tidak ada di scope. Setelah token kedaluwarsa, halaman login menampilkan "Sesi Anda berakhir. Silakan masuk kembali." dan setelah masuk pengguna dikembalikan ke halaman terakhir. Halaman `/change-password` berdiri sendiri (tanpa shell); profil tiap role memuat data akun (baca saja) dan form ganti password yang sama.
 
 ### 6.2 Pola halaman
 

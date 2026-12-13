@@ -5,7 +5,6 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Primary - Blue */
   --color-primary-50: #EFF6FF;
   --color-primary-100: #DBEAFE;
   --color-primary-200: #BFDBFE;
@@ -16,8 +15,6 @@
   --color-primary-700: #1D4ED8;
   --color-primary-800: #1E40AF;
   --color-primary-900: #1E3A8A;
-
-  /* Neutral - Slate */
   --color-neutral-50: #F8FAFC;
   --color-neutral-100: #F1F5F9;
   --color-neutral-200: #E2E8F0;
@@ -28,8 +25,6 @@
   --color-neutral-700: #334155;
   --color-neutral-800: #1E293B;
   --color-neutral-900: #0F172A;
-
-  /* Info - Cyan */
   --color-info-50: #ECFEFF;
   --color-info-100: #CFFAFE;
   --color-info-200: #A5F3FC;
@@ -40,8 +35,6 @@
   --color-info-700: #0E7490;
   --color-info-800: #155E75;
   --color-info-900: #164E63;
-
-  /* Success - Green */
   --color-success-50: #ECFDF5;
   --color-success-100: #D1FAE5;
   --color-success-200: #A7F3D0;
@@ -52,8 +45,6 @@
   --color-success-700: #047857;
   --color-success-800: #065F46;
   --color-success-900: #064E3B;
-
-  /* Warning - Amber */
   --color-warning-50: #FFFBEB;
   --color-warning-100: #FEF3C7;
   --color-warning-200: #FDE68A;
@@ -64,8 +55,6 @@
   --color-warning-700: #B45309;
   --color-warning-800: #92400E;
   --color-warning-900: #78350F;
-
-  /* Danger - Red */
   --color-danger-50: #FEF2F2;
   --color-danger-100: #FEE2E2;
   --color-danger-200: #FECACA;
@@ -77,75 +66,41 @@
   --color-danger-800: #991B1B;
   --color-danger-900: #7F1D1D;
 
-  /* Background / Foreground (preserve existing) */
-
   --background: oklch(1 0 0);
-
-  --foreground: oklch(0.145 0 0);
-
+  --foreground: var(--color-neutral-900);
   --card: oklch(1 0 0);
-
-  --card-foreground: oklch(0.145 0 0);
-
+  --card-foreground: var(--color-neutral-900);
   --popover: oklch(1 0 0);
-
-  --popover-foreground: oklch(0.145 0 0);
-
-  --primary: oklch(0.205 0 0);
-
-  --primary-foreground: oklch(0.985 0 0);
-
-  --secondary: oklch(0.97 0 0);
-
-  --secondary-foreground: oklch(0.205 0 0);
-
-  --muted: oklch(0.97 0 0);
-
-  --muted-foreground: oklch(0.556 0 0);
-
-  --accent: oklch(0.97 0 0);
-
-  --accent-foreground: oklch(0.205 0 0);
-
-  --destructive: oklch(0.577 0.245 27.325);
-
-  --border: oklch(0.922 0 0);
-
-  --input: oklch(0.922 0 0);
-
-  --ring: oklch(0.708 0 0);
-
+  --popover-foreground: var(--color-neutral-900);
+  --primary: var(--color-primary-600);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--color-neutral-100);
+  --secondary-foreground: var(--color-neutral-900);
+  --muted: var(--color-neutral-100);
+  --muted-foreground: var(--color-neutral-500);
+  --accent: var(--color-neutral-100);
+  --accent-foreground: var(--color-neutral-900);
+  --destructive: var(--color-danger-600);
+  --border: var(--color-neutral-200);
+  --input: var(--color-neutral-200);
+  --ring: var(--color-primary-500);
   --chart-1: oklch(0.87 0 0);
-
   --chart-2: oklch(0.556 0 0);
-
   --chart-3: oklch(0.439 0 0);
-
   --chart-4: oklch(0.371 0 0);
-
   --chart-5: oklch(0.269 0 0);
-
   --radius: 0.625rem;
-
   --sidebar: oklch(0.985 0 0);
-
   --sidebar-foreground: oklch(0.145 0 0);
-
   --sidebar-primary: oklch(0.205 0 0);
-
   --sidebar-primary-foreground: oklch(0.985 0 0);
-
   --sidebar-accent: oklch(0.97 0 0);
-
   --sidebar-accent-foreground: oklch(0.205 0 0);
-
   --sidebar-border: oklch(0.922 0 0);
-
   --sidebar-ring: oklch(0.708 0 0);
 }
 
 @theme inline {
-  /* Colors */
   --color-primary-50: var(--color-primary-50);
   --color-primary-100: var(--color-primary-100);
   --color-primary-200: var(--color-primary-200);
@@ -156,7 +111,6 @@
   --color-primary-700: var(--color-primary-700);
   --color-primary-800: var(--color-primary-800);
   --color-primary-900: var(--color-primary-900);
-
   --color-neutral-50: var(--color-neutral-50);
   --color-neutral-100: var(--color-neutral-100);
   --color-neutral-200: var(--color-neutral-200);
@@ -167,7 +121,6 @@
   --color-neutral-700: var(--color-neutral-700);
   --color-neutral-800: var(--color-neutral-800);
   --color-neutral-900: var(--color-neutral-900);
-
   --color-info-50: var(--color-info-50);
   --color-info-100: var(--color-info-100);
   --color-info-200: var(--color-info-200);
@@ -178,7 +131,6 @@
   --color-info-700: var(--color-info-700);
   --color-info-800: var(--color-info-800);
   --color-info-900: var(--color-info-900);
-
   --color-success-50: var(--color-success-50);
   --color-success-100: var(--color-success-100);
   --color-success-200: var(--color-success-200);
@@ -189,7 +141,6 @@
   --color-success-700: var(--color-success-700);
   --color-success-800: var(--color-success-800);
   --color-success-900: var(--color-success-900);
-
   --color-warning-50: var(--color-warning-50);
   --color-warning-100: var(--color-warning-100);
   --color-warning-200: var(--color-warning-200);
@@ -200,7 +151,6 @@
   --color-warning-700: var(--color-warning-700);
   --color-warning-800: var(--color-warning-800);
   --color-warning-900: var(--color-warning-900);
-
   --color-danger-50: var(--color-danger-50);
   --color-danger-100: var(--color-danger-100);
   --color-danger-200: var(--color-danger-200);
@@ -211,11 +161,10 @@
   --color-danger-700: var(--color-danger-700);
   --color-danger-800: var(--color-danger-800);
   --color-danger-900: var(--color-danger-900);
-
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -256,7 +205,6 @@
 }
 
 @layer utilities {
-  /* Typography from Figma Design System */
   .type-display-lg {
     font-size: 44px;
     font-weight: 700;
@@ -355,10 +303,6 @@
     letter-spacing: 0;
     font-family: var(--font-mono), ui-monospace, monospace;
   }
-}
-
-body {
-  font-family: var(--font-inter, var(--font-geist-sans), Arial, Helvetica, sans-serif);
 }
 
 .dark {
