@@ -58,8 +58,8 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | MAT-3 | Detail materi: topik, segmen, chunk | |
 | MAT-4 | Edit judul/deskripsi; hapus materi (dengan konfirmasi dampak) | |
 | MAT-5 | Proses ulang materi yang gagal atau ingin disegmentasi ulang | |
-| PROC-1 | Ekstraksi teks terstruktur (title/teks + halaman) | PyMuPDF, python-docx, python-pptx |
-| PROC-2 | Segmentasi topik 3 mode: numbering → overview → full-LLM | Inti kontribusi penelitian |
+| PROC-1 | Ekstraksi teks terstruktur (title/teks + halaman); tabel PDF disusun ulang per baris | `pdfminer.six`, `pypdf`, python-docx, python-pptx. Gambar berupa shape/SmartArt/chart di PPTX/DOCX tidak terbaca (D-29) |
+| PROC-2 | Segmentasi topik 3 mode: numbering → overview → full-LLM | Inti kontribusi penelitian; hasil full-LLM dapat diedit dosen |
 | PROC-3 | Chunking per segmen | Disimpan permanen, tidak diproses ulang saat generasi |
 | PROC-4 | Embedding chunk ke pgvector | M8; pipeline tetap jalan tanpa embedding |
 
@@ -140,7 +140,7 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 | NestJS, Next.js, LangChain | Diganti (D-01, D-02, D-10) |
 | Dukungan banyak provider LLM sekaligus | Satu provider; mengganti = mengedit satu file (D-10) |
 | OCR dokumen hasil pindai, ekstraksi gambar/tabel/rumus | Hanya teks yang dapat dipilih (asumsi A-08) |
-| Format `.ppt`, `.doc` (lama) | Hanya PDF, DOCX, PPTX, TXT |
+| Format `.ppt`, `.doc` (lama) | Hanya PDF, DOCX, PPTX, TXT; unggahan `.ppt`/`.doc` ditolak dengan pesan untuk menyimpan ulang sebagai `.pptx`/`.docx` (SYSTEM_FLOW §4). Konversi otomatis dengan LibreOffice dipertimbangkan, belum dikerjakan |
 | Analitik lanjutan, dashboard BI | Di luar tujuan penelitian |
 | Real-time (WebSocket/SSE) | Polling cukup |
 | Aplikasi mobile, multi-bahasa antarmuka | Antarmuka Bahasa Indonesia saja |

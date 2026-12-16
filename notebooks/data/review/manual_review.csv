@@ -1,0 +1,25 @@
+doc,variant,method,position,topic_name,start_page,end_page,first_text,name_score,coherence,note
+02_php_dasar,teks,overview,1,Pengenalan PHP,3,6,PHP,2,5,
+02_php_dasar,teks,overview,2,Dasar PHP,7,17,DASAR PHP,2,3,
+02_php_dasar,teks,full_llm,1,Pengenalan PHP,3,7,PHP,2,5,
+02_php_dasar,teks,full_llm,2,Syntax dan Variabel PHP,8,9,Syntax PHP,2,5,
+02_php_dasar,teks,full_llm,3,Display Output PHP,10,10,Display Ouput,2,5,
+02_php_dasar,teks,full_llm,4,Tipe Data PHP,11,14,Tipe Data,2,5,
+02_php_dasar,teks,full_llm,5,Konstanta dan Fungsi PHP,15,17,Konstanta,2,5,
+clustering_teori,teks,full_llm,1,Definisi dan Konsep Dasar Clustering,2,11,What is cluster?,2,4,
+clustering_teori,teks,full_llm,2,Karakteristik dan Algoritma Clustering,12,17,Karakteristik clustering,2,4,
+clustering_teori,teks,full_llm,3,Algoritma K-means Clustering,18,24,K-means,2,5,
+clustering_teori,teks,full_llm,4,Hierarchical Clustering dan Arahnya,25,28,Hierarchical clustering,2,5,Topic ini harusnya jadi satu dengan position 5 karena membahasa hal yang sama
+clustering_teori,teks,full_llm,5,Pengukuran Jarak Antar Cluster,29,35,Similarity between clusters?,2,5,Topic ini harusnya jadi satu dengan position 4 karena membahasa hal yang sama
+02_php_dasar,gambar,overview,1,Pengenalan PHP,3,6,PHP,2,5,
+02_php_dasar,gambar,overview,2,Dasar PHP,7,17,DASAR PHP,2,3,
+02_php_dasar,gambar,full_llm,1,Pengenalan PHP,3,7,PHP,2,5,
+02_php_dasar,gambar,full_llm,2,Syntax dan Variabel PHP,8,9,Syntax PHP,2,5,
+02_php_dasar,gambar,full_llm,3,Display Output PHP,10,10,Display Ouput,2,5,
+02_php_dasar,gambar,full_llm,4,Tipe Data PHP,11,14,Tipe Data,2,5,
+02_php_dasar,gambar,full_llm,5,Konstanta dan Fungsi PHP,15,17,Konstanta,2,5,
+clustering_teori,gambar,full_llm,1,Definisi dan Konsep Dasar Clustering,2,11,What is cluster?,2,4,
+clustering_teori,gambar,full_llm,2,Karakteristik dan Algoritma Clustering,12,17,Karakteristik clustering,2,4,
+clustering_teori,gambar,full_llm,3,Algoritma K-means Clustering,18,24,K-means,2,5,
+clustering_teori,gambar,full_llm,4,Hierarchical Clustering dan Arahnya,25,28,Hierarchical clustering,2,5,Topic ini harusnya jadi satu dengan position 5 karena membahasa hal yang sama
+clustering_teori,gambar,full_llm,5,Pengukuran Jarak Antar Cluster,29,35,Similarity between clusters?,2,5,Topic ini harusnya jadi satu dengan position 4 karena membahasa hal yang sama

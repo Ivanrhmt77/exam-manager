@@ -1,0 +1,25 @@
+{
+  "doc": "ct101_computingsystemsorganization",
+  "topics": [
+    {
+      "name": "Describe the operation of a computer at the functional level",
+      "start_page": 3,
+      "end_page": 4
+    },
+    {
+      "name": "Detail the interaction of computer sub-systems",
+      "start_page": 5,
+      "end_page": 8
+    },
+    {
+      "name": "Explain the function of the main components of a computer system ",
+      "start_page": 9,
+      "end_page": 16
+    },
+    {
+      "name": "Detail the organization of computer sub-systems",
+      "start_page": 17,
+      "end_page": 21
+    }
+  ]
+}

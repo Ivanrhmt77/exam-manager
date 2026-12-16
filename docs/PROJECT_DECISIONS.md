@@ -20,7 +20,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-08 | Vector retrieval: pgvector di PostgreSQL (bukan Qdrant) |
 | D-09 | Penyimpanan file: disk lokal + Docker volume (bukan MinIO/S3) |
 | D-10 | LLM: satu provider, SDK langsung, satu file `llm.py` (tanpa LangChain) |
-| D-11 | Pemrosesan dokumen: PyMuPDF, python-docx, python-pptx (tanpa `unstructured`) |
+| D-11 | Pemrosesan dokumen: python-docx, python-pptx, dan library PDF (PyMuPDF digantikan `pdfminer.six` + `pypdf` oleh D-29; tanpa `unstructured`) |
 | D-12 | Primary key UUID; enum sebagai VARCHAR |
 | D-13 | Model akademik: `user_courses`; konten pribadi per dosen |
 | D-14 | Hasil AI masuk tabel staging; jejak RAG disimpan sebagai JSONB |
@@ -33,6 +33,12 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-21 | Pengujian: pytest untuk backend dan logika inti; LLM selalu di-mock di tes |
 | D-22 | Validasi AI lewat PoC notebook sebelum implementasi (PoC) |
 | D-23 | Rute URL dan identifier teknis berbahasa Inggris; konten UI berbahasa Indonesia |
+| D-24 | Impor dosen, mahasiswa, dan mata kuliah dari file CSV/JSON |
+| D-25 | Huruf kelas otomatis dan penugasan dosen saat membuat kelas |
+| D-26 | Provider LLM: Google Gemini (paket gratis), model utama tier Flash-Lite |
+| D-27 | Isi materi disimpan dalam bahasa asli; nama topik dan soal berbahasa Indonesia; sampul, latihan, referensi, penutup, dan ringkasan bukan topik |
+| D-28 | PoC-2 (generasi soal) langsung setelah PoC-1, sebelum M3 |
+| D-29 | Hasil PoC-1: PDF memakai `pdfminer.six` + `pypdf`; aturan judul slide, pre-processing, tabel, dan prompt segmentasi; segmentasi hanya dari teks; overlap chunk kalimat utuh |
 
 ## 2. Keputusan
 
@@ -112,6 +118,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** `unstructured` menarik puluhan dependency dan model berat. Tiga library ini cukup untuk dokumen berbasis teks.
 - **Alternatif:** `unstructured` (implisit di proposal), `pypdf` (bebas lisensi, tanpa info font).
 - **Konsekuensi:** PyMuPDF berlisensi AGPL (diterima untuk proyek akademik). PDF hasil pindai tidak didukung (A-08). Mutu deteksi judul PDF perlu divalidasi lewat PoC-1 (notebook 01).
+- **Digantikan sebagian oleh D-29:** library PDF menjadi `pdfminer.six` (+ `pypdf`). Pilihan `python-docx`, `python-pptx`, dan TXT tetap.
 
 ### D-12 — UUID dan VARCHAR enum
 
@@ -185,7 +192,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 
 ### D-22 — Fase eksperimen (PoC) dengan Jupyter Notebook sebelum implementasi
 
-- **Keputusan:** Fondasi aplikasi (M0–M2) dikerjakan lebih dulu; tiap fitur AI divalidasi di notebook tepat sebelum diimplementasikan: PoC-1 (segmentasi) sebelum M3–M5, PoC-2 (generasi soal) sebelum M7–M8. Dua notebook di `notebooks/` (`01_topic_segmentation.ipynb`, `02_question_generation.ipynb`) memvalidasi segmentasi topik dan generasi soal pada dokumen nyata. Notebook hanya lingkungan eksperimen, bukan bagian runtime, dan tidak diimpor oleh `server/`. Hasil dicatat di `docs/POC_FINDINGS.md`; gerbang masing-masing PoC di DEVELOPMENT_PLAN §3.8 membuka milestone terkait.
+- **Keputusan:** Fondasi aplikasi (M0–M2) dikerjakan lebih dulu; tiap fitur AI divalidasi di notebook tepat sebelum diimplementasikan: PoC-1 (segmentasi) sebelum M3–M5, PoC-2 (generasi soal) sebelum M7–M8. Dua notebook di `notebooks/` (`01_topic_segmentation.ipynb`, `02_question_generation.ipynb`) memvalidasi segmentasi topik dan generasi soal pada dokumen nyata. Notebook hanya lingkungan eksperimen, bukan bagian runtime, dan tidak diimpor oleh `server/`. Hasil dicatat di `docs/POC_FINDINGS.md`; gerbang masing-masing PoC di DEVELOPMENT_PLAN §3.8 membuka milestone terkait. Urutan diubah oleh D-28: PoC-2 langsung setelah PoC-1, sebelum M3.
 - **Alasan:** Segmentasi dan kualitas soal adalah risiko terbesar dan inti penelitian; parameter (ambang penomoran, chunk, prompt, model, temperature) lebih murah ditemukan di notebook daripada lewat siklus API + UI + migration. Hasilnya juga menjadi bahan Bab 4.
 - **Alternatif:** Langsung implementasi di aplikasi dan menyetel di sana (iterasi lambat, perubahan skema berulang); skrip CLI (kurang nyaman untuk membandingkan dan menampilkan hasil).
 - **Konsekuensi:** Tambahan waktu di awal; butuh dokumen uji, label emas, dan kuota LLM. Hasil PoC yang menyimpang dari dokumen desain diajukan sebagai **rekomendasi**; dokumen diubah setelah disetujui. Dependency notebook terpisah dari `server/requirements.txt`.
@@ -211,6 +218,43 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alternatif:** Huruf dipilih manual (sebelumnya); `max + 1` (meninggalkan celah bila kelas tengah dihapus); huruf unik per mata kuliah lintas dosen.
 - **Konsekuensi:** Bila kelas B dihapus, kelas baru berikutnya mengisi B lagi. Dua permintaan bersamaan pada kombinasi yang sama dapat menghasilkan 409; admin cukup mengulang. Mengubah periode kelas lewat PATCH ke periode yang hurufnya sudah dipakai tetap 409.
 
+### D-26 — Provider LLM: Google Gemini
+
+- **Keputusan (2026-12-14):** Satu provider, Google Gemini API paket gratis. Model utama untuk segmentasi dan generasi soal adalah tier **Flash-Lite**; model yang lebih kuat hanya dipakai sebagai pembanding di PoC. Satu API key untuk semua panggilan. Mengonfirmasi asumsi A-02.
+- **Alasan:** Menyediakan LLM dan embedding (mendukung 768 dimensi) dalam satu provider, dengan kuota gratis. Kuota akun pengguna per 2026-12-14: Flash-Lite 15 RPM, 250 ribu TPM, 500 RPD; model pembanding yang lebih kuat 5 RPM, 250 ribu TPM, 20 RPD.
+- **Alternatif:** Groq — tidak mencantumkan model embedding sehingga butuh provider kedua, dan batas token per menitnya kecil untuk mengirim satu materi utuh.
+- **Konsekuensi:** Pada paket gratis, isi yang dikirim dapat dipakai Google untuk meningkatkan produknya; materi rahasia atau berisi data mahasiswa tidak boleh dikirim. Kuota dihitung per project dan per model, dipakai bersama oleh semua dosen. Kuota dan daftar model dapat berubah; nama model tetap hanya di environment (A-03).
+
+### D-27 — Bahasa isi materi dan cakupan topik
+
+- **Keputusan (2026-12-14):** Teks hasil ekstraksi dan chunk disimpan dalam bahasa asli materi (tidak diterjemahkan). Nama topik, deskripsi topik, dan soal berbahasa Indonesia; istilah teknis dipertahankan. Sampul, latihan, dan daftar referensi tidak dijadikan topik dan tidak menjadi konteks generasi soal. Menggantikan asumsi A-16.
+- **Diperbarui (2026-12-16, hasil PoC-1, disetujui pengguna):** slide atau bagian penutup ("Terima kasih") dan ringkasan/kesimpulan juga tidak dijadikan topik dan tidak menjadi konteks generasi soal, karena ringkasan hanya mengulang topik-topik sebelumnya.
+- **Alasan:** Sumber tetap akurat tanpa biaya dan kesalahan terjemahan; soal latihan lama tidak tersalin ke soal hasil generasi.
+- **Alternatif:** Menerjemahkan seluruh isi materi sebelum segmentasi.
+- **Konsekuensi:** Prompt harus meminta keluaran berbahasa Indonesia walaupun konteksnya berbahasa Inggris; diuji di PoC-1 (nama topik) dan PoC-2 (soal). Cara menandai bagian yang dikecualikan ditetapkan di PoC-1.
+
+### D-28 — PoC-2 langsung setelah PoC-1
+
+- **Keputusan (2026-12-14):** Urutan menjadi M0–M2 → PoC-1 → **PoC-2** → M3–M5 → M6 → M7–M8 → M9. PoC-2 memakai chunk keluaran PoC-1 (`notebooks/outputs/segmentation/`, varian `teks` dan `gambar`) sebagai masukan. M3–M5 baru dimulai setelah gerbang PoC-1 dan PoC-2. Mengubah urutan pada D-22.
+- **Alasan:** Beberapa keputusan PoC-1 (ukuran chunk, susun ulang tabel, deskripsi gambar) hanya dapat dinilai dari kualitas soal yang dihasilkan, sehingga perlu diputuskan sebelum di-porting di M3, bukan dibongkar ulang setelahnya. Skema keluaran soal dari PoC-2 juga tersedia sebelum migration `questions` di M6. Masukan PoC-2 sudah berupa berkas JSON, jadi tidak bergantung pada aplikasi.
+- **Alternatif:** Urutan lama (PoC-2 setelah M6): fitur materi lebih cepat terlihat di aplikasi, tetapi parameter chunk dan pemakaian deskripsi gambar diputuskan tanpa bukti kualitas soal.
+- **Konsekuensi:** M3–M6 mundur selama PoC-2 (S–M), termasuk evaluasi manual sampel soal. Pemakaian kuota Gemini selama eksperimen bertambah; grid dijaga kecil (satu faktor per langkah). PoC-2 membutuhkan ≥ 4 dokumen, sehingga PPTX uji perlu ditambahkan.
+
+### D-29 — Hasil PoC-1: pemrosesan dokumen dan segmentasi
+
+- **Keputusan (2026-12-16, disetujui pengguna):**
+  1. **Library PDF:** `pdfminer.six` (teks, ukuran font, posisi, gambar) dan `pypdf` (memotong halaman). Menggantikan PyMuPDF di D-11.
+  2. **Judul PDF slide:** teks berfont terbesar di 25 % bagian atas halaman; bila bagian itu kosong (slide pembatas, outline, penutup), baris pendek berfont terbesar di halaman (≥ 1,15 × font isi). Tabel PDF disusun ulang per baris (sel dipisah ` | `).
+  3. **Pre-processing:** selain header/footer, nomor halaman, sampul, latihan, dan referensi, juga dibuang penutup dan ringkasan/kesimpulan (dari judul sampai judul berikutnya; judul yang terbelah dua baris dianggap satu) serta baris yang hanya berisi link atau email. Semuanya tercatat beserta alasannya.
+  4. **Segmentasi:** urutan `numbering` → `overview` → `full_llm` dipertahankan. Prompt `seg-v2`: satu topik adalah satu konsep utama beserta penjelasan lanjutannya; ilustrasi dan contoh tidak menjadi topik sendiri; pada `overview`, setiap butir daftar yang ada isinya menjadi satu topik dan urutan mengikuti materi. Daftar overview dapat berupa judul atau baris pertama blok teks.
+  5. **Hasil `full_llm` adalah usulan** yang dapat diedit dosen (gabung, pindah segmen, ubah nama) dan metode yang dipakai dicatat.
+  6. **Segmentasi memakai teks saja.** Deskripsi gambar, bila dipakai (diputuskan di PoC-2), dibuat sesudah segmentasi dan disisipkan saat chunking.
+  7. **Chunking:** overlap berupa kalimat utuh (maks. 50 token); deskripsi gambar tidak dipecah dan tidak menjadi overlap. Ukuran chunk final diputuskan di PoC-2 (A-13).
+  8. **Batasan format:** gambar yang digambar dengan shape, SmartArt, dan chart bawaan PPTX/DOCX tidak dideskripsikan karena bukan berkas gambar.
+- **Alasan:** F1 batas topik `auto` rata-rata 0,95 pada 5 dokumen berlabel emas (baseline 0,36); `full_llm` saja 0,69 dan peka terhadap perubahan kecil pada masukan sehingga hasilnya perlu dapat dikoreksi dosen. PyMuPDF tidak dapat dijalankan di laptop pengembang (Windows Smart App Control), sedangkan `pdfminer.six` memadai. Deskripsi gambar tidak membantu segmentasi dan menggeser keputusan Flash-Lite. Rincian: `docs/POC_FINDINGS.md`.
+- **Alternatif:** tetap PyMuPDF (AGPL, terblokir di lingkungan pengembang); mengejar F1 `full_llm` dengan model yang lebih kuat (ditunda, lihat konsekuensi).
+- **Konsekuensi:** Model yang lebih kuat untuk `full_llm` hanya sebagai pembanding: kuotanya 20 RPD (D-26) tidak memadai untuk pemakaian banyak dosen pada paket gratis, sehingga baru layak bila memakai paket berbayar. Pemakaian deskripsi gambar di aplikasi (A-08) dan ukuran chunk (A-13) diputuskan di PoC-2. Jalur jendela 300 elemen untuk `full_llm` belum teruji pada dokumen sangat panjang.
+
 ## 3. Asumsi yang belum dikonfirmasi
 
 Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cukup mengubah entri ini dan dokumen yang disebut.
@@ -218,7 +262,7 @@ Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cu
 | ID | Asumsi | Jika salah | Dokumen terdampak |
 |---|---|---|---|
 | A-01 | Tenggat PA belum diketahui; rencana memakai milestone tanpa tanggal | Atur ulang urutan/pemotongan | DEVELOPMENT_PLAN |
-| A-02 | Provider LLM default: Google Gemini (ada API embedding, JSON terstruktur, free tier) | Ganti isi `llm.py`, variabel env; periksa A-04 | D-10, SYSTEM_ARCHITECTURE |
+| A-02 | **Dikonfirmasi (D-26):** provider LLM Google Gemini (ada API embedding, JSON terstruktur, free tier) | Ganti isi `llm.py`, variabel env; periksa A-04 | D-10, SYSTEM_ARCHITECTURE |
 | A-03 | Nama model LLM dan embedding hanya di environment, tidak ditulis di dokumen | — | — |
 | A-04 | Dimensi embedding **768** (`vector(768)`) | Ubah sebelum migration M8; setelah ada data = embed ulang | DATABASE_DESIGN §10.2, DBML |
 | A-06 | Satu permintaan generasi = satu tipe + satu kesulitan; 1–20 soal | Pindahkan tipe/kesulitan ke `generated_questions`; ubah CHECK | DATABASE_DESIGN §5.10 |
@@ -231,7 +275,7 @@ Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cu
 | A-13 | Chunk ± 300–500 token, overlap kecil, tidak melewati batas segmen; nilai pastinya ditentukan di PoC-1 (notebook 01) | Ubah parameter | SYSTEM_ARCHITECTURE |
 | A-14 | `used_count` bertambah per soal yang diterima (bukan per generasi) | Ubah sekali per generasi | DATABASE_DESIGN §12.3 |
 | A-15 | Akun admin dibuat lewat seed/skrip, bukan API | Tambah endpoint terbatas | FEATURE_SCOPE §1.1 |
-| A-16 | Dokumen materi berbahasa Indonesia (dan istilah Inggris teknis); prompt berbahasa Indonesia | Sesuaikan prompt | SYSTEM_ARCHITECTURE |
+| A-16 | **Digantikan oleh D-27:** dokumen materi berbahasa Indonesia (dan istilah Inggris teknis); prompt berbahasa Indonesia | Sesuaikan prompt | SYSTEM_ARCHITECTURE |
 
 ## 4. Dampak ke proposal (untuk revisi)
 

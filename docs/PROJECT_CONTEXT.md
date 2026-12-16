@@ -76,8 +76,8 @@ Detail: SYSTEM_ARCHITECTURE bagian RAG Pipeline.
 | Auth | JWT access token saja (8 jam), argon2, tanpa refresh token/Redis |
 | Proses latar | FastAPI `BackgroundTasks` + status di DB (tanpa worker/Redis/RQ) |
 | File | Disk lokal + Docker volume |
-| LLM | Satu provider lewat SDK langsung (default Gemini, A-02); embedding 768 dimensi |
-| Dokumen | PyMuPDF, python-docx, python-pptx |
+| LLM | Satu provider lewat SDK langsung (Google Gemini, D-26); embedding 768 dimensi |
+| Dokumen | `pdfminer.six`, `pypdf`, python-docx, python-pptx |
 | Pengujian | pytest; LLM selalu di-mock |
 | Deploy | Docker Compose: `postgres`, `api`, `client` |
 
@@ -113,7 +113,7 @@ Alasan setiap pilihan: [`PROJECT_DECISIONS.md`](PROJECT_DECISIONS.md).
 
 ## 11. Status implementasi (saat dokumen ditulis)
 
-Sudah ada: autentikasi (login, ganti password), CRUD user/mata kuliah/penugasan/kelas di backend, 11 migration Alembic, halaman login di frontend (Next.js). Belum: refactor fondasi (M0–M2), eksperimen PoC (notebook, dimulai setelah M2), semua fitur materi, topik, generasi, bank soal; migrasi frontend ke Vite; perubahan migration pada [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §14. Rincian kondisi awal: [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md). Rencana: M0–M2, PoC-1, M3–M6, PoC-2, M7–M9 (DEVELOPMENT_PLAN).
+Sudah ada: autentikasi (login, ganti password), CRUD user/mata kuliah/penugasan/kelas di backend, 11 migration Alembic, halaman login di frontend (Next.js). Belum: refactor fondasi (M0–M2), eksperimen PoC (notebook, dimulai setelah M2), semua fitur materi, topik, generasi, bank soal; migrasi frontend ke Vite; perubahan migration pada [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §14. Rincian kondisi awal: [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md). Rencana: M0–M2, PoC-1, PoC-2, M3–M6, M7–M9 (DEVELOPMENT_PLAN, D-28).
 
 ## 12. Peta dokumentasi
 
@@ -121,12 +121,13 @@ Sudah ada: autentikasi (login, ganti password), CRUD user/mata kuliah/penugasan/
 |---|---|---|
 | `PROJECT_CONTEXT.md` | Gambaran umum (ini) | selalu pertama |
 | `FEATURE_SCOPE.md` | Fitur: Core / Pendukung / Ditunda / Tidak dikerjakan | menentukan apa yang boleh dikerjakan |
-| `PROJECT_DECISIONS.md` | Keputusan D-01..D-22 dan asumsi A-01..A-16 | bertanya "kenapa begini?" |
+| `PROJECT_DECISIONS.md` | Keputusan D-01..D-29 dan asumsi A-01..A-16 | bertanya "kenapa begini?" |
 | `SYSTEM_ARCHITECTURE.md` | Komponen, auth, pipeline, RAG, background, Docker | mengimplementasikan backend/infrastruktur |
 | `SYSTEM_FLOW.md` | 11 alur proses | memahami perilaku fitur |
 | `DATABASE_DESIGN.md` / `.dbml` | Skema final, migration, aturan integritas | menyentuh data |
 | `UI_DESIGN.md` | Desain visual, halaman, navigasi | mengerjakan frontend |
 | `DEVELOPMENT_PLAN.md` | Urutan fase, rencana PoC notebook, milestone M0–M9 | menentukan langkah berikutnya |
+| `QUESTION_CRITERIA.md` | Kriteria kualitas soal dan prompt uji | menilai hasil generasi soal |
 | `PROJECT_AUDIT.md` | Audit kondisi awal, pemetaan keputusan, validasi dokumen | memahami titik awal dan riwayat |
 | `archive/` | Dokumen versi lama | butuh detail fitur Ditunda |
 
@@ -134,4 +135,4 @@ Aturan konflik: bila dokumen berbeda, urutan otoritas: `FEATURE_SCOPE` (apa) →
 
 ## 13. Asumsi yang belum dikonfirmasi
 
-Daftar penuh A-01..A-16 di PROJECT_DECISIONS §3. Yang paling berdampak: A-02 (provider LLM), A-04 (dimensi embedding 768), A-13 (parameter chunk/segmentasi, ditetapkan di PoC-1), A-11 (satu proses uvicorn).
+Daftar penuh A-01..A-16 di PROJECT_DECISIONS §3. Yang paling berdampak: A-04 (dimensi embedding 768), A-13 (parameter chunk/segmentasi, ditetapkan di PoC-1), A-11 (satu proses uvicorn).

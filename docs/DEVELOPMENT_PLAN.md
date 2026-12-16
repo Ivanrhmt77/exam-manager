@@ -4,11 +4,11 @@
 
 ## 1. Fase dan urutan pengerjaan
 
-Urutan yang dipilih: **fondasi aplikasi dikerjakan lebih dulu (refactor sesuai audit, auth, admin), lalu PoC per fitur AI tepat sebelum fitur itu diimplementasikan.** Fondasi tidak bergantung pada hasil eksperimen, sedangkan pendekatan segmentasi dan generasi soal harus tervalidasi sebelum kodenya ditulis.
+Urutan yang dipilih: **fondasi aplikasi dikerjakan lebih dulu (refactor sesuai audit, auth, admin), lalu kedua PoC berurutan (segmentasi, kemudian generasi soal dari chunk hasil segmentasi) sebelum kode AI apa pun ditulis di aplikasi** (D-28). Fondasi tidak bergantung pada hasil eksperimen, sedangkan pendekatan segmentasi dan generasi soal harus tervalidasi sebelum kodenya ditulis. Beberapa keputusan segmentasi (ukuran chunk, deskripsi gambar) baru dapat dinilai dari kualitas soal, sehingga PoC-2 mendahului M3.
 
 ```mermaid
 flowchart LR
-    P1["Fase 1<br/>Perencanaan<br/>(selesai)"] --> F["Fase 2<br/>Fondasi<br/>M0 M1 M2"] --> X1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> A["Fase 3a<br/>Pipeline materi<br/>M3 M4 M5"] --> M6["M6<br/>Bank soal"] --> X2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> B["Fase 3b<br/>Generasi<br/>M7 M8"] --> P4["Fase 4<br/>Integrasi dan evaluasi<br/>M9"]
+    P1["Fase 1<br/>Perencanaan<br/>(selesai)"] --> F["Fase 2<br/>Fondasi<br/>M0 M1 M2"] --> X1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> X2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> A["Fase 3a<br/>Pipeline materi<br/>M3 M4 M5"] --> M6["M6<br/>Bank soal"] --> B["Fase 3b<br/>Generasi<br/>M7 M8"] --> P4["Fase 4<br/>Integrasi dan evaluasi<br/>M9"]
 ```
 
 | Tahap | Isi | Gerbang keluar |
@@ -16,15 +16,16 @@ flowchart LR
 | **1. Perencanaan & desain** | Konteks, scope, database, arsitektur, alur, UI, rencana | Dokumen final (selesai) |
 | **2. Fondasi (M0–M2)** | Refactor backend, auth sederhana, migrasi frontend ke Vite, admin user/mata kuliah/kelas | Admin dan login berjalan; tes lulus |
 | **PoC-1** | Notebook 01: ekstraksi dan segmentasi topik (§3) | Keputusan segmentasi tercatat di `docs/POC_FINDINGS.md` |
-| **3a. Pipeline materi (M3–M5)** | Porting hasil PoC-1, upload materi, ekstraksi, segmentasi, topik, chunk | Materi menjadi topik dan chunk di UI |
+| **PoC-2** | Notebook 02: generasi soal dari chunk keluaran PoC-1 | Keputusan generasi, ukuran chunk, dan deskripsi gambar tercatat di `POC_FINDINGS.md` |
+| **3a. Pipeline materi (M3–M5)** | Porting hasil PoC-1 dan PoC-2, upload materi, ekstraksi, segmentasi, topik, chunk | Materi menjadi topik dan chunk di UI |
 | **M6** | Bank soal manual (tidak bergantung AI) | Bank soal berjalan |
-| **PoC-2** | Notebook 02: generasi soal dari topik hasil segmentasi | Keputusan generasi tercatat di `POC_FINDINGS.md` |
 | **3b. Generasi (M7–M8)** | Generasi, review, pgvector, retrieval | Alur materi → soal → bank soal end-to-end |
 | **4. Integrasi & evaluasi (M9)** | Pengujian end-to-end, evaluasi terhadap tujuan | Skenario demo dan data evaluasi |
 
 **Aturan gerbang:**
 - **M0–M2 dan M6 boleh dikerjakan tanpa PoC** (tidak memuat logika AI).
-- **M3–M5 (ekstraksi, segmentasi, chunking, `llm.py`) tidak dimulai sebelum PoC-1 memenuhi gerbangnya** (§3.8).
+- **PoC-2 dimulai setelah gerbang PoC-1**; keputusan PoC-1 yang bergantung pada kualitas soal boleh ditandai "diputuskan di PoC-2".
+- **M3–M5 (ekstraksi, segmentasi, chunking, `llm.py`) tidak dimulai sebelum gerbang PoC-1 dan PoC-2 terpenuhi** (§3.8).
 - **M7–M8 (generasi, retrieval) tidak dimulai sebelum PoC-2 memenuhi gerbangnya.**
 - Tidak ada kode AI di `server/` yang mendahului PoC-nya.
 - Notebook hanya lingkungan eksperimen; bukan bagian runtime aplikasi dan tidak diimpor oleh `server/`.
@@ -42,21 +43,22 @@ flowchart LR
 
 ## 3. Eksperimen (PoC) dengan Jupyter Notebook
 
-Status: **direncanakan; notebook belum dibuat. Dimulai setelah M2.** Tidak ada dependency yang dipasang pada tahap perencanaan ini.
+Status: **PoC-1 selesai (2026-12-16): `notebooks/01_topic_segmentation.ipynb` dijalankan dengan Gemini (`gemini-3.5-flash-lite`) pada 5 dokumen (4 PDF, 1 PPTX) berlabel emas; F1 `auto` rata-rata 0,95; penilaian manual topik dan deskripsi gambar sudah diisi; rekomendasi di `POC_FINDINGS.md` disetujui dan diterapkan (D-29). Berikutnya PoC-2 (notebook 02, D-28).** E0: dokumen uji (5 dokumen berlabel emas), API key, `requirements.txt`, `.env.example`, dan `.gitignore` selesai.
 
 ### 3.1 Urutan
 
 ```mermaid
 flowchart LR
-    M2["M2 selesai"] --> E0["E0 Persiapan<br/>provider, dokumen, label emas"] --> E1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> D1["Catat keputusan<br/>POC_FINDINGS bagian 1"] --> M3["M3 - M5"]
-    M3 --> M6["M6"] --> E2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> D2["Catat keputusan<br/>POC_FINDINGS bagian 2"] --> M7["M7 - M8"]
-    E1 -. "keluaran segmentasi (JSON)" .-> E2
+    M2["M2 selesai"] --> E0["E0 Persiapan<br/>provider, dokumen, label emas"] --> E1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> D1["Catat keputusan<br/>POC_FINDINGS bagian 1"] --> E2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> D2["Catat keputusan<br/>POC_FINDINGS bagian 2"] --> M3["M3 - M5"]
+    M3 --> M6["M6"] --> M7["M7 - M8"]
+    E1 -. "chunk keluaran segmentasi (JSON)" .-> E2
 ```
 
-- **PoC-1** dikerjakan setelah M2 dan sebelum M3. **PoC-2** dikerjakan setelah M6 dan sebelum M7; ia memakai keluaran PoC-1 (berkas JSON), bukan data dari aplikasi, sehingga tidak bergantung pada M3–M5.
+- **PoC-1** dikerjakan setelah M2. **PoC-2** dikerjakan langsung setelah PoC-1 dan sebelum M3 (D-28); ia memakai chunk keluaran PoC-1 (`outputs/segmentation/`), bukan data dari aplikasi.
+- Keputusan PoC-1 yang bergantung pada kualitas soal (ukuran chunk, susun ulang tabel, deskripsi gambar) dicatat sebagai "diputuskan di PoC-2" lalu dilengkapi di `POC_FINDINGS.md` setelah PoC-2.
 - Selama PoC berlangsung, pekerjaan aplikasi yang tidak memuat AI (mis. M6) boleh berjalan.
 
-**E0 — Persiapan (sebelum PoC-1):** (1) pilih provider LLM dan pastikan kuota/kunci API (A-02); (2) kumpulkan dokumen uji dan catat di `MANIFEST.md`; (3) buat label emas untuk ≥ 6 dokumen; (4) siapkan `notebooks/requirements.txt` dan `.env.example`; (5) tambahkan `notebooks/.env` dan `notebooks/outputs/` ke `.gitignore` (perubahan di luar dokumentasi; dilakukan saat E0 dimulai dan atas persetujuan pengguna). Untuk PoC-2 cukup menambah rubrik dan, bila ada, penilai kedua.
+**E0 — Persiapan (sebelum PoC-1):** (1) provider LLM Gemini (D-26): buat API key dan simpan di `notebooks/.env`; (2) kumpulkan dokumen uji dan catat di `MANIFEST.md`; (3) buat label emas untuk ≥ 6 dokumen; (4) siapkan `notebooks/requirements.txt` dan `.env.example`; (5) tambahkan `notebooks/.env` dan `notebooks/outputs/` ke `.gitignore` (perubahan di luar dokumentasi; dilakukan saat E0 dimulai dan atas persetujuan pengguna). Untuk PoC-2 cukup menambah rubrik dan, bila ada, penilai kedua.
 
 ### 3.2 Struktur direktori
 
@@ -64,12 +66,13 @@ flowchart LR
 notebooks/
 ├─ README.md                  # cara menyiapkan environment dan menjalankan
 ├─ requirements.txt           # dependency khusus notebook (terpisah dari server/)
-├─ .env.example               # LLM_API_KEY, LLM_MODEL, EMBEDDING_MODEL (tanpa nilai rahasia)
+├─ .env.example               # LLM_API_KEY, LLM_MODEL, LLM_MODEL_STRONG, EMBEDDING_MODEL (tanpa nilai rahasia)
 ├─ 01_topic_segmentation.ipynb
 ├─ 02_question_generation.ipynb
 ├─ data/
 │  ├─ raw/                    # dokumen uji (tidak di-commit bila berhak cipta / besar)
 │  ├─ gold/                   # label topik manual per dokumen (JSON)
+│  ├─ review/                 # penilaian manual segmen (CSV)
 │  └─ MANIFEST.md             # daftar dokumen: sumber, format, jumlah halaman, karakteristik
 └─ outputs/                   # keluaran run (elements, segmen, soal, skor); di-gitignore
    ├─ segmentation/
@@ -84,8 +87,8 @@ notebooks/
 |---|---|
 | Python | Versi sama dengan server (3.12), virtual environment terpisah |
 | Notebook | `jupyterlab` (atau `notebook`), `ipykernel` |
-| Ekstraksi dokumen | `pymupdf`, `python-docx`, `python-pptx` (sama dengan rencana server) |
-| LLM | SDK satu provider terpilih (A-02) + `pydantic` untuk validasi keluaran |
+| Ekstraksi dokumen | `pdfminer.six`, `python-docx`, `python-pptx`; `pypdf` untuk memotong halaman PDF yang dikirim ke Gemini (varian deskripsi gambar). Notebook memakai `pdfminer.six`, bukan `pymupdf`, karena DLL PyMuPDF diblokir Windows Smart App Control di laptop pengembang. Library PDF untuk server diputuskan di POC_FINDINGS |
+| LLM | `google-genai` (D-26) + `pydantic` untuk validasi keluaran |
 | Analisis | `pandas` untuk tabel hasil; `matplotlib` bila perlu grafik sederhana |
 | Embedding (opsional di PoC) | Panggilan embedding provider yang sama + `numpy` untuk kosinus (cukup untuk membandingkan konteks; tanpa database) |
 | Kunci API | Disimpan di `notebooks/.env` lokal; kuota provider perlu dipastikan (A-02) |
@@ -103,13 +106,31 @@ notebooks/
 
 **Isi notebook:**
 
+**Tahapan dan keluaran (D-26, D-27):**
+
+| Tahap | Isi | Berkas di `outputs/segmentation/{doc}/` | Selesai jika |
+|---|---|---|---|
+| P1.1 Ekstraksi | Dokumen → elemen `title`/`text` + halaman; tabel PDF disusun ulang per baris | `01_elements_raw.json` | Halaman kosong atau hanya gambar dilaporkan |
+| P1.2b Deskripsi gambar (pembanding) | Gambar di PDF (potongan halaman), PPTX, dan DOCX (berkas gambar asli + teks sekitarnya) dikirim ke Gemini untuk dideskripsikan; dokumen tanpa gambar dilewati; batas topik varian `gambar` diambil dari varian `teks` (deskripsi tidak mengubah segmentasi), lalu chunking dan evaluasi dijalankan untuk kedua varian | `01_figures.json`, folder `{doc}__gambar/`, `comparison_variants.csv` | Ketepatan deskripsi dinilai manual per versi prompt (`figure_review_{versi}.csv`); pemakaiannya di aplikasi diputuskan setelah PoC-2 membandingkan soal dari kedua varian |
+| P1.2 Pre-processing | Buang header/footer dan nomor halaman, perbaiki karakter rusak, tandai sampul/latihan/referensi/penutup/ringkasan, buang baris yang hanya berisi link atau email | `02_elements_clean.json`, `02_removed.json` | Semua yang dibuang atau dikecualikan tercatat beserta alasannya |
+| P1.3 Segmentasi | Deteksi struktur, lalu `numbering`, `overview`, `full_llm`, baseline; nama topik berbahasa Indonesia | `03_structure.json`, `04_llm/`, `04_segments.{metode}.json` | Ada hasil per dokumen per metode |
+| P1.4 Chunking | Beberapa ukuran; teks dalam bahasa asli | `05_chunks.{metode}.json` | Tidak ada chunk yang melintasi batas topik |
+| P1.5 Evaluasi | Label emas dan tinjauan manual | `06_evaluation.json` | Kriteria keberhasilan di bawah |
+| P1.6 Kesimpulan | Metode, urutan fallback, parameter | `docs/POC_FINDINGS.md` | Disetujui pengguna |
+
+**Set uji awal:** (1) *PraktikumAngka* (PDF 39 halaman, heading bernomor; daftar bernomor di isi bisa terbaca sebagai heading), (2) *Dasar Pemrograman C* (PDF slide, ada overview; sebagian tabel berupa gambar), (3) *Clustering* (PDF slide tanpa overview; ada slide daftar yang mirip overview dan footer berulang), (4) satu PPTX berbahasa Inggris. Disarankan ditambah DOCX ber-heading dan PPTX berbahasa Indonesia agar mencapai minimal 6 dokumen berlabel emas.
+
+Dokumen uji ditaruh di `data/raw/`; materi lain dapat dicoba dengan menambahkan berkas lalu Run All. Dokumen tanpa label emas tetap diproses, evaluasinya dilewati. Jawaban LLM disimpan dan dipakai ulang bila prompt dan dokumen tidak berubah, agar hemat kuota. PoC tidak membuat tabel atau migration.
+
+**Isi notebook:**
+
 1. Konfigurasi (path data, model, parameter) di satu sel; seed dan versi library dicetak.
 2. **Ekstraksi:** fungsi per format menghasilkan daftar `elements` `{i, type, text, page}` (skema = SYSTEM_ARCHITECTURE §8.1). Ringkasan per dokumen: jumlah elemen, jumlah `title`, jumlah halaman, teks kosong.
 3. **Tiga pendekatan segmentasi** (SYSTEM_ARCHITECTURE §8.2): `numbering`, `overview`, `full_llm`; masing-masing dijalankan pada semua dokumen, plus pembanding **baseline** sederhana (potong tiap N elemen tanpa makna) untuk menunjukkan nilai tambah.
 4. **Varian yang diuji:** ambang konsistensi penomoran (jumlah minimum dan persentase title cocok), strategi deteksi judul PDF (ukuran font vs bold), ukuran jendela untuk dokumen panjang, dan dua model LLM (murah vs kuat) bila kuota memungkinkan.
 5. **Chunking:** ukuran target (mis. 200/350/500 token) dan overlap; statistik distribusi ukuran chunk; pastikan tidak melintasi batas segmen.
 6. **Evaluasi** terhadap label emas (§3.5) dan tinjauan manual; tabel hasil per dokumen × metode.
-7. **Keluaran:** `outputs/segmentation/{doc}.{metode}.json` (segmen dan chunk) dalam format yang sama dengan tabel `material_segments` / `material_chunks`; ringkasan CSV; ringkasan keputusan.
+7. **Keluaran:** berkas per tahap di `outputs/segmentation/{doc}/` (tabel tahapan di atas); segmen dan chunk dalam format yang sama dengan tabel `material_segments` / `material_chunks`; ringkasan CSV; ringkasan keputusan.
 
 **Metrik evaluasi segmentasi:**
 
@@ -145,11 +166,11 @@ Per dokumen, berkas JSON `{doc, topics:[{name, start_page|start_index, end_page|
 
 **Tujuan (sesuai permintaan):** menguji generasi soal dari topik tersegmentasi, penggunaan konten topik sebagai konteks, variasi prompt dan parameter, relevansi, format keluaran, dan kualitas soal.
 
-**Masukan:** keluaran segmentasi terbaik dari notebook 01 (topik + chunk) untuk ≥ 4 dokumen / ≥ 8 topik.
+**Masukan:** keluaran notebook 01 untuk ≥ 4 dokumen / ≥ 8 topik: topik dari `04_segments.auto.json` dan chunk dari `05_chunks.auto.json` (kunci `size_N`), untuk varian `teks` (`outputs/segmentation/{doc}/`) dan `gambar` (`outputs/segmentation/{doc}__gambar/`). Notebook 02 membaca berkas ini apa adanya; tidak menjalankan ulang segmentasi.
 
 **Isi notebook:**
 
-1. Konfigurasi dan pemuatan topik/chunk dari `outputs/segmentation/`.
+1. Konfigurasi dan pemuatan topik/chunk dari `outputs/segmentation/`. Faktor masukan yang dibandingkan (satu faktor per langkah, konfigurasi lain tetap): ukuran chunk dan varian `teks` vs `gambar`. Hasilnya melengkapi keputusan PoC-1 yang ditunda (A-13, deskripsi gambar).
 2. **Pemilihan konteks** sesuai SYSTEM_ARCHITECTURE §9.1: mode `topic` (least-used + acak) dan, bila embedding tersedia, `topic_vector` (kandidat teratas kosinus di dalam topik lalu least-used). Variasi jumlah chunk `k` dan anggaran token konteks.
 3. **Skema keluaran** (Pydantic) untuk empat tipe: `multiple_choice`, `true_false`, `short_answer`, `essay`, sama dengan kebutuhan `generated_questions` (DATABASE_DESIGN §5.11–5.12), plus validator per tipe.
 4. **Varian prompt** (versi bernomor): minimal 3 — (A) dasar, (B) dengan kaidah penulisan soal + larangan pengetahuan luar, (C) B + contoh (few-shot) dan level Bloom. Variasi bahasa instruksi bila relevan.
@@ -168,6 +189,8 @@ Per dokumen, berkas JSON `{doc, topics:[{name, start_page|start_index, end_page|
 | Ketepatan jawaban | Kunci benar menurut konteks; pengecoh masuk akal tetapi salah (pilihan ganda) |
 | Kesesuaian kesulitan | Tingkat kesulitan sesuai label yang diminta |
 | Kelayakan pakai | Dosen akan menerima apa adanya / dengan edit kecil / menolak |
+
+Daftar kaidah per tipe soal (ya/tidak), pemeriksaan kunci jawaban, dan prompt uji awal ada di [`QUESTION_CRITERIA.md`](QUESTION_CRITERIA.md).
 
 **Deliverables:**
 
@@ -191,9 +214,9 @@ Berkas baru **`docs/POC_FINDINGS.md`** (dibuat setelah eksperimen, bukan sekaran
 
 ### 3.8 Gerbang PoC
 
-**Gerbang PoC-1 (membuka M3–M5):** (1) notebook 01 memenuhi kriteria §3.4, atau penyimpangannya diputuskan pengguna; (2) `POC_FINDINGS.md` bagian segmentasi selesai (mode terpilih, urutan fallback, ambang, parameter chunk, batas dokumen); (3) provider LLM dikonfirmasi (A-02); (4) rekomendasi perubahan desain terkait segmentasi diputuskan pengguna.
+**Gerbang PoC-1 (membuka PoC-2):** (1) notebook 01 memenuhi kriteria §3.4, atau penyimpangannya diputuskan pengguna; (2) `POC_FINDINGS.md` bagian segmentasi selesai (mode terpilih, urutan fallback, ambang, batas dokumen), dengan ukuran chunk dan deskripsi gambar boleh ditandai "diputuskan di PoC-2"; (3) provider LLM dikonfirmasi (A-02); (4) rekomendasi perubahan desain terkait segmentasi diputuskan pengguna.
 
-**Gerbang PoC-2 (membuka M7–M8):** (1) notebook 02 memenuhi kriteria §3.6, atau penyimpangannya diputuskan; (2) `POC_FINDINGS.md` bagian generasi selesai (prompt final, skema keluaran, model, temperature, `k`, ukuran batch, perbandingan mode retrieval bila ada); (3) dimensi embedding dikonfirmasi (A-04); (4) rekomendasi perubahan desain terkait generasi diputuskan.
+**Gerbang PoC-2 (membuka M3–M5, lalu M7–M8):** (1) notebook 02 memenuhi kriteria §3.6, atau penyimpangannya diputuskan; (2) `POC_FINDINGS.md` bagian generasi selesai (prompt final, skema keluaran, model, temperature, `k`, ukuran batch, perbandingan mode retrieval bila ada) dan keputusan PoC-1 yang ditunda (ukuran chunk, deskripsi gambar) sudah dilengkapi; (3) dimensi embedding dikonfirmasi (A-04); (4) rekomendasi perubahan desain terkait segmentasi dan generasi diputuskan.
 
 M3 dan M7 hanya memindahkan hasil PoC ke kode aplikasi, bukan menemukan ulang pendekatannya. M0–M2 dan M6 tidak menunggu gerbang apa pun.
 
@@ -221,11 +244,11 @@ flowchart LR
 | M1 | Login dan shell tiga role di Vite | M |
 | M2 | Admin mengelola user, mata kuliah, kelas, peserta | M |
 | PoC-1 | Notebook 01 + keputusan segmentasi | S–M |
+| PoC-2 | Notebook 02 + keputusan generasi, ukuran chunk, deskripsi gambar | S–M |
 | M3 | Modul ekstraksi/segmentasi/chunk/llm hasil PoC, teruji | S–M |
 | M4 | Dosen upload materi dan melihat status ekstraksi | M |
 | M5 | Materi menjadi topik dan chunk, dikoreksi dosen | L |
 | M6 | Bank soal manual dengan filter | M |
-| PoC-2 | Notebook 02 + keputusan generasi | S–M |
 | M7 | Generasi soal (mode `topic`), review, simpan | L |
 | M8 | Embedding + mode `topic_vector` | M |
 | M9 | Evaluasi, polish, dashboard, deploy demo | M |
@@ -263,8 +286,8 @@ flowchart LR
 
 ### M3 — Porting hasil PoC ke modul pemrosesan
 
-- **Prasyarat:** gerbang PoC-1 (§3.8).
-- **Tujuan:** Memindahkan pendekatan yang **sudah tervalidasi di PoC** (PoC-1) menjadi modul backend yang teruji, tanpa UI.
+- **Prasyarat:** gerbang PoC-1 dan PoC-2 (§3.8, D-28).
+- **Tujuan:** Memindahkan pendekatan yang **sudah tervalidasi di PoC** (PoC-1, dengan ukuran chunk dan keputusan deskripsi gambar dari PoC-2) menjadi modul backend yang teruji, tanpa UI.
 - **Fitur:** (persiapan) PROC-1..3, TOP-1.
 - **Frontend:** —
 - **Backend:** `extract.py`, `segment.py`, `chunk.py`, `llm.py` (`generate_json`, `embed`) mengikuti `docs/POC_FINDINGS.md`; tes unit dengan LLM di-mock; fixture dokumen kecil dari set PoC (tanpa dokumen berhak cipta di repo bila tidak boleh).

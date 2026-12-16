@@ -110,6 +110,8 @@ sequenceDiagram
     A->>S: Hapus folder materi
 ```
 
+Berkas `.ppt` dan `.doc` (format lama) ditolak dengan 422 dan pesan "Format .ppt/.doc belum didukung. Simpan ulang sebagai .pptx/.docx (File → Save As) lalu unggah kembali." Frontend menampilkan pesan yang sama sebelum mengunggah.
+
 Urutan hapus: baris DB dahulu, folder file sesudahnya; sisa file yatim dapat dibersihkan manual (DATABASE_DESIGN §10.1).
 
 ## 5. Pemrosesan materi dan ekstraksi (PROC-1..4)

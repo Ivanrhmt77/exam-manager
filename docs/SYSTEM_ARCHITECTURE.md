@@ -77,7 +77,7 @@ Struktur rute mengikuti prototype Figma (UI_DESIGN §5) dengan nama rute berbaha
 
 ## 3. Backend
 
-**Stack (D-01, D-03):** Python 3.12, FastAPI, SQLAlchemy 2 (sinkron), Alembic, Pydantic v2 + pydantic-settings, PyJWT, `pwdlib[argon2]`, `uvicorn`. Tahap AI menambah PyMuPDF, python-docx, python-pptx, `pgvector`, dan SDK satu provider LLM.
+**Stack (D-01, D-03):** Python 3.12, FastAPI, SQLAlchemy 2 (sinkron), Alembic, Pydantic v2 + pydantic-settings, PyJWT, `pwdlib[argon2]`, `uvicorn`. Tahap AI menambah `pdfminer.six`, `pypdf`, python-docx, python-pptx, `pgvector`, dan SDK satu provider LLM.
 
 ### 3.1 Struktur **[rencana]** (D-07)
 
@@ -220,28 +220,41 @@ Menghasilkan daftar elemen terurut dan menyimpannya sebagai `elements.json`:
 
 | Format | Library | Deteksi `title` |
 |---|---|---|
-| PDF | PyMuPDF | blok dengan ukuran font di atas rata-rata isi, atau bold + pendek |
+| PDF dokumen | `pdfminer.six` (+ `pypdf` untuk memotong halaman) | baris berfont ≥ 1,15 × font isi |
+| PDF slide (landscape) | `pdfminer.six` | font terbesar di 25 % bagian atas halaman; bila kosong, baris pendek berfont terbesar di halaman |
 | DOCX | python-docx | paragraf bergaya `Heading N` |
 | PPTX | python-pptx | judul slide; isi slide sebagai `text`; `page` = nomor slide |
 | TXT | bawaan | baris pendek yang bernomor atau seluruhnya kapital |
 
 Bila hasil ekstraksi kosong (mis. PDF pindai) → `failed` dengan pesan "Dokumen tidak berisi teks yang dapat dibaca".
 
+**Tabel PDF** disusun ulang per baris: baris non-judul dikelompokkan menurut posisi vertikal, potongan yang berdekatan digabung menjadi satu sel, dan rangkaian baris bersel banyak dengan sel pendek ditulis sebagai `a | b | c` (sama seperti tabel DOCX/PPTX).
+
+**Pre-processing** (hasilnya `elements` yang bersih; yang dibuang dicatat beserta alasannya): normalisasi karakter → buang baris yang hanya berisi link atau email → buang elemen tanpa huruf/angka dan nomor halaman → buang header/footer (teks berulang di margin) → buang sampul → kecualikan latihan, jawaban, referensi, penutup, dan ringkasan/kesimpulan (dari judulnya sampai judul berikutnya; judul yang terbelah dua baris dianggap satu) → ambil daftar topik dari halaman overview → gabungkan teks berurutan pada halaman yang sama.
+
+Gambar yang digambar dengan shape, SmartArt, dan chart bawaan PPTX/DOCX bukan berkas gambar dan tidak terbaca; ini keterbatasan yang diketahui (D-29).
+
 ### 8.2 Segmentasi topik (`segment.py`)
 
 Tiga mode dicoba berurutan; masing-masing menghasilkan daftar `(nama topik, start_index, end_index)`. Ketiganya fungsi biasa.
 
 1. **`numbering`** — elemen `title` dicek terhadap pola penomoran (`1.`, `1.1`, `BAB 1`, `I.`). Dipakai bila pola konsisten: minimal 3 title cocok dan ≥ 60 % title cocok (ambang disetel di PoC-1, notebook 01). Batas topik = title pada tingkat penomoran terdangkal yang menghasilkan ≥ 2 segmen; tingkat lebih dalam tetap di dalam segmen. Tanpa LLM untuk penentuan batas.
-2. **`overview`** — bila ada bagian daftar topik pada elemen awal (mis. "Daftar Isi", "Outline", "Pokok Bahasan", "Agenda"): daftar nama topik diekstrak, lalu LLM diminta menetapkan rentang elemen untuk tiap topik.
-3. **`full_llm`** — LLM menerima ringkasan seluruh elemen (title penuh, teks dipotong awalnya) dan menetapkan nama topik beserta rentang elemen.
+2. **`overview`** — bila ada bagian daftar topik pada elemen awal (5 halaman pertama; judul atau baris pertama blok teks, mis. "Daftar Isi", "Outline", "Contents", "Pokok Bahasan", "Agenda"): daftar nama topik diekstrak, lalu LLM diminta menetapkan rentang elemen untuk tiap topik. Daftar hanya acuan nama dan cakupan: urutan topik mengikuti urutan materi, butir tanpa isi (mis. "Praktikum") dilewati, setiap butir yang ada isinya menjadi satu topik, dan butir yang berupa bagian besar boleh dipecah menjadi beberapa konsep.
+3. **`full_llm`** — LLM menerima ringkasan seluruh elemen (title penuh, teks dipotong 160 karakter) dan menetapkan nama topik beserta rentang elemen. Hasilnya paling peka terhadap perubahan masukan, sehingga diperlakukan sebagai usulan yang dapat diedit dosen di halaman Topics (gabung, pindah segmen, ubah nama).
 
-Mode `overview` dan `full_llm` memanggil `llm.generate_json` dengan skema `[{topic, start, end}]`. Validasi hasil: rentang berurutan, tidak tumpang tindih, dalam batas; celah digabung ke segmen sebelumnya. Dokumen yang terlalu panjang untuk satu panggilan dibagi menjadi jendela elemen dan hasilnya digabung. Jika tetap tidak valid setelah satu percobaan ulang → `failed`.
+Mode `overview` dan `full_llm` memanggil `llm.generate_json` dengan skema `[{topic, description, start, end}]`. Aturan prompt (`seg-v2`): satu topik adalah satu konsep utama beserta penjelasan lanjutannya (cara kerja, langkah, rumus, contoh, kelebihan dan kekurangan); ilustrasi dan contoh tidak menjadi topik sendiri; topik baru hanya saat materi pindah ke konsep utama lain yang setara; slide pembatas dan penutup ikut topik di dekatnya.
+
+Segmentasi hanya memakai teks. Bila deskripsi gambar dipakai (diputuskan di PoC-2), deskripsi dibuat sesudah segmentasi dan disisipkan pada halaman terkait saat chunking; deskripsi tidak mengubah batas topik.
+
+Validasi hasil: rentang berurutan, tidak tumpang tindih, dalam batas; celah digabung ke segmen sebelumnya. Dokumen yang terlalu panjang untuk satu panggilan dibagi menjadi jendela elemen dan hasilnya digabung. Jika tetap tidak valid setelah satu percobaan ulang → `failed`.
+
+Nama topik berbahasa Indonesia (istilah teknis dipertahankan) walaupun materinya berbahasa lain; teks elemen dan chunk tetap dalam bahasa asli. Sampul, latihan, daftar referensi, penutup, dan ringkasan/kesimpulan tidak dijadikan topik (D-27).
 
 Hasil disimpan: nama topik dicocokkan (case-insensitive) dengan `topics` milik dosen pengunggah pada mata kuliah itu; jika belum ada, dibuat. Satu baris `material_segments` per rentang. `materials.segmentation_mode` dicatat.
 
 ### 8.3 Chunking (`chunk.py`)
 
-Per segmen: paragraf (`text`) digabung sampai ± 300–500 token (estimasi karakter / 4), dengan sedikit overlap, **tanpa melintasi batas segmen**. `page_number` diambil dari elemen pertama chunk. Chunk disimpan permanen; **tidak** diproses ulang saat generasi soal (perbaikan terhadap penelitian Khanza). Parameter pasti ditetapkan di PoC-1 (A-13).
+Per segmen: paragraf (`text`) digabung sampai ± 300–500 token (estimasi karakter / 4), **tanpa melintasi batas segmen**. Overlap berupa kalimat utuh terakhir dari chunk sebelumnya (maksimal 50 token), sehingga chunk tidak dimulai di tengah kalimat. Elemen yang terlalu panjang dipecah per kalimat atau baris (baris tabel tidak digabung). Deskripsi gambar tidak dipecah dan tidak menjadi overlap, kecuali lebih panjang dari ukuran chunk. `page_number` diambil dari elemen pertama chunk. Chunk disimpan permanen; **tidak** diproses ulang saat generasi soal (perbaikan terhadap penelitian Khanza). Parameter pasti ditetapkan di PoC-1 (A-13).
 
 ### 8.4 Embedding
 

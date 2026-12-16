@@ -1,0 +1,35 @@
+{
+  "doc": "dasar_pemrograman_c",
+  "topics": [
+    {
+      "name": "Tipe Data Standar",
+      "start_page": 3,
+      "end_page": 4
+    },
+    {
+      "name": "Aturan Pendefinisian Identifier",
+      "start_page": 5,
+      "end_page": 5
+    },
+    {
+      "name": "Variabel",
+      "start_page": 6,
+      "end_page": 7
+    },
+    {
+      "name": "Konstanta",
+      "start_page": 8,
+      "end_page": 9
+    },
+    {
+      "name": "Operator",
+      "start_page": 10,
+      "end_page": 18
+    },
+    {
+      "name": "Operasi Input/Output",
+      "start_page": 19,
+      "end_page": 32
+    }
+  ]
+}

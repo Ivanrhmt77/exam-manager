@@ -1,0 +1,30 @@
+{
+  "doc": "praktikumangka",
+  "topics": [
+    {
+      "name": "Sistem Angka",
+      "start_page": 1,
+      "end_page": 5
+    },
+    {
+      "name": "Memori Komputer dan Representasi Data",
+      "start_page": 6,
+      "end_page": 8
+    },
+    {
+      "name": "Representasi Bilangan Bulat",
+      "start_page": 8,
+      "end_page": 18
+    },
+    {
+      "name": "Representasi Angka Floating-Point",
+      "start_page": 19,
+      "end_page": 26
+    },
+    {
+      "name": "Pengkodean Karakter",
+      "start_page": 26,
+      "end_page": 37
+    }
+  ]
+}

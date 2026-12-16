@@ -92,11 +92,11 @@ Bila dua dokumen bertentangan, jangan memilih diam-diam: laporkan ke pengguna. O
 
 ## 11. Status implementasi
 
-Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role; Vitest; image nginx); M2 selesai (admin: dosen, mahasiswa, mata kuliah + penugasan, kelas + peserta, dashboard; dosen: Mata Kuliah Saya, Kelas Saya; CHECK enum); berikutnya PoC-1 (notebook 01 segmentasi), lalu M3.** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
+Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role; Vitest; image nginx); M2 selesai (admin: dosen, mahasiswa, mata kuliah + penugasan, kelas + peserta, dashboard; dosen: Mata Kuliah Saya, Kelas Saya; CHECK enum); PoC-1 selesai (notebook 01 segmentasi, `docs/POC_FINDINGS.md`, D-29); berikutnya PoC-2 (notebook 02 generasi soal, dari chunk keluaran PoC-1), lalu M3 (D-28).** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
 
 ## 12. Fase eksperimen (PoC)
 
-- Urutan: Perencanaan (selesai) → Fondasi M0–M2 → **PoC-1 (notebook 01 segmentasi)** → M3–M5 → M6 → **PoC-2 (notebook 02 generasi soal)** → M7–M8 → M9. **Jangan mengimplementasikan kode AI (ekstraksi, segmentasi, chunking, `llm.py`) di `server/` sebelum gerbang PoC-1 terpenuhi, dan generasi/retrieval sebelum gerbang PoC-2** (DEVELOPMENT_PLAN §3.8). M0–M2 dan M6 tidak menunggu PoC.
+- Urutan (D-28): Perencanaan (selesai) → Fondasi M0–M2 → **PoC-1 (notebook 01 segmentasi)** → **PoC-2 (notebook 02 generasi soal, dari chunk keluaran PoC-1)** → M3–M5 → M6 → M7–M8 → M9. **Jangan mengimplementasikan kode AI apa pun (ekstraksi, segmentasi, chunking, `llm.py`, generasi, retrieval) di `server/` sebelum gerbang PoC-1 dan PoC-2 terpenuhi** (DEVELOPMENT_PLAN §3.8). M0–M2 dan M6 tidak menunggu PoC.
 - Notebook (`notebooks/`, root repo) hanya untuk eksperimen: tidak diimpor oleh `server/`, tidak masuk image Docker, dependency terpisah (`notebooks/requirements.txt`), kunci API di `notebooks/.env` (tidak di-commit), `outputs/` tidak di-commit.
 - Notebook harus dapat dijalankan ulang (Restart & Run All), parameter di satu sel konfigurasi, tanpa paket/CI sendiri. Jangan membuatnya sekadar demonstrasi; harus ada evaluasi terhadap label emas/rubrik.
 - Bila hasil PoC menyarankan perubahan pada dokumen desain, tulis sebagai **rekomendasi** di `POC_FINDINGS.md` dan minta persetujuan; jangan mengubah keputusan sendiri.

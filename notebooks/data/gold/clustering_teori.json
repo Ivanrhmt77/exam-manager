@@ -1,0 +1,30 @@
+{
+  "doc": "clustering_teori",
+  "topics": [
+    {
+      "name": "Pengertian Clustering",
+      "start_page": 2,
+      "end_page": 7
+    },
+    {
+      "name": "Perbandingan Clustering dan Classification",
+      "start_page": 8,
+      "end_page": 11
+    },
+    {
+      "name": "Jenis-Jenis Clustering",
+      "start_page": 12,
+      "end_page": 17
+    },
+    {
+      "name": "Algoritma K-means",
+      "start_page": 18,
+      "end_page": 24
+    },
+    {
+      "name": "Hierarchical Clustering",
+      "start_page": 25,
+      "end_page": 35
+    }
+  ]
+}
