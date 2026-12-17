@@ -283,24 +283,24 @@ Hasil dicatat ke `question_generations.context` (urutan dan skor). Permintaan le
 
 ### 9.2 Prompt dan keluaran
 
-Prompt mengikuti `gen-C-v1` (D-32; teks lengkap di sel "Varian prompt" `notebooks/02_question_generation.ipynb`): peran, kaidah penulisan soal Puspendik per tipe (aspek materi, konstruksi, bahasa; `docs/QUESTION_CRITERIA.md`), larangan memakai pengetahuan di luar konteks, definisi tingkat kesulitan, level Bloom, satu contoh soal per tipe, jumlah, konteks chunk bernomor, dan instruksi tambahan. Model dipanggil dengan keluaran terstruktur (skema Pydantic) dan temperature 0,2. Setiap soal wajib menyertakan `source_chunk` (nomor chunk) dan `source_quote` (kutipan persis pendukung kunci). Skema keluaran per tipe:
+Prompt mengikuti `gen-C-v3` (D-32; teks lengkap di sel prompt `notebooks/03_final_generation.ipynb`; `v1` di notebook 02): peran, kaidah penulisan soal Puspendik per tipe (aspek materi, konstruksi, bahasa; `docs/QUESTION_CRITERIA.md`), larangan memakai pengetahuan di luar konteks, soal hitungan memakai angka baru (bukan angka contoh dari materi) dengan langkah hitung lengkap di pembahasan, definisi tingkat kesulitan, level Bloom, satu contoh soal per tipe, jumlah, konteks chunk bernomor, dan instruksi tambahan. Model dipanggil dengan keluaran terstruktur (skema Pydantic) dan temperature 0,2. Setiap soal wajib menyertakan `source_chunk` (nomor chunk) dan `source_quote` (kutipan persis pendukung kunci). Skema keluaran per tipe:
 
 | Tipe | Keluaran |
 |---|---|
 | `multiple_choice` | teks soal, 4 opsi (tepat satu benar), pembahasan |
 | `true_false` | pernyataan, kunci `true`/`false`, pembahasan |
-| `short_answer` | pertanyaan, jawaban **singkat** (kata/frasa/angka/simbol, validasi panjang), pembahasan |
+| `short_answer` | pertanyaan, jawaban **singkat** (kata/frasa/angka/simbol, ≤ 3 kata; spasi di sekitar operator kode diabaikan sehingga `x = x + 2` dihitung satu ungkapan), pembahasan |
 | `essay` | pertanyaan, jawaban model, rubrik |
 
-Setiap kandidat divalidasi (aturan per tipe di DATABASE_DESIGN §5.12) sebelum disimpan; kandidat tidak valid dibuang dan dicatat di `error_message`. Hasil di bawah jumlah yang diminta tetap `completed` dengan catatan.
+Setiap kandidat divalidasi (aturan per tipe di DATABASE_DESIGN §5.12) sebelum disimpan; kandidat tidak valid dibuang dan dicatat di `error_message`. Soal ditampilkan tanpa gambar, sehingga kandidat yang merujuk gambar, ilustrasi, diagram, grafik, bagan, tabel, slide, atau visualisasi (mis. "perhatikan gambar", "berdasarkan ilustrasi", "di dalam tabel", "yang didemonstrasikan") juga **ditolak**. Grafik sebagai konsep tetap boleh (mis. "kemiringan grafik posisi terhadap waktu", "luas di bawah grafik v-t"); kata "grafik" hanya ditolak bila menunjuk grafik tertentu ("perhatikan grafik", "berdasarkan grafik vy-t", "grafik berikut/tersebut"); prompt melarangnya secara eksplisit dan isi deskripsi gambar tetap boleh dipakai sebagai fakta (D-32). Soal **wajib berbahasa Indonesia**: kandidat yang memuat ≥ 3 kata fungsi bahasa Inggris (`the`, `is`, `what`, …) tanpa satu pun kata fungsi bahasa Indonesia juga ditolak. Hasil di bawah jumlah yang diminta tetap `completed` dengan catatan.
 
 Pemeriksaan tambahan berupa **peringatan** (kandidat tetap disimpan, peringatan ditampilkan di layar review; D-32):
 - kunci PG adalah satu-satunya pilihan terpanjang (> 1,3 × median panjang pilihan);
 - pilihan angka tidak terurut; pilihan "semua benar/salah";
-- soal merujuk "materi/gambar di atas";
+- soal merujuk "menurut materi" atau "pada slide";
 - kata mutlak pada BS; jawaban JS tertulis di soal;
 - dua kandidat dalam satu generasi mirip ≥ 85 % (`difflib.SequenceMatcher` pada teks soal + kunci);
-- `source_quote` tidak ditemukan di chunk konteks (kecocokan < 80 %).
+- `source_quote` tidak ditemukan di konteks (kecocokan < 80 %). Kutipan yang menggabungkan beberapa bagian materi (dipisah baris baru, ` | `, atau `...`) dinilai per bagian terhadap seluruh konteks, dan skor tertinggi dari cara per chunk dan cara per bagian yang dipakai.
 
 ### 9.3 Review dan penerimaan
 

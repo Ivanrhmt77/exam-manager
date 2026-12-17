@@ -249,3 +249,109 @@ Aturan pemilihan: skor otomatis tertinggi; bila selisih ≤ 0,02 (dalam derau, s
 | (2) Bagian generasi POC_FINDINGS selesai (prompt, skema, model, temperature, `k`, batch, mode retrieval) dan keputusan PoC-1 yang ditunda dilengkapi | **Selesai** (§11–§17, §10) |
 | (3) Dimensi embedding dikonfirmasi (A-04) | **Terkonfirmasi:** `gemini-embedding-001`, 768 dimensi |
 | (4) Rekomendasi perubahan desain diputuskan | **Disetujui semua (2026-12-17)**, diterapkan di PROJECT_DECISIONS (D-32), SYSTEM_ARCHITECTURE §7–§9, DATABASE_DESIGN, FEATURE_SCOPE, SYSTEM_FLOW, DEVELOPMENT_PLAN M3/M7, QUESTION_CRITERIA |
+
+## 20. Uji konfigurasi akhir pada semua materi (notebook 03)
+
+Notebook `notebooks/03_final_generation.ipynb` menjalankan konfigurasi D-32 (prompt C, chunk 350, varian `gambar`, `topic`, `k` = 5, temperature 0,2, 5 soal, `medium`) pada satu topik dari setiap materi (pilihan pengguna: 5 topik × 4 tipe = 20 panggilan, 100 soal diminta). Konfigurasi ada di satu dict `CONFIG`, sehingga satu parameter dapat diganti lalu dijalankan ulang.
+
+**Revisi prompt `gen-C-v2` (keputusan pengguna):** soal di aplikasi ditampilkan tanpa gambar, jadi soal tidak boleh merujuk gambar, ilustrasi, diagram, grafik, bagan, tabel, slide, atau visualisasi. Dengan `v1`, 3 dari 100 soal merujuk ilustrasi atau tabel (mis. "kelemahan yang didemonstrasikan dalam ilustrasi…", "di dalam tabel prioritas operator"). Aturan dipertegas di prompt dan soal yang tetap merujuk ditolak validasi (D-32 butir 11). Dengan `v2` hanya 1 soal yang masih merujuk tabel dan soal itu ditolak; isi deskripsi gambar tetap dipakai sebagai fakta. Pola penolakan kemudian diperketat agar grafik sebagai konsep (mis. "kemiringan grafik posisi terhadap waktu", "luas di bawah grafik v-t") tidak salah ditolak: "grafik" hanya ditolak bila menunjuk grafik tertentu ("perhatikan grafik", "berdasarkan grafik vy-t", "grafik berikut/tersebut"; §20.2), dan kata kerja umum "ditunjukkan"/"digambarkan" tidak lagi memicu penolakan. Pada semua soal notebook 02 dan 03 perubahan ini hanya membatalkan satu salah tolak (soal floating-point PoC-2); semua rujukan gambar/tabel yang sebelumnya ditolak tetap ditolak.
+
+**Perbaikan validator (disetujui pengguna, D-32 butir 12):** setelah run pertama, tiga keterbatasan pemeriksa otomatis diperbaiki:
+1. batas 3 kata jawaban singkat mengabaikan spasi di sekitar operator kode, sehingga `x = x + 2` dihitung satu ungkapan;
+2. kutipan yang menggabungkan beberapa bagian materi (dipisah baris baru, ` | `, atau `...`) dinilai per bagian terhadap seluruh konteks (pilihan Claude atas permintaan pengguna: memperbaiki pemeriksa, bukan membatasi prompt ke satu kutipan, agar esai tetap boleh merangkum beberapa bagian);
+3. soal wajib berbahasa Indonesia: soal dengan ≥ 3 kata fungsi bahasa Inggris tanpa kata fungsi bahasa Indonesia ditolak; peringatan lama yang sering salah tanda dihapus.
+
+Sebelum perbaikan, valid 98 % dan grounded 93,9 %; 2 jawaban kode ditolak, 6 kutipan esai dinilai tidak bersumber padahal isinya ada di materi, dan 1 soal berbahasa Indonesia ditandai bukan bahasa Indonesia.
+
+Hasil akhir (`gen-C-v2` + validator diperbaiki; jawaban LLM sama, diambil dari cache):
+
+| Materi | Topik | Valid % | Grounded % | Peringatan % |
+|---|---|---|---|---|
+| PHP Dasar | Dasar PHP | 100 | 100 | 0,0 |
+| Clustering | Algoritma K-means | 100 | 100 | 5,0 |
+| CT101 | Fungsi komponen utama komputer | 100 | 100 | 5,0 |
+| Dasar Pemrograman C | Operator | 95,0 | 100 | 0,0 |
+| PraktikumAngka | Representasi Bilangan Bulat | 100 | 95,0 | 0,0 |
+| **Semua (5 materi awal)** | | **99,0** | **99,0** | **2,0** |
+| Kinematika 2 (ditambahkan, §20.2) | Gerak Vertikal ke Atas | 85,0 | 88,2 | 5,9 |
+| **Semua (6 materi)** | | **96,7** | **97,4** | **2,6** |
+
+Keluaran valid skema 100 %, duplikat dalam panggilan 0 %, duplikat antar tipe pada topik yang sama 0,4 %.
+
+Temuan:
+
+- **Materi kode (pertama kali diuji):** PHP dan Dasar C setara materi lain setelah validator diperbaiki. Satu-satunya soal tidak valid adalah soal Dasar C yang merujuk "tabel prioritas operator" (ditolak sesuai butir 11).
+- **Satu kutipan tidak bersumber** (PraktikumAngka, skor 0,61) memang bukan kutipan persis: model menghilangkan satu kata dari judul bagian. Kunci jawabannya benar.
+- **Sama dengan PoC-2:** soal cenderung mudah (78 % `understand`, 10 % `remember`, 12 % `apply`); kunci PG terpanjang pada 2 dari 24 soal PG. Tidak ada soal berbahasa Inggris, termasuk dari materi CT101 yang berbahasa Inggris.
+- Penilaian manual belum dilakukan; template `outputs/final_generation/final_review_template.csv` (8 soal per materi) tersedia.
+
+### 20.1 Percobaan angka baru pada soal hitungan
+
+**Masalah (pertanyaan pengguna):** semua soal hitungan PraktikumAngka menyalin angka dari contoh di materi (1 000 0001B → -1D, 65D + (-5D) = 60D, 127D + 2D = 129D, n = 8 → -128..+127). Penyebabnya aturan grounding prompt C: soal tidak boleh keluar dari konteks dan wajib punya kutipan persis, jadi menyalin contoh adalah jalan paling aman bagi model. Mahasiswa yang menghafal contoh slide dapat menjawab tanpa menghitung.
+
+**Percobaan (opsi a, disetujui pengguna):** `CONFIG["new_numbers"] = True` menambah satu aturan umum: soal perhitungan, konversi, atau penerapan rumus tidak boleh menyalin angka contoh; angka baru harus sah menurut aturan di konteks; `source_quote` berisi aturan atau langkahnya; `explanation` wajib memuat langkah hitung lengkap. Soal konsep tidak berubah. Dijalankan hanya pada PraktikumAngka (4 panggilan, 20 soal, run `…_angkabaru`).
+
+| Soal | Angka | Asal angka | Kunci |
+|---|---|---|---|
+| PG 3 | 0100 0010B → 66 | pola ada di materi, nilainya tidak dihitung di materi | benar |
+| Esai 3 | 1 010 1010B besaran tanda → -42D | baru | benar |
+| Esai 1 | n = 32 → 0..4.294.967.295 | dari tabel rentang materi | benar |
+| BS 3 | 1 000 0000B → -0D | contoh materi | benar |
+| PG 5, JS 4, JS 5, BS 5 | 16 bit → 65.535; n = 8 → -128..+127 | fakta dari tabel materi | benar |
+
+Hasil: valid 100 %, grounded 100 %, peringatan 0 %. Semua kunci hitungan diperiksa ulang (66, 42, 2^32 − 1) dan benar. Soal dengan angka benar-benar baru hanya 2 dari 20; contoh penjumlahan komplemen 2 dan overflow tidak muncul lagi sebagai soal. Nilai rentang (65.535, -128..+127) dianggap model sebagai fakta materi, bukan contoh, sehingga tetap disalin.
+
+**Keputusan pengguna: disetujui sebagai bawaan (D-32 butir 13, prompt `gen-C-v3`).** Alasan awal rekomendasi: aturan ini aman (tidak ada kunci salah, tidak menurunkan valid/grounded) tetapi efeknya kecil pada 20 soal. Bila diadopsi sebagai bawaan, perlu dijalankan pada 4 materi lain (16 panggilan) untuk memastikan soal konsep dan soal kode tidak berubah buruk, dan kunci hitungan tetap wajib diperiksa dosen saat review karena tidak ada pemeriksa hitungan otomatis. Keluaran run `…_angkabaru` dihapus atas permintaan pengguna agar `runs/` hanya berisi run utama; hasilnya tercatat di subbagian ini.
+
+### 20.2 Materi tambahan: Kinematika 2 (Fisika Dasar)
+
+Slide `08 - Kinematika 2.pdf` (39 slide, tanpa label emas) dijalankan dari awal: notebook 01 (ekstraksi, deskripsi gambar 25 halaman dalam 5 panggilan, pre-processing, segmentasi, chunking), lalu notebook 03 dengan konfigurasi D-32. Materi lain diambil dari cache.
+
+**Segmentasi:** tanpa penomoran dan tanpa overview, sehingga `auto` memilih `full_llm`. Hasilnya 7 topik yang masuk akal: Gerak Vertikal dan GLBB (2–5), Jenis-Jenis Gerak Vertikal (6–10), Gerak Vertikal ke Atas (11–14), Pengantar Kinematika 2D (15–20), Konsep Dasar Gerak Parabola (21–22), Persamaan dan Analisis Gerak Parabola (23–30), Kasus Khusus dan Latihan Gerak Parabola (31–39). Slide penutup "Terima Kasih" dan "Artefact" (37–38) ikut topik terakhir bersama slide isi 39.
+
+**Topik 6, Persamaan dan Analisis Gerak Parabola (run pertama):** valid 100 %, grounded 85 %, Bloom 15 `understand` dan 5 `apply`; soal hitungan hanya 2. Tiga kutipan (skor 0,42–0,57) berisi rumus yang ada di materi tetapi teks ekstraksinya berantakan (simbol vektor `Ԧv`, `x t` tanpa kurung, pecahan terpecah per baris). Keluarannya diganti run topik 3.
+
+**Topik 3, Gerak Vertikal ke Atas (dipakai, permintaan pengguna untuk melihat soal hitungan):** 10 dari 20 soal ber-Bloom `apply` dan berupa hitungan. Semua kunci hitungan benar (t puncak = v0/g = 2 s, h maks = v0²/2g = 20 m, waktu kembali = 4 s; dari grafik v0 = 8 m/s → 0,8 s). Valid 85 %, grounded 88 %.
+
+- **Angka disalin dari contoh slide:** hampir semua soal hitungan memakai skenario contoh slide 13 (v0 = 20 m/s, g = 10 m/s²), dan tiga besaran yang sama (2 s, 20 m, 4 s) ditanyakan berulang di tipe soal berbeda. Pemeriksa duplikat hanya membandingkan teks soal dalam satu tipe, sehingga pengulangan antar tipe dengan kalimat berbeda tidak tertangkap. Ini memperkuat alasan aturan angka baru (§20.1).
+- **Rujukan grafik tidak tertangkap (diperbaiki):** dua soal merujuk grafik slide yang tidak ditampilkan ("berdasarkan grafik vy-t", "yang ditunjukkan oleh grafik tersebut") lolos karena pola "grafik" sebelumnya terlalu longgar. Pola diperbaiki: "grafik" ditolak bila didahului "perhatikan/lihat/amati/berdasarkan/menurut" (hingga dua kata di antaranya) atau diikuti "di atas/di bawah ini/di samping/berikut/tersebut"; grafik sebagai konsep tetap lolos. Diuji pada semua soal notebook 02 dan 03: hanya dua soal itu yang berubah.
+- **Satu PG punya dua kunci** (ditolak validasi) dan satu peringatan "jawaban tertulis di soal" yang salah tanda (kunci "20 m" cocok dengan "20 m/s" di soal).
+
+### 20.3 Run akhir dengan `gen-C-v3` (angka baru, D-32 butir 13)
+
+Semua 24 panggilan (6 materi × 4 tipe, topik sama dengan §20 dan Kinematika 2 topik 3) diulang dengan prompt `gen-C-v3`; tidak ada yang dilewati. Keluaran `v2` dihapus agar `runs/` hanya berisi satu run.
+
+| Materi | Valid % | Grounded % | Peringatan % |
+|---|---|---|---|
+| PHP Dasar | 100 | 90,0 | 15,0 |
+| Clustering | 100 | 100 | 5,0 |
+| CT101 | 100 | 100 | 5,0 |
+| Dasar Pemrograman C | 100 | 95,0 | 5,0 |
+| PraktikumAngka | 100 | 100 | 5,0 |
+| Kinematika 2 (Gerak Vertikal ke Atas) | 95,0 | 89,5 | 0,0 |
+| **Semua** | **99,2** | **95,8** | **5,9** |
+
+Dibanding run `v2` (§20, §20.2): valid 96,7 → 99,2 %, grounded 97,4 → 95,8 %, peringatan 2,6 → 5,9 %; duplikat antar tipe 0,3 %. Bloom: 79 % `understand`, 14 % `apply`, 7 % `remember`. Semua soal dibuat ulang, jadi sebagian selisih berasal dari variasi keluaran model, bukan hanya aturan baru.
+
+**Soal hitungan (semua kunci dihitung ulang dan benar):**
+
+| Materi | Soal | Angka | Asal |
+|---|---|---|---|
+| Kinematika 2 | PG 4, JS 3 | v0 = 12 m/s → t puncak = 1,2 s | baru (slide: 20 m/s) |
+| Kinematika 2 | PG 5 | v0 = 14 m/s → h maks = 196/20 = 9,8 m | baru |
+| Kinematika 2 | Esai 3 | v0 = 12 m/s → h maks = 144/20 = 7,2 m | baru |
+| Kinematika 2 | Esai 5 | v0 = 16 m/s → 0 = 16t − 5t² → t = 3,2 s | baru |
+| PraktikumAngka | PG 3 | 0100 0010B → 66 | pola dari materi, nilai baru |
+| PraktikumAngka | PG 5 | 1 000 0010B (besaran tanda) → -2 | baru (materi: 1 000 0001B → -1) |
+| PraktikumAngka | Esai 3 | 1 010 1010B → -42 | baru |
+| PraktikumAngka | Esai 1 | n = 32 → 4.294.967.295 | dari tabel materi |
+| PraktikumAngka | BS 3 | 1 000 0000B → -0D | contoh materi |
+| Dasar C | PG 5 | 9 % 2 → 1 | baru |
+
+Temuan:
+
+- **Aturan angka baru bekerja pada materi berhitung:** soal Kinematika 2 tidak lagi memakai skenario contoh slide (v0 = 20 m/s); setiap soal hitungan memuat langkah hitung di pembahasan. Satu contoh materi (-0D) dan satu nilai tabel (2^32 − 1) masih disalin.
+- **Angka baru masih berulang antar tipe:** v0 = 12 m/s dipakai di PG 4, JS 3, dan Esai 3. Pemeriksa duplikat hanya membandingkan soal dalam satu tipe.
+- **Kutipan rumus berskor rendah:** pada soal angka baru, `source_quote` berisi rumus (mis. `hmaks = v0^2 / (2g)`) yang ditulis ulang model, sedangkan teks ekstraksi rumusnya berantakan; 3 soal Kinematika 2 dinilai tidak bersumber (0,47–0,80) walaupun rumusnya ada di materi. Grounded untuk soal hitungan karena itu cenderung lebih rendah daripada soal konsep.
+- **Peringatan naik** terutama karena kunci PG terpanjang (5 dari 30 soal PG) dan satu kebocoran jawaban yang benar (PHP JS 3: kata kunci "array" disebut di soal).
+- Satu esai Kinematika 2 ditolak karena "berdasarkan karakteristik grafik kecepatan terhadap waktu" (rujukan grafik slide).

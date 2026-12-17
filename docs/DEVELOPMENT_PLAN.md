@@ -327,7 +327,7 @@ flowchart LR
 - **Tujuan:** Alur inti sistem: materi → soal AI → review → bank soal.
 - **Fitur:** GEN-1..5, GEN-6..7 (pendukung bila sempat).
 - **Frontend:** halaman `Generate` (form: topik, satu tipe, satu kesulitan, jumlah, bloom opsional, instruksi, mode), polling status, layar review (edit/tolak/terima/terima semua valid), riwayat generasi.
-- **Backend:** modul `generation`: retrieval mode `topic` (`k` = 5), prompt `gen-C-v1` versioned, temperature 0,2, parser + validator per tipe + peringatan (SYSTEM_ARCHITECTURE §9.2), `source_quote`/`source_chunk_id`, transaksi penerimaan (+ `used_count`), batch 5 soal, recovery.
+- **Backend:** modul `generation`: retrieval mode `topic` (`k` = 5), prompt `gen-C-v3` versioned, temperature 0,2, parser + validator per tipe + peringatan (SYSTEM_ARCHITECTURE §9.2), `source_quote`/`source_chunk_id`, transaksi penerimaan (+ `used_count`), batch 5 soal, recovery.
 - **Perbaikan dari PoC-2 (D-32):** kalibrasi tingkat kesulitan di prompt (contoh per tingkat; larangan menyebut poin jawaban di soal esai), lalu diuji ulang dengan penilaian dosen; cocokkan kriteria esai ES1–ES9 (`QUESTION_CRITERIA.md` §2.4) dengan redaksi asli panduan Puspendik sebelum evaluasi M9.
 - **Perubahan DB:** M7: `question_generations`, `generated_questions`.
 - **Kriteria:** dari materi nyata, dosen menghasilkan soal keempat tipe, mengedit, dan menyimpan ke bank; `context` merekam chunk; kegagalan LLM menghasilkan `failed` rapi; semua tes memakai LLM mock.

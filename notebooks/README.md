@@ -6,6 +6,7 @@ Eksperimen PoC sesuai `docs/DEVELOPMENT_PLAN.md` §3. Folder ini tidak diimpor o
 |---|---|
 | `01_topic_segmentation.ipynb` | PoC-1: ekstraksi, pre-processing, segmentasi topik, chunking, evaluasi. Cara kerjanya: [`POC1_GUIDE.md`](POC1_GUIDE.md) |
 | `02_question_generation.ipynb` | PoC-2: generasi soal dari topik dan chunk keluaran notebook 01, perbandingan prompt dan parameter, evaluasi otomatis dan manual. Cara kerjanya: [`POC2_GUIDE.md`](POC2_GUIDE.md). Jalankan setelah notebook 01 |
+| `03_final_generation.ipynb` | Generasi soal dengan konfigurasi terpilih PoC-2 (D-32) untuk satu topik terpilih per materi (atur di `TOPICS`; kosongkan untuk semua topik), evaluasi otomatis per dokumen/tipe/topik, dan penilaian manual opsional. Konfigurasi di satu dict `CONFIG`; ubah satu nilai untuk mencoba konfigurasi lain. Jalankan setelah notebook 01 |
 
 ## Persiapan (sekali)
 
@@ -30,6 +31,7 @@ Tanpa API key notebook tetap berjalan: metode `numbering` dan `baseline` tetap d
 | `data/gold/{doc}.json` | Label emas topik, dibuat manual sebelum melihat hasil | Ya |
 | `data/review/manual_review.csv` | Penilaian manual (salinan `manual_review_template.csv` yang sudah diisi) | Ya |
 | `data/review/figure_review_{versi}.csv` | Penilaian deskripsi gambar per versi prompt (salinan `figure_review_template.csv`, kolom `correct` 0/1/2), mis. `figure_review_fig-v3.csv` | Ya |
+| `data/review/final_review.csv` | Penilaian manual soal notebook 03 (salinan `final_review_template.csv` yang sudah diisi) | Ya |
 | `data/review/generation_review_r{n}.csv` | Penilaian manual soal PoC-2 putaran 1 (prompt) dan 2 (konfigurasi akhir), salinan `generation_review_template_r{n}.csv` yang sudah diisi | Ya |
 | `data/MANIFEST.md` | Daftar dokumen uji dan karakteristiknya | Ya |
 
@@ -54,6 +56,8 @@ Untuk DOCX/TXT yang tidak punya halaman, pakai `start_index`/`end_index` (indeks
 `outputs/segmentation/{doc}/`: `01_elements_raw.json`, `02_elements_clean.json`, `02_removed.json`, `03_structure.json`, `04_llm/` (cache jawaban LLM), `04_segments.{metode}.json`, `05_chunks.{metode}.json`, `06_evaluation.json`. Folder `{doc}__gambar/` berisi tahap yang sama untuk varian dengan deskripsi gambar, ditambah `01_figures.json` (halaman/slide/gambar kandidat dan deskripsinya) dan `01_figures_llm/` (cache jawaban Gemini). Ringkasan lintas dokumen: `summary.csv`, `comparison_variants.csv` (varian `teks` vs `gambar`), `manual_review_template.csv`, dan `figure_review_template.csv` (hanya untuk dokumen di `MANUAL_REVIEW_DOCS` dan `FIGURE_REVIEW_DOCS`, diatur di sel konfigurasi). Folder `outputs/` tidak di-commit. Hapus `04_llm/` untuk memaksa panggilan ulang LLM.
 
 `outputs/generation/` (notebook 02): `runs/{run}/{topik}__{tipe}.json` (konteks, soal, validasi, grounding per panggilan), `stage_summary.csv`, `questions.csv`, template penilaian `generation_review_template_r{n}.csv`, serta cache `_llm/` dan `_embeddings.json`.
+
+`outputs/final_generation/` (notebook 03): `runs/{run}/{topik}__{tipe}.json`, `questions__{run}.csv` dan `questions__{run}.md` (semua soal, mudah dibaca), `summary__{run}.csv`, `final_review_template.csv`, dan cache `_llm/`. Nama run memuat seluruh `CONFIG`. Cache notebook 02 ikut dibaca sehingga prompt yang identik tidak memanggil LLM lagi.
 
 ## Catatan
 
