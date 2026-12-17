@@ -17,14 +17,14 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-05 | Auth: satu JWT access token; tanpa refresh token dan tanpa Redis |
 | D-06 | Proses panjang: `BackgroundTasks` + status di database; tanpa worker/Redis/RQ |
 | D-07 | Struktur kode: modul per domain; CRUD langsung di router; tanpa layer repository/crud |
-| D-08 | Vector retrieval: pgvector di PostgreSQL (bukan Qdrant) |
+| D-08 | Vector retrieval: pgvector di PostgreSQL (bukan Qdrant). **Digantikan oleh D-33** |
 | D-09 | Penyimpanan file: disk lokal + Docker volume (bukan MinIO/S3) |
 | D-10 | LLM: satu provider, SDK langsung, satu file `llm.py` (tanpa LangChain) |
 | D-11 | Pemrosesan dokumen: python-docx, python-pptx, dan library PDF (PyMuPDF digantikan `pdfminer.six` + `pypdf` oleh D-29; tanpa `unstructured`) |
 | D-12 | Primary key UUID; enum sebagai VARCHAR |
 | D-13 | Model akademik: `user_courses`; konten pribadi per dosen |
 | D-14 | Hasil AI masuk tabel staging; jejak RAG disimpan sebagai JSONB |
-| D-15 | Retrieval: dua mode (`topic`, `topic_vector`) untuk eksperimen |
+| D-15 | Retrieval: dua mode (`topic`, `topic_vector`) untuk eksperimen. **Digantikan oleh D-33** |
 | D-16 | Fitur ujian, penilaian, statistik ditunda dari MVP |
 | D-17 | API: prefix `/api/v1`, JSON, error `{"detail": ...}` |
 | D-18 | Frontend: axios + hook sederhana, polling, token di `localStorage` |
@@ -42,6 +42,8 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-30 | Dosen memilih segmentasi otomatis atau manual (dosen mengisi daftar nama topik; LLM memetakan seperti `overview`) saat unggah materi; "Atur ulang topik" memproses ulang materi dengan daftar baru (segmentasi + chunking ulang) |
 | D-31 | Hapus materi / atur ulang topik tidak menghapus soal; nama materi/topik disalin ke soal dan diberi tanda; dosen dapat mengganti materi/topik soal |
 | D-32 | Hasil PoC-2: chunk 350 token, deskripsi gambar dipakai, retrieval bawaan `topic`, prompt `gen-C-v3` (soal tanpa rujukan gambar/tabel, soal hitungan memakai angka baru), 5 soal per panggilan (`k` = 5), `source_quote`, timeout/retry, peringatan validasi |
+| D-33 | Tanpa embedding dan vektor: retrieval hanya mode `topic`; pgvector, `embed()`, `topic_vector`, dan M8 dihapus; kode hanya berisi yang dipakai |
+| D-34 | Kolom `material_segments.heading` dihapus; peringatan pemrosesan materi disimpan di `materials.warning` dan ditampilkan ke dosen |
 
 ## 2. Keputusan
 
@@ -100,6 +102,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** Skala (ratusan–ribuan chunk per mata kuliah, selalu difilter per topik); filter topik + vektor dalam satu SQL; hapus materi menghapus vektor dalam transaksi yang sama; tetap satu database. Embedding dipertahankan karena merupakan inti metodologi RAG proposal dan memungkinkan perbandingan `topic` vs `topic_vector`.
 - **Alternatif:** Qdrant — satu service lagi, sinkronisasi id/payload topik saat dosen mengoreksi; tanpa embedding sama sekali — melemahkan klaim RAG penelitian.
 - **Konsekuensi:** Image Postgres harus `pgvector/pgvector:pg16` (perlu rebuild volume dev). Dimensi embedding dikunci sejak migration (A-04). Embedding diambil dari API provider, bukan model lokal (tanpa PyTorch).
+- **Digantikan oleh D-33:** tanpa embedding dan pgvector; image kembali `postgres:16`.
 
 ### D-09 — File lokal + Docker volume
 
@@ -114,6 +117,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** Tugas LLM di sistem ini hanyalah: susun prompt string, satu panggilan API, parse JSON. LangChain menambah banyak dependency dan lapisan tanpa kebutuhan yang tidak bisa dipenuhi langsung.
 - **Alternatif:** LangChain (proposal) — abstraksi dan dependency; multi-provider — tidak ada kebutuhan.
 - **Konsekuensi:** Mengganti provider = mengganti isi satu file (+ dimensi embedding bila berbeda). Tes memakai pengganti (monkeypatch) untuk `llm.py`.
+- **Diubah oleh D-33:** `llm.py` hanya berisi `generate_json`; `embed` dihapus.
 
 ### D-11 — Library dokumen ringan
 
@@ -150,6 +154,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** Retrieval berbasis topik adalah kontribusi utama (proposal 3.2.3); vektor menambah relevansi di dalam topik. Menyimpan mode per permintaan memungkinkan perbandingan di Bab 4 tanpa mengubah skema.
 - **Alternatif:** Hanya vektor lintas dokumen (RAG standar) — mengabaikan segmentasi topik; hanya topik — tidak ada komponen "retrieval" semantik.
 - **Konsekuensi:** Parameter (ukuran kandidat, jumlah chunk) ditentukan saat implementasi dan dicatat. Detail: SYSTEM_ARCHITECTURE, bagian RAG Pipeline.
+- **Digantikan oleh D-33:** hanya mode `topic`; perbandingan dengan `topic_vector` cukup dari PoC-2.
 
 ### D-16 — Ujian, penilaian, statistik ditunda
 
@@ -181,14 +186,14 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 
 ### D-20 — Tiga container
 
-- **Keputusan:** `postgres` (pgvector), `api` (FastAPI), `client` (nginx menyajikan build statis). Volume: data Postgres dan `STORAGE_DIR`. Satu `.env`/`.env.example` yang lengkap. API menjalankan `alembic upgrade head` sebelum uvicorn. Port database tidak dipublikasikan di compose demo. Untuk development, cukup `postgres` di Docker dengan API dan Vite dijalankan lokal.
+- **Keputusan:** `postgres` (pgvector; `postgres:16` sejak D-33), `api` (FastAPI), `client` (nginx menyajikan build statis). Volume: data Postgres dan `STORAGE_DIR`. Satu `.env`/`.env.example` yang lengkap. API menjalankan `alembic upgrade head` sebelum uvicorn. Port database tidak dipublikasikan di compose demo. Untuk development, cukup `postgres` di Docker dengan API dan Vite dijalankan lokal.
 - **Alasan:** Tidak ada Redis, worker, MinIO, atau Qdrant.
 - **Alternatif:** Compose penuh untuk dev — reload lambat.
 - **Konsekuensi:** `Dockerfile.worker` dan service `worker`/`redis` dihapus. Port Postgres dipetakan hanya ke `127.0.0.1` agar API dan pytest lokal dapat terhubung tanpa membuka database ke jaringan; untuk demo di mesin bersama, pemetaan itu dapat dihapus.
 
 ### D-21 — Strategi pengujian
 
-- **Keputusan:** `pytest` + `TestClient` + database tes terpisah. Prioritas: auth/RBAC/`is_active`, akses mata kuliah, parser keluaran LLM, segmentasi (3 mode), retrieval, transaksi terima-kandidat. LLM dan embedding **selalu** di-mock. Frontend: tes untuk logika non-visual; tidak ada tes visual.
+- **Keputusan:** `pytest` + `TestClient` + database tes terpisah. Prioritas: auth/RBAC/`is_active`, akses mata kuliah, parser keluaran LLM, segmentasi (3 mode), retrieval, transaksi terima-kandidat. LLM **selalu** di-mock (embedding tidak dipakai, D-33). Frontend: tes untuk logika non-visual; tidak ada tes visual.
 - **Alasan:** Refactor M0 dan logika pipeline rawan regresi; mock menjaga tes cepat, gratis, dan deterministik.
 - **Alternatif:** Tes manual saja.
 - **Konsekuensi:** Waktu awal di M0; fixture seed bersama.
@@ -321,6 +326,31 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
   - Kolom baru `generated_questions.source_quote`, `source_chunk_id` (migration M7); bawaan `question_generations.retrieval_mode` menjadi `topic`.
   - Penilaian manual PoC-2 dilakukan oleh Claude, bukan dosen; data 3 dokumen/7 topik; materi berisi kode program belum diuji. Penilaian dosen pada sampel konfigurasi akhir disarankan untuk Bab 4.
   - Soal cenderung lebih mudah dari tingkat yang diminta; label Bloom dari model tidak dapat dipercaya.
+- **Diubah oleh D-33:** butir 3 (`topic_vector` sebagai pembanding) dibatalkan; kolom `question_generations.retrieval_mode` tidak dibuat.
+
+### D-33 — Tanpa embedding dan vektor; retrieval hanya berdasarkan topik
+
+- **Keputusan (2026-12-17, keputusan pengguna):**
+  1. Sistem tidak memakai embedding atau pencarian vektor. Retrieval konteks generasi hanya mode `topic`: chunk dari topik terpilih, urut `used_count ASC, last_used_at ASC NULLS FIRST, random()`.
+  2. Dihapus dari rancangan: fungsi `llm.embed`, variabel `EMBEDDING_MODEL`/`EMBEDDING_DIM`, ekstensi pgvector dan kolom `material_chunks.embedding` (+ indeks HNSW), status materi `embedding`, mode `topic_vector`, kolom `question_generations.retrieval_mode`, dan milestone M8. Image Postgres `postgres:16`.
+  3. Kode hanya berisi yang dipakai aplikasi: fungsi, konstanta, atau variabel yang belum dipakai tidak ditulis lebih dulu "untuk nanti".
+- **Alasan:** Di PoC-2, `topic` dan `topic_vector` memberi skor identik (0,993) walaupun memilih chunk berbeda, sedangkan `topic` tidak butuh embedding, pgvector, atau kuota embedding. Retrieval yang menjadi kontribusi penelitian adalah retrieval berbasis segmentasi topik (proposal 3.2.3); vektor hanya penyempurnaan di dalam topik. Satu tahap pipeline, satu ekstensi database, dan satu mode retrieval lebih sedikit menyederhanakan kode, tes, UI, dan evaluasi.
+- **Alternatif:** mempertahankan `topic_vector` sebagai pembanding Bab 4 (D-15, D-32 butir 3); embedding sebagai bawaan.
+- **Konsekuensi:**
+  - "Retrieval" pada RAG di sistem ini adalah pemilihan chunk berdasarkan topik hasil segmentasi, bukan kemiripan semantik. Proposal yang menyebut pgvector/vector database perlu direvisi (§4).
+  - Perbandingan `topic` vs `topic_vector` untuk Bab 4 hanya berasal dari PoC-2 (POC_FINDINGS §15); keterbatasannya (7 topik, `used_count` = 0) tetap berlaku.
+  - Status materi: `pending → extracting → segmenting → chunking → ready` (tanpa `embedding`). EVAL-1 tidak lagi mengekspor mode retrieval.
+  - Container Postgres diganti `postgres:16` tanpa reset volume: versi mayor dan basis Debian sama, dan belum ada database yang memasang ekstensi `vector`.
+  - Bila kelak dibutuhkan, embedding ditambahkan kembali sebagai fitur baru (fungsi `embed`, kolom, migration, image pgvector).
+
+### D-34 — Tanpa `heading` segmen; peringatan pemrosesan materi
+
+- **Keputusan (2026-12-17, disetujui pengguna; menyelaraskan skema dengan keluaran pipeline M3):**
+  1. Kolom `material_segments.heading` dihapus dari rancangan. Pipeline tidak menghasilkannya dan UI tidak menampilkannya; judul asli tetap ada di `elements.json`.
+  2. Kolom baru `materials.warning` (`text`, NULL): peringatan pemrosesan yang tidak menggagalkan materi, saat ini kegagalan deskripsi gambar (chunk dibuat dari teks saja). Diisi saat status menjadi `ready`, dikosongkan saat proses ulang. Ditampilkan di daftar/detail materi beserta saran "Proses ulang".
+- **Alasan:** Aturan D-33 (simpan hanya yang dipakai). Kegagalan deskripsi gambar biasanya karena kuota atau server provider sibuk dan dapat diperbaiki dosen sendiri dengan Proses ulang; tanpa pemberitahuan, soal yang dihasilkan diam-diam kehilangan informasi gambar.
+- **Alternatif:** mengisi `heading` dari judul awal segmen dan menampilkannya; peringatan hanya di log server (dosen tidak tahu).
+- **Konsekuensi:** Migration M4 menambah `materials.warning`; migration M5 membuat `material_segments` tanpa `heading`. Catatan fallback segmentasi (`notes`) dan perbaikan rentang (`repairs`) tidak disimpan; mode yang dipakai tetap tercatat di `segmentation_mode`.
 
 ## 3. Asumsi yang belum dikonfirmasi
 
@@ -331,7 +361,7 @@ Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cu
 | A-01 | Tenggat PA belum diketahui; rencana memakai milestone tanpa tanggal | Atur ulang urutan/pemotongan | DEVELOPMENT_PLAN |
 | A-02 | **Dikonfirmasi (D-26):** provider LLM Google Gemini (ada API embedding, JSON terstruktur, free tier) | Ganti isi `llm.py`, variabel env; periksa A-04 | D-10, SYSTEM_ARCHITECTURE |
 | A-03 | Nama model LLM dan embedding hanya di environment, tidak ditulis di dokumen | — | — |
-| A-04 | **Dikonfirmasi (PoC-2):** dimensi embedding **768** (`vector(768)`, `gemini-embedding-001`) | Ubah sebelum migration M8; setelah ada data = embed ulang | DATABASE_DESIGN §10.2, DBML |
+| A-04 | **Tidak berlaku (D-33):** sistem tanpa embedding. Hasil PoC-2: dimensi 768, `gemini-embedding-001` | — | — |
 | A-06 | Satu permintaan generasi = satu tipe + satu kesulitan; 1–20 soal | Pindahkan tipe/kesulitan ke `generated_questions`; ubah CHECK | DATABASE_DESIGN §5.10 |
 | A-07 | Masa berlaku token 8 jam cukup | Ubah `JWT_EXPIRE_MINUTES` | D-05 |
 | A-08 | Hanya dokumen berbasis teks; tanpa OCR dan tabel kompleks. Gambar dideskripsikan LLM (D-32) | Tambah OCR sebagai fitur baru | FEATURE_SCOPE §4 |
@@ -350,9 +380,9 @@ Proposal **tidak diubah** pada tahap ini. Bagian berikut berbeda dari sistem yan
 
 | Bagian proposal | Isi proposal | Sistem final | Saran |
 |---|---|---|---|
-| 3.2.2 Arsitektur | Next.js, NestJS, Worker Python, Redis Queue, MinIO/S3, Qdrant, LangChain, "Message Broker" | Vite+React, FastAPI monolit, `BackgroundTasks`, disk lokal, pgvector, SDK langsung | Revisi gambar dan teks; alasan: kesederhanaan, satu bahasa, skala |
-| 3.2.2 / 3.2.3 | Qdrant dan "pgvector pada kolom chunk" muncul bersamaan | pgvector | Hapus Qdrant |
-| 3.2.1 Tabel 3.2 | Kinerja/skalabilitas "vector database" | Skala ratusan–ribuan chunk per mata kuliah | Sesuaikan klaim |
+| 3.2.2 Arsitektur | Next.js, NestJS, Worker Python, Redis Queue, MinIO/S3, Qdrant, LangChain, "Message Broker" | Vite+React, FastAPI monolit, `BackgroundTasks`, disk lokal, PostgreSQL tanpa vektor, SDK langsung | Revisi gambar dan teks; alasan: kesederhanaan, satu bahasa, skala |
+| 3.2.2 / 3.2.3 | Qdrant dan "pgvector pada kolom chunk" muncul bersamaan; embedding chunk | Tanpa embedding dan vector database; retrieval berdasarkan topik hasil segmentasi (D-33) | Hapus Qdrant, pgvector, dan tahap embedding; jelaskan retrieval berbasis topik dan hasil PoC-2 (`topic` = `topic_vector`) sebagai alasan |
+| 3.2.1 Tabel 3.2 | Kinerja/skalabilitas "vector database" | Tidak ada vector database | Hapus klaim |
 | 3.2.3 Sequence Gambar 3.2/3.3 | Message Broker, Worker, LangChain, Object Storage | API menjalankan task latar; langsung SDK | Perbarui diagram |
 | 3.2.4 ERD (Gambar 3.5) | `user_courses`, `course_classes`, `topic_excerpts`, kolom hitung (`topic_count`, `excerpt_count`, `question_count`, `total_*`) | 13 tabel: `material_segments`, `material_chunks`; tanpa kolom turunan | Ganti ERD dengan `DATABASE_DESIGN.dbml` |
 | 3.1 / 3.2.1 | Fitur Susun Soal Ujian, Paket Ujian, ujian online, penilaian esai AI, Kelas dan Penilaian | Ditunda (FEATURE_SCOPE §3) | Tulis sebagai batasan masalah dan pengembangan lanjutan, atau konfirmasi ke pembimbing bila wajib |

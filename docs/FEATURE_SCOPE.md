@@ -15,8 +15,8 @@
 **Alur utama MVP** (satu-satunya yang harus lengkap):
 
 ```text
-Admin menyiapkan data → Dosen unggah materi → sistem mengekstrak, segmentasi topik, chunking, embedding
-→ Dosen memilih topik + parameter → sistem retrieval (RAG) + LLM menghasilkan kandidat soal
+Admin menyiapkan data → Dosen unggah materi → sistem mengekstrak, segmentasi topik, chunking
+→ Dosen memilih topik + parameter → sistem mengambil chunk topik (RAG) + LLM menghasilkan kandidat soal
 → Dosen review (edit/terima/tolak) → Bank soal
 ```
 
@@ -49,7 +49,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | ADM-5 | CRUD kelas (satu dosen + satu mata kuliah + periode) | Backend sudah ada |
 | ADM-6 | Kelola peserta kelas (tambah/keluarkan mahasiswa) | Selesai di M2 |
 
-### 1.3 Materi dan pemrosesan dokumen (Dosen) — M4, M5, M8
+### 1.3 Materi dan pemrosesan dokumen (Dosen) — M4, M5
 
 | ID | Fitur | Catatan |
 |---|---|---|
@@ -63,7 +63,6 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | PROC-5 | Segmentasi manual: saat unggah, dosen memilih Otomatis atau Manual; Manual = dosen mengisi daftar nama topik, LLM memetakan ke materi seperti `overview` | D-30; semua format |
 | PROC-6 | Atur ulang topik per materi: form Manual terisi nama topik saat ini → proses ulang (segmentasi + chunking ulang seluruh materi) | D-30; untuk mengubah batas topik; soal tetap ada (D-31); ditolak (409) hanya selama ada generasi berjalan |
 | PROC-3 | Chunking per segmen | Disimpan permanen, tidak diproses ulang saat generasi |
-| PROC-4 | Embedding chunk ke pgvector | M8; pipeline tetap jalan tanpa embedding |
 | PROC-7 | Deskripsi gambar (PDF, PPTX, DOCX) oleh LLM, disisipkan ke chunk | D-32; dibuat setelah segmentasi; gambar berupa shape/SmartArt/chart tidak terbaca (D-29) |
 
 ### 1.4 Topik — M5
@@ -73,13 +72,13 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | TOP-1 | Daftar topik milik dosen per mata kuliah (kartu) + jumlah segmen/chunk/soal | Dihitung lewat query |
 | TOP-2 | Koreksi topik: ubah nama, tambah topik, hapus topik, **pindahkan segmen ke topik lain** | Persyaratan PROJECT_CONTEXT 4.6 |
 
-### 1.5 Generasi soal otomatis — M7, M8
+### 1.5 Generasi soal otomatis — M7
 
 | ID | Fitur | Catatan |
 |---|---|---|
 | GEN-1 | Form parameter: topik (satu/lebih), tipe soal, tingkat kesulitan, jumlah (1–20), Bloom (opsional), instruksi tambahan | Satu tipe + satu kesulitan per permintaan |
 | GEN-2 | Generasi asinkron dengan status (pending → processing → completed/failed) dan polling | `BackgroundTasks` |
-| GEN-3 | Retrieval konteks RAG: mode `topic` dan `topic_vector` | Bawaan `topic` (D-32); `topic_vector` dipilih per permintaan untuk eksperimen |
+| GEN-3 | Retrieval konteks RAG berdasarkan topik: chunk dari topik terpilih, yang paling jarang dipakai lebih dahulu | Satu mode `topic`, tanpa embedding (D-33) |
 | GEN-4 | Layar review: edit, terima (→ bank soal), tolak | Human-in-the-loop |
 | GEN-5 | Empat tipe soal: pilihan ganda, benar/salah, isian singkat, esai | Jawaban isian singkat harus berupa kata/frasa/angka/simbol (perbaikan terhadap penelitian Khanza) |
 
@@ -113,7 +112,7 @@ Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1
 | TOP-3 | Gabung dua topik (pindahkan semua segmen lalu hapus) | M5 |
 | COM-1 | Pagination, loading/empty/error state, toast, konfirmasi hapus | tiap milestone |
 | OPS-1 | Seed data demo (`python -m app.db.seed`) | sudah ada |
-| EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode retrieval, mode segmentasi | M9 |
+| EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode segmentasi | M9 |
 
 ## 3. Ditunda (setelah Core, bila waktu ada)
 
@@ -139,7 +138,8 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 | Registrasi mandiri / SSO / integrasi langsung ETHOL | Tidak diperlukan; admin mengelola akun |
 | Refresh token, pencabutan token, MFA | Risiko diterima untuk MVP (PROJECT_DECISIONS D-05) |
 | Redis, RQ, Celery, worker terpisah, message broker | Tidak ada kebutuhan nyata (D-06) |
-| Qdrant, MinIO/S3 | pgvector dan disk lokal cukup (D-08, D-09) |
+| Qdrant, MinIO/S3 | Disk lokal cukup (D-09) |
+| Embedding, pgvector, retrieval vektor (`topic_vector`) | PoC-2: tidak berbeda terukur dari retrieval berbasis topik; dihapus (D-33). PROC-4 dibatalkan |
 | NestJS, Next.js, LangChain | Diganti (D-01, D-02, D-10) |
 | Dukungan banyak provider LLM sekaligus | Satu provider; mengganti = mengedit satu file (D-10) |
 | OCR dokumen hasil pindai, ekstraksi rumus | Hanya teks yang dapat dipilih (A-08); gambar dideskripsikan LLM (PROC-7, D-32), bukan di-OCR |

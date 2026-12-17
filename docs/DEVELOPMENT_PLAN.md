@@ -8,7 +8,7 @@ Urutan yang dipilih: **fondasi aplikasi dikerjakan lebih dulu (refactor sesuai a
 
 ```mermaid
 flowchart LR
-    P1["Fase 1<br/>Perencanaan<br/>(selesai)"] --> F["Fase 2<br/>Fondasi<br/>M0 M1 M2"] --> X1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> X2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> A["Fase 3a<br/>Pipeline materi<br/>M3 M4 M5"] --> M6["M6<br/>Bank soal"] --> B["Fase 3b<br/>Generasi<br/>M7 M8"] --> P4["Fase 4<br/>Integrasi dan evaluasi<br/>M9"]
+    P1["Fase 1<br/>Perencanaan<br/>(selesai)"] --> F["Fase 2<br/>Fondasi<br/>M0 M1 M2"] --> X1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> X2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> A["Fase 3a<br/>Pipeline materi<br/>M3 M4 M5"] --> M6["M6<br/>Bank soal"] --> B["Fase 3b<br/>Generasi<br/>M7"] --> P4["Fase 4<br/>Integrasi dan evaluasi<br/>M9"]
 ```
 
 | Tahap | Isi | Gerbang keluar |
@@ -19,14 +19,14 @@ flowchart LR
 | **PoC-2** | Notebook 02: generasi soal dari chunk keluaran PoC-1 | Keputusan generasi, ukuran chunk, dan deskripsi gambar tercatat di `POC_FINDINGS.md` |
 | **3a. Pipeline materi (M3–M5)** | Porting hasil PoC-1 dan PoC-2, upload materi, ekstraksi, segmentasi, topik, chunk | Materi menjadi topik dan chunk di UI |
 | **M6** | Bank soal manual (tidak bergantung AI) | Bank soal berjalan |
-| **3b. Generasi (M7–M8)** | Generasi, review, pgvector, retrieval | Alur materi → soal → bank soal end-to-end |
+| **3b. Generasi (M7)** | Generasi, review, retrieval berbasis topik | Alur materi → soal → bank soal end-to-end |
 | **4. Integrasi & evaluasi (M9)** | Pengujian end-to-end, evaluasi terhadap tujuan | Skenario demo dan data evaluasi |
 
 **Aturan gerbang:**
 - **M0–M2 dan M6 boleh dikerjakan tanpa PoC** (tidak memuat logika AI).
 - **PoC-2 dimulai setelah gerbang PoC-1**; keputusan PoC-1 yang bergantung pada kualitas soal boleh ditandai "diputuskan di PoC-2".
 - **M3–M5 (ekstraksi, segmentasi, chunking, `llm.py`) tidak dimulai sebelum gerbang PoC-1 dan PoC-2 terpenuhi** (§3.8).
-- **M7–M8 (generasi, retrieval) tidak dimulai sebelum PoC-2 memenuhi gerbangnya.**
+- **M7 (generasi, retrieval) tidak dimulai sebelum PoC-2 memenuhi gerbangnya.**
 - Tidak ada kode AI di `server/` yang mendahului PoC-nya.
 - Notebook hanya lingkungan eksperimen; bukan bagian runtime aplikasi dan tidak diimpor oleh `server/`.
 
@@ -50,7 +50,7 @@ Status: **PoC-1 selesai (2026-12-16): `notebooks/01_topic_segmentation.ipynb` di
 ```mermaid
 flowchart LR
     M2["M2 selesai"] --> E0["E0 Persiapan<br/>provider, dokumen, label emas"] --> E1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> D1["Catat keputusan<br/>POC_FINDINGS bagian 1"] --> E2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> D2["Catat keputusan<br/>POC_FINDINGS bagian 2"] --> M3["M3 - M5"]
-    M3 --> M6["M6"] --> M7["M7 - M8"]
+    M3 --> M6["M6"] --> M7["M7"]
     E1 -. "chunk keluaran segmentasi (JSON)" .-> E2
 ```
 
@@ -235,7 +235,7 @@ M3 dan M7 hanya memindahkan hasil PoC ke kode aplikasi, bukan menemukan ulang pe
 
 ```mermaid
 flowchart LR
-    M0["M0 Fondasi backend"] --> M1["M1 Fondasi frontend"] --> M2["M2 Admin akademik"] --> M3["M3 Porting hasil PoC"] --> M4["M4 Materi + ekstraksi"] --> M5["M5 Segmentasi + topik + chunk"] --> M6["M6 Bank soal"] --> M7["M7 Generasi + review"] --> M8["M8 pgvector + retrieval"] --> M9["M9 Evaluasi + rilis"]
+    M0["M0 Fondasi backend"] --> M1["M1 Fondasi frontend"] --> M2["M2 Admin akademik"] --> M3["M3 Porting hasil PoC"] --> M4["M4 Materi + ekstraksi"] --> M5["M5 Segmentasi + topik + chunk"] --> M6["M6 Bank soal"] --> M7["M7 Generasi + review"] --> M9["M9 Evaluasi + rilis"]
 ```
 
 | Milestone | Hasil yang bisa didemokan | Ukuran |
@@ -250,7 +250,7 @@ flowchart LR
 | M5 | Materi menjadi topik dan chunk, dikoreksi dosen | L |
 | M6 | Bank soal manual dengan filter | M |
 | M7 | Generasi soal (mode `topic`), review, simpan | L |
-| M8 | Embedding + mode `topic_vector` | M |
+| M8 | Dihapus (D-33): tanpa embedding dan `topic_vector` | — |
 | M9 | Evaluasi, polish, dashboard, deploy demo | M |
 
 ## 5. Milestone (detail)
@@ -261,7 +261,7 @@ flowchart LR
 - **Fitur:** AUTH-1..5 (disederhanakan), fondasi seluruh fitur.
 - **Frontend:** — (belum disentuh).
 - **Backend:** commit titik aman (perubahan Docker/dependency yang menggantung); `postgres` → `pgvector/pgvector:pg16` (volume lama direset, `docker compose down -v` + seed ulang); hapus Redis, RQ, `worker`, token blocklist, refresh token, endpoint `test-*`; `JWT_SECRET_KEY` wajib; `must_change_password` ditegakkan (403); user nonaktif ditolak; restruktur ke modul per domain (`auth/ users/ academic/`), hapus lapisan `crud`; `GET /auth/me`; pytest + fixture DB uji + tes auth/RBAC.
-- **Perubahan DB:** M0: `users.is_active`, email lowercase + unique, unique parsial NIP/NRP, CHECK identitas per role; unique `classes (user_course_id, academic_year, term, class_index)` (extension `vector` baru dibuat di M8; M0 hanya mengganti image Postgres).
+- **Perubahan DB:** M0: `users.is_active`, email lowercase + unique, unique parsial NIP/NRP, CHECK identitas per role; unique `classes (user_course_id, academic_year, term, class_index)` (M0 mengganti image Postgres ke `pgvector/pgvector:pg16`; D-33 mengembalikannya ke `postgres:16`).
 - **Kriteria:** `docker compose up` berjalan dengan `postgres` dan `api` (tanpa Redis/worker); semua tes lulus; login/ganti password berfungsi; tidak ada referensi Redis/RQ tersisa; `.env.example` sesuai.
 
 ### M1 — Fondasi frontend
@@ -290,17 +290,18 @@ flowchart LR
 - **Tujuan:** Memindahkan pendekatan yang **sudah tervalidasi di PoC** (PoC-1, dengan ukuran chunk dan keputusan deskripsi gambar dari PoC-2) menjadi modul backend yang teruji, tanpa UI.
 - **Fitur:** (persiapan) PROC-1..3, TOP-1.
 - **Frontend:** —
-- **Backend:** `extract.py`, `segment.py`, deskripsi gambar (`fig-v4`), `chunk.py` (350 token), `llm.py` (`generate_json`, `embed`; timeout 90 detik, retry 5 kali) mengikuti `docs/POC_FINDINGS.md` dan D-32; tes unit dengan LLM di-mock; fixture dokumen kecil dari set PoC (tanpa dokumen berhak cipta di repo bila tidak boleh).
+- **Backend:** `extract.py`, `segment.py`, deskripsi gambar (`fig-v4`), `chunk.py` (350 token), `llm.py` (`generate_json`; timeout 90 detik, retry 5 kali) mengikuti `docs/POC_FINDINGS.md` dan D-32; tes unit dengan LLM di-mock; fixture dokumen kecil dari set PoC (tanpa dokumen berhak cipta di repo bila tidak boleh).
 - **Perubahan DB:** —
 - **Kriteria:** modul dapat dipanggil dari skrip CLI pada dokumen uji dan menghasilkan keluaran setara hasil notebook; parameter hasil PoC (D-32) tertulis di SYSTEM_ARCHITECTURE; tes lulus.
+- **Status:** selesai (2026-12-17). `app/llm.py`, `app/materials/{extract,segment,figures,chunk,cli}.py`; dependency `google-genai`, `pdfminer.six`, `pypdf`, `python-docx`, `python-pptx`, `pillow` (versi sama dengan notebook); `Settings` + `.env.example`: `LLM_API_KEY`, `LLM_MODEL`, `MAX_CONCURRENT_AI_TASKS`. Setelah D-33, `embed()`, variabel embedding, dan konstanta yang tidak dipakai dihapus; image Postgres menjadi `postgres:16`. Mode `manual` (D-30) dan prompt `seg-manual-v1` ikut dibuat. Kesetaraan dengan notebook untuk 6 dokumen: tahap deterministik dan jalur lengkap dengan jawaban LLM dari cache identik; run nyata Gemini memberi topik dan batas yang sama (SYSTEM_ARCHITECTURE §8.5–§8.6). Tes unit baru 49 (LLM di-mock, dokumen uji sintetis dibuat saat tes, tanpa dokumen PoC di repo).
 
 ### M4 — Materi: upload dan ekstraksi
 
 - **Tujuan:** Dosen dapat mengunggah materi dan melihat statusnya.
-- **Fitur:** MAT-1..5, PROC-1, PROC-4 (status/polling).
+- **Fitur:** MAT-1..5, PROC-1.
 - **Frontend:** halaman `Materials` mata kuliah (upload dengan validasi, daftar + status badge, detail, hapus, proses ulang), polling status.
 - **Backend:** modul `materials` (router, `storage.py`); `BackgroundTasks` + pipeline tahap ekstraksi; status machine; recovery saat startup; batas ukuran dan ekstensi.
-- **Perubahan DB:** M4: `materials`.
+- **Perubahan DB:** M4: `materials` (termasuk `warning`, D-34).
 - **Kriteria:** upload PDF/DOCX/PPTX/TXT → `ready` tahap ekstraksi (`elements.json` tersimpan); file rusak/kosong → `failed` dengan pesan jelas; restart server mengubah status menggantung menjadi `failed`; dosen lain (termasuk pengampu mata kuliah yang sama) tidak bisa mengakses; hapus dosen yang punya materi → 409.
 
 ### M5 — Segmentasi, topik, chunking
@@ -308,8 +309,8 @@ flowchart LR
 - **Tujuan:** Materi otomatis menjadi topik dan chunk yang bisa dikoreksi.
 - **Fitur:** PROC-2..3, PROC-5 (segmentasi manual, D-30), PROC-6 (atur ulang topik, D-30), TOP-1..2, TOP-3 (pendukung bila sempat).
 - **Frontend:** halaman `Topics`: daftar topik + segmen/chunk, ubah nama, tambah, hapus, gabung, pindah segmen; status pemrosesan menampilkan tahap. Form unggah: pilihan Otomatis/Manual dan isian daftar nama topik; tombol "Atur ulang topik" di detail materi (form yang sama, terisi topik saat ini, dengan modal konfirmasi).
-- **Backend:** pipeline lengkap (segmentasi 3 mode atau manual → chunking, tanpa embedding); validasi isian manual saat unggah; modul `topics`; pencocokan nama topik antar materi.
-- **Perubahan DB:** M5: `topics`, `material_segments`, `material_chunks` (tanpa kolom embedding); `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode`.
+- **Backend:** pipeline lengkap (segmentasi 3 mode atau manual → deskripsi gambar → chunking); validasi isian manual saat unggah; modul `topics`; pencocokan nama topik antar materi.
+- **Perubahan DB:** M5: `topics`, `material_segments`, `material_chunks`; `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode`.
 - **Kriteria:** dokumen uji PoC menghasilkan topik/chunk di UI; koreksi dosen tersimpan; hapus materi menghapus segmen/chunk; tes segmentasi tiga mode dan mode manual (termasuk daftar nama kosong/kembar → 422) lulus; atur ulang topik mengganti segmen dan chunk materi itu saja; soal di bank soal tetap ada dengan tanda (D-31, diuji di M6); ditolak 409 selama ada generasi berjalan (pemeriksaan ditambahkan di M7, saat tabelnya ada).
 
 ### M6 — Bank soal
@@ -326,20 +327,15 @@ flowchart LR
 - **Prasyarat:** gerbang PoC-2 (§3.8); M5 dan M6 selesai.
 - **Tujuan:** Alur inti sistem: materi → soal AI → review → bank soal.
 - **Fitur:** GEN-1..5, GEN-6..7 (pendukung bila sempat).
-- **Frontend:** halaman `Generate` (form: topik, satu tipe, satu kesulitan, jumlah, bloom opsional, instruksi, mode), polling status, layar review (edit/tolak/terima/terima semua valid), riwayat generasi.
+- **Frontend:** halaman `Generate` (form: topik, satu tipe, satu kesulitan, jumlah, bloom opsional, instruksi), polling status, layar review (edit/tolak/terima/terima semua valid), riwayat generasi.
 - **Backend:** modul `generation`: retrieval mode `topic` (`k` = 5), prompt `gen-C-v3` versioned, temperature 0,2, parser + validator per tipe + peringatan (SYSTEM_ARCHITECTURE §9.2), `source_quote`/`source_chunk_id`, transaksi penerimaan (+ `used_count`), batch 5 soal, recovery.
 - **Perbaikan dari PoC-2 (D-32):** kalibrasi tingkat kesulitan di prompt (contoh per tingkat; larangan menyebut poin jawaban di soal esai), lalu diuji ulang dengan penilaian dosen; cocokkan kriteria esai ES1–ES9 (`QUESTION_CRITERIA.md` §2.4) dengan redaksi asli panduan Puspendik sebelum evaluasi M9.
 - **Perubahan DB:** M7: `question_generations`, `generated_questions`.
 - **Kriteria:** dari materi nyata, dosen menghasilkan soal keempat tipe, mengedit, dan menyimpan ke bank; `context` merekam chunk; kegagalan LLM menghasilkan `failed` rapi; semua tes memakai LLM mock.
 
-### M8 — pgvector dan retrieval vektor
+### M8 — dihapus
 
-- **Tujuan:** Melengkapi RAG sesuai metodologi dan memungkinkan perbandingan mode.
-- **Fitur:** PROC-3 (embedding), GEN-2 (mode `topic_vector`).
-- **Frontend:** pilihan mode retrieval di form generasi; status `embedding` pada materi.
-- **Backend:** embedding batch pada pipeline; retrieval `topic_vector` + fallback; backfill materi lama (perintah/tombol proses ulang).
-- **Perubahan DB:** M8: `material_chunks.embedding vector(768)` + indeks HNSW.
-- **Kriteria:** generasi memakai kedua mode dan mencatatnya; materi lama dapat di-embed; tes retrieval (urutan, fallback) lulus.
+Sebelumnya: embedding chunk (pgvector) dan mode retrieval `topic_vector`. Dihapus oleh D-33 (2026-12-17) karena di PoC-2 tidak berbeda terukur dari mode `topic`. Nomor M9 dipertahankan agar rujukan di dokumen lain tetap berlaku.
 
 ### M9 — Evaluasi, polish, rilis demo
 
@@ -348,7 +344,7 @@ flowchart LR
 - **Frontend:** dashboard dosen/mahasiswa/admin dengan data nyata; pesan error; responsif dasar; penyisiran `UI_DESIGN` §9.
 - **Backend:** ekspor/query data evaluasi (kueri atau skrip dari `question_generations`, `generated_questions`, `questions`); logging; seed demo.
 - **Perubahan DB:** hanya bila temuan nyata.
-- **Kriteria:** `docker compose up` dari clone bersih + `.env` menjalankan seluruh sistem; skenario demo lengkap berjalan; data untuk evaluasi (mode, penerimaan/penolakan/edit) dapat diekspor; dokumen sesuai kondisi akhir.
+- **Kriteria:** `docker compose up` dari clone bersih + `.env` menjalankan seluruh sistem; skenario demo lengkap berjalan; data untuk evaluasi (mode segmentasi, penerimaan/penolakan/edit) dapat diekspor; dokumen sesuai kondisi akhir.
 
 ## 6. Tahap 2 (opsional, setelah M9)
 

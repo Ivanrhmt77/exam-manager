@@ -15,7 +15,7 @@
 7. [Normalisasi dan denormalisasi](#7-normalisasi-dan-denormalisasi)
 8. [Strategi indexing](#8-strategi-indexing)
 9. [CHECK constraint dan aturan integritas](#9-check-constraint-dan-aturan-integritas)
-10. [File storage dan pgvector](#10-file-storage-dan-pgvector)
+10. [File storage dan retrieval](#10-file-storage-dan-retrieval)
 11. [Hard delete dan referential integrity](#11-hard-delete-dan-referential-integrity)
 12. [Contoh alur data](#12-contoh-alur-data)
 13. [Fitur ditunda: tidak ada tabel](#13-fitur-ditunda-tidak-ada-tabel)
@@ -25,7 +25,7 @@
 
 ## 1. Overview
 
-Satu database PostgreSQL 16 dengan ekstensi **pgvector**. Isi file materi tidak disimpan di database, melainkan di folder lokal (§10).
+Satu database PostgreSQL 16 tanpa ekstensi tambahan (tanpa pgvector, D-33). Isi file materi tidak disimpan di database, melainkan di folder lokal (§10).
 
 **13 tabel** dalam empat kelompok:
 
@@ -42,7 +42,7 @@ Prinsip:
 - **Konten pribadi per dosen** di dalam mata kuliah: `course_id` + kolom pemilik. Dosen mengaksesnya jika ia pemiliknya **dan** ada barisnya di `user_courses`.
 - **Topik per dosen per mata kuliah.** Hubungan materi ↔ topik terbentuk lewat `material_segments`.
 - **Soal hasil AI dipisah dari bank soal.** Kandidat hidup di `generated_questions`; hanya yang diterima dosen disalin ke `questions`.
-- **Embedding di PostgreSQL** (`material_chunks.embedding`), tanpa vector database terpisah.
+- **Tanpa embedding dan vector database** (D-33); retrieval memilih chunk berdasarkan topik.
 - **Hard delete** dengan perilaku `ON DELETE` yang eksplisit (§11).
 - **Tidak ada tabel untuk fitur yang ditunda** (§13).
 
@@ -68,7 +68,7 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 | 12 | Tabel ujian (5 tabel) | Dirancang | — | **Dikeluarkan dari dokumen ini**; ditunda (§13) |
 | 13 | `questions.status` (`archived`), `questions.points` | Ada, untuk ujian | — | **Dihapus**; baru relevan saat fitur ujian dikerjakan |
 | 14 | Lokasi file materi | Kolom `storage_key`, `extracted_storage_key` | — | **Tanpa kolom**; path diturunkan dari konvensi (§10) |
-| 15 | Status materi | `pending → extracting → segmenting → embedding → ready` | — | Ditambah tahap **`chunking`** agar sesuai alur proposal dan memudahkan diagnosa |
+| 15 | Status materi | `pending → extracting → segmenting → embedding → ready` | — | Ditambah tahap **`chunking`** agar sesuai alur proposal dan memudahkan diagnosa; tahap `embedding` dihapus (D-33): `pending → extracting → segmenting → chunking → ready` |
 | 16 | Kepemilikan konten | Milik mata kuliah (asumsi A1) | — | **Pribadi per dosen** per mata kuliah (D-13) |
 | 17 | Normalisasi email | Wajib lowercase | Tidak | **Wajib lowercase** (schema + CHECK) |
 | 18 | Unique `classes` | `(course_id, academic_year, semester, name)` | `(user_course_id, class_index)` **tanpa periode** | **`(user_course_id, academic_year, term, class_index)`**. Aturan lama membuat satu dosen tidak bisa mengajar "Kelas A" yang sama di semester berikutnya |
@@ -110,7 +110,7 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 | 6 | `materials` | Metadata file materi + status pemrosesan | Baru |
 | 7 | `topics` | Topik pembelajaran per dosen per mata kuliah | Baru |
 | 8 | `material_segments` | Bagian materi yang dipetakan ke satu topik | Baru |
-| 9 | `material_chunks` | Potongan teks + embedding + statistik pemakaian | Baru |
+| 9 | `material_chunks` | Potongan teks + statistik pemakaian | Baru |
 | 10 | `question_generations` | Satu permintaan generasi: parameter, status, metadata LLM, jejak RAG | Baru |
 | 11 | `generated_questions` | Kandidat soal hasil LLM + keputusan review | Baru |
 | 12 | `questions` | Bank soal (soal final, manual atau hasil AI yang diterima) | Baru |
@@ -206,10 +206,11 @@ Unique `(class_id, user_id)`.
 | `original_filename` | `varchar(255)` | NOT NULL | | Nama file saat upload |
 | `file_type` | `varchar(10)` | NOT NULL | | `pdf`, `docx`, `pptx`, `txt` |
 | `file_size_bytes` | `bigint` | NOT NULL | | CHECK > 0 |
-| `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `extracting`, `segmenting`, `chunking`, `embedding`, `ready`, `failed` |
+| `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `extracting`, `segmenting`, `chunking`, `ready`, `failed` |
 | `segmentation_mode` | `varchar(20)` | NULL | | `numbering` / `overview` / `full_llm` / `manual` (data evaluasi; D-30) |
 | `manual_topics` | `jsonb` | NULL | | Hanya mode manual (D-30): larik nama topik isian dosen; NULL = otomatis. Dipakai ulang saat proses ulang |
 | `error_message` | `text` | NULL | | Alasan jika `failed` |
+| `warning` | `text` | NULL | | Peringatan yang tidak menggagalkan materi, mis. deskripsi gambar gagal (D-34). Diisi saat `ready`, dikosongkan saat proses ulang |
 | `processed_at` | `timestamptz` | NULL | | Saat `ready` |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -240,7 +241,6 @@ Hasil segmentasi: satu bagian materi untuk satu topik. Inilah penghubung M:N ant
 | `material_id` | `uuid` FK → `materials.id` | NOT NULL | |
 | `topic_id` | `uuid` FK → `topics.id` | NULL | NULL = belum terklasifikasi atau topiknya dihapus |
 | `position` | `integer` | NOT NULL | Urutan dalam materi (≥ 1) |
-| `heading` | `text` | NULL | Judul bagian asli di dokumen |
 | `start_element_index`, `end_element_index` | `integer` | NOT NULL | Rentang elemen di `elements.json` (inklusif) |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | `updated_at` berubah saat dosen mengoreksi |
 
@@ -256,7 +256,6 @@ Unique `(material_id, position)`.
 | `content` | `text` | NOT NULL | | |
 | `token_count` | `integer` | NOT NULL | | **Estimasi** (karakter / 4); CHECK > 0 |
 | `page_number` | `integer` | NULL | | Halaman PDF / nomor slide awal |
-| `embedding` | `vector(768)` | NULL | | NULL sebelum tahap `embedding`. Dimensi mengikuti model (asumsi A-04) |
 | `used_count` | `integer` | NOT NULL | `0` | Bertambah ketika soal dari chunk ini **diterima** dosen |
 | `last_used_at` | `timestamptz` | NULL | | |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -276,9 +275,8 @@ Satu baris = satu permintaan generasi sekaligus jejak eksperimen. Memakai satu t
 | `difficulty` | `varchar(10)` | NOT NULL | | `easy`, `medium`, `hard` |
 | `bloom_level` | `varchar(20)` | NULL | | `remember` … `create` (opsional) |
 | `question_count` | `smallint` | NOT NULL | | CHECK 1–20 |
-| `retrieval_mode` | `varchar(20)` | NOT NULL | `'topic'` | `topic` atau `topic_vector` (variabel eksperimen Bab 4). Bawaan `topic` (D-32) |
 | `params` | `jsonb` | NOT NULL | | `{"topic_ids":[…], "material_ids":[…] \| null, "extra_instruction": "…" \| null}`; `topic_ids` minimal satu |
-| `context` | `jsonb` | NULL | | `[{"chunk_id":"…","position":1,"score":0.83}, …]`, chunk yang benar-benar masuk prompt. `score` null untuk mode `topic` |
+| `context` | `jsonb` | NULL | | `[{"chunk_id":"…","position":1}, …]`, chunk yang benar-benar masuk prompt |
 | `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `processing`, `completed`, `failed` |
 | `llm_provider`, `llm_model` | `varchar` | NULL | | Provider dan model yang dipakai |
 | `prompt_version` | `varchar(50)` | NULL | | Versi template prompt (reproduksibilitas) |
@@ -433,7 +431,6 @@ PostgreSQL tidak membuat index otomatis untuk FK. Setiap FK yang dipakai join/fi
 | `material_segments` | `(material_id, position)` | UNIQUE | Struktur materi |
 | `material_segments` | `topic_id` | B-tree | **Retrieval per topik** |
 | `material_chunks` | `(material_segment_id, position)` | UNIQUE | |
-| `material_chunks` | `embedding` | **HNSW** `vector_cosine_ops` | Similarity search (§10.2) |
 | `question_generations` | `(course_id, requested_by_user_id, created_at)`, `status` | B-tree | Riwayat dan pemulihan startup |
 | `question_generations` | `requested_by_user_id` | B-tree | FK (`RESTRICT`) |
 | `generated_questions` | `(question_generation_id, position)` | UNIQUE | Layar review |
@@ -483,7 +480,7 @@ OR (question_type = 'essay')
 
 ---
 
-## 10. File storage dan pgvector
+## 10. File storage dan retrieval
 
 ### 10.1 File storage
 
@@ -492,7 +489,7 @@ OR (question_type = 'essay')
 | Data relasional | PostgreSQL |
 | File materi asli | Folder lokal (volume Docker): `{STORAGE_DIR}/materials/{course_id}/{material_id}/original.{ext}` |
 | Elemen hasil ekstraksi | `{STORAGE_DIR}/materials/{course_id}/{material_id}/elements.json` |
-| Teks chunk + embedding + relasi topik | PostgreSQL (`material_chunks`) |
+| Teks chunk + relasi topik | PostgreSQL (`material_chunks`) |
 
 Path **diturunkan** dari `course_id`, `material_id`, dan `file_type`, sehingga tidak ada kolom path di `materials`. `storage.py` hanya berisi `save_file`, `read_file`, `delete_material_dir`.
 
@@ -501,27 +498,9 @@ Konsistensi file ↔ database (tidak satu transaksi):
 - **Upload:** buat `material_id` di aplikasi → simpan file → `INSERT materials`. Jika insert gagal, hapus file.
 - **Hapus:** `DELETE materials` (commit) → hapus folder. Jika penghapusan folder gagal, tersisa file yatim yang aman.
 
-### 10.2 pgvector
+### 10.2 Retrieval yang didukung skema
 
-- Ekstensi `vector` dan kolom `material_chunks.embedding vector(768)` dibuat di migration milestone embedding (DEVELOPMENT_PLAN M8). Kolom boleh NULL sehingga pipeline dan retrieval mode `topic` tetap bekerja tanpa embedding.
-- Dimensi **768** adalah asumsi (A-04) berdasarkan provider default (Gemini embedding dengan dimensi output dikonfigurasi). Tetapkan **sebelum** migration pertama; mengubahnya setelah ada data berarti embed ulang seluruh chunk. Batas HNSW pgvector adalah 2.000 dimensi.
-- Index:
-
-```sql
-CREATE EXTENSION IF NOT EXISTS vector;
-CREATE INDEX ix_material_chunks_embedding_hnsw
-  ON material_chunks USING hnsw (embedding vector_cosine_ops);
-```
-
-- Karena retrieval selalu difilter per topik (himpunan kecil), PostgreSQL sering memilih scan biasa yang hasilnya exact. Index HNSW tetap disiapkan untuk pencarian lintas topik.
-- Image Docker harus `pgvector/pgvector:pg16` (lihat §14 tentang kompatibilitas volume).
-
-### 10.3 Strategi retrieval yang didukung skema
-
-Detail algoritma ada di SYSTEM_ARCHITECTURE, bagian RAG Pipeline. Ringkas:
-
-1. **`topic`**: chunk dari segmen yang `topic_id`-nya dipilih, diurutkan `used_count ASC, last_used_at ASC NULLS FIRST, random()`.
-2. **`topic_vector`**: dalam himpunan topik yang sama, ambil kandidat teratas berdasar `embedding <=> :query`, lalu pilih yang paling jarang dipakai.
+Detail algoritma ada di SYSTEM_ARCHITECTURE, bagian RAG Pipeline. Satu mode, `topic` (D-33): chunk dari segmen yang `topic_id`-nya dipilih, diurutkan `used_count ASC, last_used_at ASC NULLS FIRST, random()`. Tanpa embedding; index B-tree `material_segments.topic_id` cukup.
 
 ```sql
 -- mode topic
@@ -598,9 +577,8 @@ Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut e
 1. API: simpan file → `INSERT materials (status='pending')` → jadwalkan background task.
 2. Task: `status='extracting'` → tulis `elements.json`.
 3. `status='segmenting'` → tentukan mode → untuk tiap segmen, dalam satu transaksi: cari/buat `topics` (`course_id`, `lower(name)`), `INSERT material_segments`.
-4. `status='chunking'` → `INSERT material_chunks` (embedding NULL).
-5. `status='embedding'` → `UPDATE material_chunks SET embedding=…` per batch.
-6. `status='ready'`, `segmentation_mode`, `processed_at`.
+4. `status='chunking'` → `INSERT material_chunks`.
+5. `status='ready'`, `segmentation_mode`, `processed_at`, `warning` (bila ada, D-34).
 7. Gagal di tahap mana pun → `status='failed'`, `error_message`.
 8. **Koreksi dosen:** pindah segmen = `UPDATE material_segments SET topic_id=:t`; ganti nama = `UPDATE topics SET name`.
 9. **Proses ulang:** `DELETE material_segments WHERE material_id=:m` (chunk ikut terhapus), `status='pending'`, jadwalkan ulang. Topik yang menjadi kosong tidak dihapus otomatis.
@@ -648,13 +626,12 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M0 | `classes` | Ganti unique `(user_course_id, class_index)` → `(user_course_id, academic_year, term, class_index)`; index `(academic_year, term)`; default `status = 'active'` | Longgar, tidak ada data yang melanggar |
 | M0 | nilai enum, index FK | Kolom enum lama menyimpan **nama** anggota Python (`LECTURER`, `ODD`, `THEORETICAL`); dikonversi ke **value** huruf kecil sesuai dokumen ini (`users.role`, `courses.delivery_type`, `classes.term`, `classes.status`). Index `user_courses.course_id`, `class_students.user_id` (§8) | Model memakai `values_callable`, jadi kode dan data harus naik bersama |
 | M2 | CHECK enum | `ck_users_role`, `ck_courses_category`, `ck_courses_delivery_type`, `ck_classes_term`, `ck_classes_status` (revisi `7c1e4b2a9d55`) | Gagal bila ada data dengan nilai di luar daftar; periksa dengan `SELECT DISTINCT` per kolom dahulu |
-| M4 | `materials` | Tabel `materials` + index | — |
-| M5 | `topics`, `material_segments`, `material_chunks` | Tanpa kolom `embedding`. Tambah `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode` (D-30) | — |
+| M4 | `materials` | Tabel `materials` + index; kolom `warning` (D-34) | — |
+| M5 | `topics`, `material_segments`, `material_chunks` | `material_segments` tanpa `heading` (D-34). Tambah `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode` (D-30) | — |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct`; kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31) | — |
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id`; `source_quote`, `source_chunk_id` (D-32) | — |
-| M8 | pgvector | `CREATE EXTENSION vector`; `ADD COLUMN embedding vector(768)`; index HNSW | Membutuhkan image Postgres berekstensi pgvector |
 
-**Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore.
+**Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore. D-33 (2026-12-17) mengganti `pgvector/pgvector:pg16` → `postgres:16` tanpa reset volume: keduanya Debian dengan PostgreSQL 16 yang sama, dan tidak ada database yang memasang ekstensi `vector`.
 
 **Endpoint yang terdampak (kode, bukan migration):** `DELETE /courses/{id}` harus memetakan `IntegrityError` akibat `RESTRICT` menjadi HTTP 409 setelah M4 dan M6. `DELETE /users/{id}` juga harus memetakannya menjadi 409 sejak M4 (dosen yang memiliki konten).
 

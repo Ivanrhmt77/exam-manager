@@ -9,11 +9,11 @@
 flowchart LR
     B["Browser<br/>React SPA (Vite)"] -- "HTTPS/JSON<br/>Bearer JWT" --> A
     subgraph S["Satu mesin (Docker Compose)"]
-      A["API<br/>FastAPI (1 proses)"] --> P[("PostgreSQL 16<br/>+ pgvector")]
+      A["API<br/>FastAPI (1 proses)"] --> P[("PostgreSQL 16")]
       A --> F[/"Volume: file materi"/]
       A -. "task latar<br/>BackgroundTasks" .-> A
     end
-    A -- "HTTPS" --> L["LLM provider<br/>(generate + embedding)"]
+    A -- "HTTPS" --> L["LLM provider<br/>(generate JSON)"]
 ```
 
 Tiga container: `postgres`, `api`, `client` (nginx menyajikan build statis). Tidak ada Redis, worker, MinIO, atau Qdrant (D-06, D-08, D-09).
@@ -77,7 +77,7 @@ Struktur rute mengikuti prototype Figma (UI_DESIGN §5) dengan nama rute berbaha
 
 ## 3. Backend
 
-**Stack (D-01, D-03):** Python 3.12, FastAPI, SQLAlchemy 2 (sinkron), Alembic, Pydantic v2 + pydantic-settings, PyJWT, `pwdlib[argon2]`, `uvicorn`. Tahap AI menambah `pdfminer.six`, `pypdf`, python-docx, python-pptx, `pgvector`, dan SDK satu provider LLM.
+**Stack (D-01, D-03):** Python 3.12, FastAPI, SQLAlchemy 2 (sinkron), Alembic, Pydantic v2 + pydantic-settings, PyJWT, `pwdlib[argon2]`, `uvicorn`. Tahap AI (M3) menambah `pdfminer.six`, `pypdf`, python-docx, python-pptx, `pillow`, dan SDK satu provider LLM (`google-genai`).
 
 ### 3.1 Struktur **[rencana]** (D-07)
 
@@ -91,19 +91,19 @@ server/
    ├─ database.py      # engine, SessionLocal, Base, get_db
    ├─ security.py      # hash password, buat/baca JWT
    ├─ deps.py          # get_current_user, require_role, require_course_access
-   ├─ llm.py           # generate_json(), embed()       (tahap AI)
+   ├─ llm.py           # generate_json()                (tahap AI)
    ├─ storage.py       # save_file(), read_file(), delete_material_dir()
    ├─ auth/            # router, schemas
    ├─ users/           # models, schemas, router
    ├─ academic/        # courses, user_courses, classes, class_students (models, schemas, router)
-   ├─ materials/       # models, schemas, router, extract.py, segment.py, chunk.py, pipeline.py
+   ├─ materials/       # models, schemas, router, extract.py, segment.py, figures.py, chunk.py, cli.py, pipeline.py
    ├─ topics/          # models, schemas, router
    ├─ questions/       # models, schemas, router   (bank soal + options)
    ├─ generation/      # models, schemas, router, retrieval.py, prompts.py, run.py
    └─ seed.py
 ```
 
-Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`, `enum_check`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. `require_course_access`, `storage.py`, `llm.py`, dan modul konten dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
+Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`, `enum_check`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. Sejak M3 **[ada]**: `llm.py` dan `materials/extract.py`, `segment.py`, `figures.py` (deskripsi gambar), `chunk.py`, `cli.py` (skrip uji tanpa DB). `require_course_access`, `storage.py`, model/router `materials`, `pipeline.py`, dan modul konten lain dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
 
 ### 3.2 Tanggung jawab modul
 
@@ -112,7 +112,7 @@ Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_
 | `auth` | login, `me`, ganti password | tipis |
 | `users` | CRUD dosen/mahasiswa, aktivasi, reset password | tidak |
 | `academic` | mata kuliah, penugasan dosen, kelas, peserta kelas | tidak |
-| `materials` | upload, daftar, detail, hapus, proses ulang; **pipeline** ekstraksi → segmentasi → chunking → embedding | **ya** (`extract`, `segment`, `chunk`, `pipeline`) |
+| `materials` | upload, daftar, detail, hapus, proses ulang; **pipeline** ekstraksi → segmentasi → deskripsi gambar → chunking | **ya** (`extract`, `segment`, `chunk`, `pipeline`) |
 | `topics` | daftar, koreksi (ubah nama, tambah, hapus, pindah segmen, gabung) | sedikit |
 | `questions` | bank soal: daftar+filter, CRUD manual, validasi per tipe | validasi tipe |
 | `generation` | permintaan generasi, retrieval, prompt, parsing, review (edit/terima/tolak) | **ya** |
@@ -163,7 +163,7 @@ Endpoint debug `test-*`, `/test-job`, dan `GET /` dihapus pada M0.
 
 ## 5. Database
 
-PostgreSQL 16 + pgvector; 13 tabel; UUID; hard delete; migration Alembic. Seluruh rincian di [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md). Hal yang berdampak ke arsitektur:
+PostgreSQL 16 (tanpa pgvector, D-33); 13 tabel; UUID; hard delete; migration Alembic. Seluruh rincian di [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md). Hal yang berdampak ke arsitektur:
 
 - Konfigurasi koneksi dari `Settings.DATABASE_URL`. Session per request via `get_db`; **task latar membuka `SessionLocal()` sendiri**.
 - Migration dijalankan otomatis saat container `api` start (`alembic upgrade head`).
@@ -175,19 +175,21 @@ PostgreSQL 16 + pgvector; 13 tabel; UUID; hard delete; migration Alembic. Seluru
 
 ## 7. Integrasi LLM (D-10)
 
-`app/llm.py` adalah **satu-satunya** modul yang mengimpor SDK provider.
+`app/llm.py` **[ada, M3]** adalah **satu-satunya** modul yang mengimpor SDK provider (Gemini, `google-genai`). Hanya satu fungsi publik; embedding tidak dipakai (D-33).
 
 ```python
-def generate_json(prompt: str, schema: type[BaseModel], *, system: str | None = None) -> BaseModel: ...
-def embed(texts: list[str]) -> list[list[float]]: ...
+def generate_json(prompt: str, schema: type[T], *, parts: list | None = None,
+                  temperature: float = 0.0, check: Callable[[T], None] | None = None) -> T: ...
 ```
 
-- **Output terstruktur:** meminta JSON (fitur structured output provider bila ada) dan memvalidasi dengan Pydantic. Gagal parse/validasi → satu percobaan ulang dengan pesan kesalahan → tetap gagal = generasi `failed`.
-- **Timeout** 90 detik per panggilan dan **retry** hingga 5 kali dengan jeda bertambah untuk error sementara (429/5xx) dan galat koneksi (D-32). Di PoC-2 terjadi 503 berkepanjangan (> 3 menit) dan permintaan yang menggantung tanpa jawaban.
-- **Konkurensi:** semua pemanggilan AI dari task latar dilindungi `threading.Semaphore(MAX_CONCURRENT_AI_TASKS)` (default 2).
-- **Konfigurasi** dari environment: `LLM_API_KEY`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`. Provider dan model dicatat ke `question_generations.llm_provider/llm_model`.
-- **Pengujian:** tes mengganti `llm.generate_json` dan `llm.embed` dengan pengganti (monkeypatch); tidak ada panggilan jaringan di tes.
-- **Prompt:** disimpan sebagai konstanta di `generation/prompts.py` dan `materials/segment.py`, berbahasa Indonesia, dengan `PROMPT_VERSION` yang ikut disimpan pada setiap generasi.
+- **Output terstruktur:** `response_mime_type="application/json"` + `response_schema=schema`, `seed` 42, lalu validasi Pydantic. `check` (opsional) adalah pemeriksaan tambahan pemanggil yang melempar `ValueError` (mis. daftar topik kosong). Gagal parse/validasi/`check` → satu percobaan ulang dengan catatan "Jawaban sebelumnya tidak valid (…). Kembalikan JSON persis sesuai format." di akhir prompt → tetap gagal = `LLMInvalidOutput`.
+- **Lampiran:** `parts` berisi teks atau tuple `(bytes, mime_type)` (potongan PDF, gambar PNG/JPEG) yang dikirim sebelum prompt; dipakai deskripsi gambar.
+- **Timeout** 90 detik per panggilan (`HttpOptions`) dan **retry** hingga 5 kali dengan jeda 30 × n detik untuk 429/500/502/503/504 dan galat jaringan (timeout, koneksi putus) (D-32). Galat lain (mis. 400) langsung gagal. Di PoC-2 terjadi 503 berkepanjangan (> 3 menit) dan permintaan yang menggantung tanpa jawaban.
+- **Galat:** `LLMError` (dasar; gagal setelah retry), `LLMUnavailable` (`LLM_API_KEY`/`LLM_MODEL` kosong), `LLMInvalidOutput`.
+- **Konkurensi:** setiap panggilan provider dilindungi `threading.Semaphore(MAX_CONCURRENT_AI_TASKS)` (default 2) di dalam `llm.py`.
+- **Konfigurasi** dari `Settings`: `LLM_API_KEY`, `LLM_MODEL` (PoC: `gemini-3.5-flash-lite`), `MAX_CONCURRENT_AI_TASKS`. Provider dan model dicatat ke `question_generations.llm_provider/llm_model`.
+- **Pengujian:** tes mengganti `llm.generate_json` dengan pengganti (monkeypatch), atau klien SDK palsu untuk menguji `llm.py` sendiri; tidak ada panggilan jaringan di tes.
+- **Prompt:** disimpan sebagai konstanta berbahasa Indonesia di `materials/segment.py` (`seg-v2`, `seg-manual-v1`), `materials/figures.py` (`fig-v4`), dan `generation/prompts.py` (M7). Versi prompt segmentasi dan gambar dicatat di dokumen ini (§8.5), bukan di kode, karena tidak disimpan ke database; versi prompt generasi disimpan ke `question_generations.prompt_version` (M7).
 
 ## 8. Pemrosesan dokumen
 
@@ -199,15 +201,15 @@ stateDiagram-v2
     pending --> extracting
     extracting --> segmenting
     segmenting --> chunking
-    chunking --> embedding
-    embedding --> ready
+    chunking --> ready
     extracting --> failed
     segmenting --> failed
     chunking --> failed
-    embedding --> failed
     failed --> pending : Proses ulang
     ready --> pending : Proses ulang
 ```
+
+Urutan fungsi (M3 **[ada]**; `pipeline.py` di M4–M5 memanggil urutan yang sama dan menyimpan hasil per tahap): `extract.extract(path)` → `extract.preprocess(raw)` → `segment.segment(clean, manual_topics)` → `figures.figure_candidates` + `figures.describe_figures` → `figures.with_figures` + `preprocess` ulang → `segment.align_segments` (batas topik dipindahkan ke elemen versi bergambar) → `chunk.chunk_segments`. Kode modul disalin dari notebook 01 tanpa perubahan logika; keluaran deterministiknya diuji identik dengan keluaran notebook untuk 6 dokumen uji (§8.6).
 
 ### 8.1 Ekstraksi (`extract.py`)
 
@@ -244,9 +246,9 @@ Tiga mode dicoba berurutan; masing-masing menghasilkan daftar `(nama topik, star
 
 Mode `overview` dan `full_llm` memanggil `llm.generate_json` dengan skema `[{topic, description, start, end}]`. Aturan prompt (`seg-v2`): satu topik adalah satu konsep utama beserta penjelasan lanjutannya (cara kerja, langkah, rumus, contoh, kelebihan dan kekurangan); ilustrasi dan contoh tidak menjadi topik sendiri; topik baru hanya saat materi pindah ke konsep utama lain yang setara; slide pembatas dan penutup ikut topik di dekatnya.
 
-**Mode `manual` (D-30).** Bila dosen memilih Manual saat unggah, ketiga mode di atas dilewati. Daftar nama topik dari dosen (`materials.manual_topics`) diperlakukan seperti daftar `overview`: LLM menetapkan rentang elemen untuk setiap nama. Bedanya, daftar bersifat tetap: satu nama = satu topik, tidak dipecah atau ditambah; nama yang tidak ditemukan di materi dilewati. Pre-processing, validasi rentang, dan langkah sesudahnya sama dengan mode otomatis. Berlaku untuk semua format.
+**Mode `manual` (D-30).** Bila dosen memilih Manual saat unggah, ketiga mode di atas dilewati. Daftar nama topik dari dosen (`materials.manual_topics`) diperlakukan seperti daftar `overview`: LLM menetapkan rentang elemen untuk setiap nama. Bedanya, daftar bersifat tetap: satu nama = satu topik, tidak dipecah atau ditambah; nama yang tidak ditemukan di materi dilewati. Pre-processing, validasi rentang, dan langkah sesudahnya sama dengan mode otomatis. Berlaku untuk semua format. Prompt `seg-manual-v1` memakai pengantar, aturan rentang, dan aturan pembagian topik yang sama dengan `seg-v2`, ditambah aturan daftar tetap dan "name: tulis persis seperti di daftar"; nama dari LLM dicocokkan kembali ke daftar dosen (tanpa membedakan huruf besar/kecil), nama di luar daftar dibuang dan rentangnya digabung ke topik sebelumnya oleh validasi rentang. Prompt ini baru dibuat di M3 (tidak diuji di PoC-1).
 
-Segmentasi hanya memakai teks. **Deskripsi gambar** (D-32, prompt `fig-v4`) dibuat sesudah segmentasi, pada tahap `chunking`, lalu disisipkan pada halaman terkait sebagai elemen `[Deskripsi gambar] …`; deskripsi tidak mengubah batas topik. Sumbernya: potongan halaman PDF (`pypdf`) serta berkas gambar asli PPTX/DOCX beserta teks sekitarnya; TXT dan dokumen tanpa gambar dilewati. Biaya sekitar 1–3 panggilan LLM per materi. Kegagalan deskripsi tidak membatalkan materi: chunk dibuat dari teks saja dan peringatan dicatat.
+Segmentasi hanya memakai teks. **Deskripsi gambar** (D-32, prompt `fig-v4`) dibuat sesudah segmentasi, pada tahap `chunking`, lalu disisipkan pada halaman terkait sebagai elemen `[Deskripsi gambar] …`; deskripsi tidak mengubah batas topik. Sumbernya: potongan halaman PDF (`pypdf`) serta berkas gambar asli PPTX/DOCX beserta teks sekitarnya; TXT dan dokumen tanpa gambar dilewati. Biaya sekitar 1–3 panggilan LLM per materi. Kegagalan deskripsi tidak membatalkan materi: chunk dibuat dari teks saja dan peringatan disimpan di `materials.warning` untuk ditampilkan ke dosen (D-34).
 
 Validasi hasil: rentang berurutan, tidak tumpang tindih, dalam batas; celah digabung ke segmen sebelumnya. Dokumen yang terlalu panjang untuk satu panggilan dibagi menjadi jendela elemen dan hasilnya digabung. Jika tetap tidak valid setelah satu percobaan ulang → `failed`.
 
@@ -258,28 +260,51 @@ Hasil disimpan: nama topik dicocokkan (case-insensitive) dengan `topics` milik d
 
 Per segmen: paragraf (`text`) digabung sampai ± 350 token (estimasi karakter / 4), **tanpa melintasi batas segmen**. Overlap berupa kalimat utuh terakhir dari chunk sebelumnya (maksimal 50 token), sehingga chunk tidak dimulai di tengah kalimat. Elemen yang terlalu panjang dipecah per kalimat atau baris (baris tabel tidak digabung). Deskripsi gambar tidak dipecah dan tidak menjadi overlap, kecuali lebih panjang dari ukuran chunk. `page_number` diambil dari elemen pertama chunk. Chunk disimpan permanen; **tidak** diproses ulang saat generasi soal (perbaikan terhadap penelitian Khanza). Ukuran 350 token ditetapkan di PoC-2 (D-32; menutup A-13).
 
-### 8.4 Embedding
+### 8.4 Tanpa embedding (D-33)
 
-Chunk di-embed per batch lewat `llm.embed` dan disimpan di `embedding` (M8). Kegagalan embedding **tidak** membatalkan materi: status tetap `ready` dengan peringatan, dan retrieval mode `topic` tetap berjalan; mode `topic_vector` memakai hanya chunk yang sudah ber-embedding.
+Chunk tidak di-embed. Retrieval memakai topik hasil segmentasi saja (§9.1).
+
+### 8.5 Parameter hasil PoC (D-29, D-32)
+
+Konstanta di modul, bukan variabel environment:
+
+| Modul | Parameter | Nilai |
+|---|---|---|
+| `extract.py` | judul PDF dokumen: font ≥ × font isi (`TITLE_FONT_RATIO`); panjang maks. judul | 1,15; 150 karakter |
+| | judul PDF slide: pita atas (`SLIDE_TITLE_TOP_BAND`); panjang maks. | 25 % tinggi halaman; 80 karakter |
+| | tabel PDF: baris min.; jarak antar-sel; rata-rata kata per sel maks. | 2; 0,05 lebar; 6 |
+| | kandidat gambar: luas gambar min.; jumlah kurva min. | 5 % halaman; 8 |
+| | header/footer: pita margin; muncul di ≥ halaman | 10 %; maks(3, 50 % halaman) |
+| | sampul (halaman 1) bila teks < ; halaman bertext sedikit bila < ; gabung teks bila < | 300; 40; 800 karakter |
+| | pencarian overview | 5 halaman pertama |
+| `segment.py` | `numbering` dipakai bila judul bernomor ≥ … dan rasio ≥ … | 3; 0,6 |
+| | ringkasan elemen untuk LLM; ukuran jendela | teks 160 karakter; 300 elemen |
+| | urutan mode otomatis; prompt | `numbering` → `overview` → `full_llm`; `seg-v2`, manual `seg-manual-v1`; temperature 0, seed 42 |
+| `figures.py` | prompt; halaman per panggilan; konteks teks per gambar (PPTX/DOCX) | `fig-v4`; 5; 1500 karakter |
+| `chunk.py` | ukuran chunk; overlap; estimasi token | 350 token; ≤ 50 token kalimat utuh; karakter / 4 |
+| `llm.py` | timeout; retry; jeda | 90 detik; 5 kali; 30 × n detik |
+
+### 8.6 CLI dan uji kesetaraan (M3)
+
+`python -m app.materials.cli <file> --out <folder> [--manual "Topik A;Topik B"] [--no-figures]` (dari `server/`, dengan `LLM_API_KEY`/`LLM_MODEL` di environment atau `.env`) menjalankan urutan di atas tanpa database dan menulis `elements.json` (elemen bersih + yang dibuang), `segments.json` (mode, catatan fallback, segmen, info gambar, peringatan), dan `chunks.json`. Dipakai untuk menguji modul pada dokumen nyata; bukan bagian dari API.
+
+Uji kesetaraan M3 terhadap `notebooks/outputs/segmentation/` (6 dokumen: 5 PDF, 1 PPTX): ekstraksi, pre-processing, struktur, segmen `numbering`, prompt `seg-v2`/`fig-v4`, kandidat gambar, penyisipan deskripsi, penyelarasan segmen, dan chunk 350 **identik**; jalur lengkap dengan jawaban LLM yang diputar ulang dari cache notebook juga identik. Run nyata dengan Gemini menghasilkan mode, jumlah topik, nama, dan batas topik yang sama dengan notebook; jumlah chunk dapat berbeda sedikit karena deskripsi gambar tidak deterministik.
 
 ## 9. RAG Pipeline
 
 ```mermaid
 flowchart LR
-    U["Unggah materi"] --> E["Ekstraksi"] --> S["Segmentasi topik"] --> C["Chunking"] --> V["Embedding"] --> D[("material_chunks<br/>+ topik")]
-    D --> R["Retrieval<br/>(topik / topik+vektor)"] --> P["Prompt"] --> L["LLM"] --> Q["Kandidat soal"] --> H["Review dosen"] --> B[("Bank soal")]
+    U["Unggah materi"] --> E["Ekstraksi"] --> S["Segmentasi topik"] --> C["Chunking"] --> D[("material_chunks<br/>+ topik")]
+    D --> R["Retrieval<br/>(per topik)"] --> P["Prompt"] --> L["LLM"] --> Q["Kandidat soal"] --> H["Review dosen"] --> B[("Bank soal")]
 ```
 
 Indeks (kiri) berjalan **sekali saat unggah**; generasi (kanan) memakai hasilnya berulang kali.
 
 ### 9.1 Retrieval (`generation/retrieval.py`)
 
-Masukan: `topic_ids`, `material_ids?`, `question_count`, `retrieval_mode`, `extra_instruction?`. Satu panggilan LLM menghasilkan **5 soal** dari **`k` = 5 chunk** (D-32; sekitar 2.400 token prompt). Bila beberapa topik dipilih, `k` dibagi merata. Mode bawaan **`topic`**; `topic_vector` (M8) tersedia sebagai pembanding untuk evaluasi Bab 4, karena di PoC-2 keduanya tidak berbeda terukur.
+Masukan: `topic_ids`, `material_ids?`, `question_count`, `extra_instruction?`. Satu panggilan LLM menghasilkan **5 soal** dari **`k` = 5 chunk** (D-32; sekitar 2.400 token prompt). Bila beberapa topik dipilih, `k` dibagi merata. Satu mode, **`topic`** (D-33; di PoC-2 mode vektor `topic_vector` tidak berbeda terukur sehingga tidak dibuat): chunk dari segmen yang `topic_id` terpilih, `ORDER BY used_count ASC, last_used_at ASC NULLS FIRST, random()`, `LIMIT k`.
 
-- **`topic`**: chunk dari segmen yang `topic_id` terpilih, `ORDER BY used_count ASC, last_used_at ASC NULLS FIRST, random()`, `LIMIT k`.
-- **`topic_vector`**: query dibuat dari nama + deskripsi topik (+ `extra_instruction` bila ada) lalu di-embed. Dalam topik yang sama, ambil `3k` chunk dengan kemiripan kosinus tertinggi (`embedding <=> :q`), lalu pilih `k` yang paling jarang dipakai (`used_count`, `last_used_at`). Fallback ke `topic` bila tidak ada chunk ber-embedding.
-
-Hasil dicatat ke `question_generations.context` (urutan dan skor). Permintaan lebih dari 5 soal dibagi per 5 soal (D-32: 10 soal per panggilan menggandakan pelanggaran kaidah dan menurunkan validitas); tiap panggilan LLM memakai set chunk sendiri agar soal beragam.
+Hasil dicatat ke `question_generations.context` (chunk dan urutannya). Permintaan lebih dari 5 soal dibagi per 5 soal (D-32: 10 soal per panggilan menggandakan pelanggaran kaidah dan menurunkan validitas); tiap panggilan LLM memakai set chunk sendiri agar soal beragam.
 
 ### 9.2 Prompt dan keluaran
 
@@ -332,8 +357,8 @@ sequenceDiagram
 2. Task membuka `SessionLocal()` sendiri dan menutupnya di `finally`.
 3. Commit di setiap tahap agar status terlihat dan kemajuan parsial aman.
 4. Seluruh isi task dibungkus `try/except` → `status='failed'` + `error_message` + log.
-5. Pemanggilan LLM/embedding dibatasi `Semaphore(MAX_CONCURRENT_AI_TASKS)`.
-6. **Startup:** semua `materials.status IN (extracting, segmenting, chunking, embedding)` dan `question_generations.status = 'processing'` dipindah ke `failed` ("Terhenti karena server restart"). `pending` yang tertinggal juga ditandai `failed` agar dosen menekan "Proses ulang" (lebih jelas daripada otomatis diulang).
+5. Pemanggilan LLM dibatasi `Semaphore(MAX_CONCURRENT_AI_TASKS)`.
+6. **Startup:** semua `materials.status IN (extracting, segmenting, chunking)` dan `question_generations.status = 'processing'` dipindah ke `failed` ("Terhenti karena server restart"). `pending` yang tertinggal juga ditandai `failed` agar dosen menekan "Proses ulang" (lebih jelas daripada otomatis diulang).
 7. Satu proses uvicorn; **jangan** `--workers N` (A-11).
 
 **Batasan dan konsekuensi**
@@ -350,7 +375,7 @@ sequenceDiagram
 
 | Service | Image | Isi | Volume | Port (demo) |
 |---|---|---|---|---|
-| `postgres` | `pgvector/pgvector:pg16` | database | `postgres_data` | `127.0.0.1:5432` (hanya mesin lokal, untuk API/pytest di luar Docker) |
+| `postgres` | `postgres:16` | database | `postgres_data` | `127.0.0.1:5432` (hanya mesin lokal, untuk API/pytest di luar Docker) |
 | `api` | build `server/` | FastAPI; start: `alembic upgrade head && uvicorn app.main:app` | `storage_data` → `/data` | 8000 |
 | `client` | build `client/` (multi-stage: Node build → nginx) | file statis | — | 3000 → 80 |
 
@@ -366,7 +391,7 @@ Variabel environment (satu `.env`, semuanya terdokumentasi di `.env.example`):
 | `JWT_EXPIRE_MINUTES` | default 480 |
 | `CORS_ORIGINS` | origin klien |
 | `STORAGE_DIR`, `MAX_UPLOAD_MB` | storage dan batas unggah (default 20) |
-| `LLM_API_KEY`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM` | integrasi LLM |
+| `LLM_API_KEY`, `LLM_MODEL` | integrasi LLM (sudah dibaca `Settings` sejak M3; diteruskan ke service `api` di `docker-compose.yml` mulai M4) |
 | `MAX_CONCURRENT_AI_TASKS` | default 2 |
 | `VITE_API_BASE_URL` | build-time klien |
 

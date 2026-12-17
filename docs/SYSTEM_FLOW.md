@@ -127,8 +127,7 @@ flowchart TD
     C -->|ya| D[Simpan elements.json]
     D --> E["status=segmenting → Alur 6"]
     E --> F["status=chunking → Alur 7"]
-    F --> G["status=embedding → Alur 7"]
-    G --> H["status=ready"]
+    F --> H["status=ready (+ warning bila deskripsi gambar gagal, D-34)"]
     B -.->|exception| X
     E -.->|exception| X
     F -.->|exception| X
@@ -167,22 +166,17 @@ Dosen kemudian dapat mengoreksi: ubah nama topik, tambah, hapus, gabung, atau pi
 
 Untuk mengubah **batas** topik, dosen memakai **Atur ulang topik** di halaman materi (D-30, PROC-6): form Manual terisi nama topik materi itu (urut posisi segmen) → dosen mengubah daftar → konfirmasi → alur proses ulang (Alur 5): segmen dan chunk materi itu dihapus, `segmentation_mode='manual'`, `manual_topics` diganti, status `pending`, lalu segmentasi dan chunking dijalankan ulang untuk seluruh materi. Atur ulang (dan proses ulang materi `ready`) ditolak 409 hanya selama ada generasi `pending`/`processing` yang memakai topik dari materi itu. Soal di bank soal tetap ada; soal pada topik yang tidak lagi punya segmen diberi tanda (D-31). Topik yang menjadi kosong tidak dihapus otomatis.
 
-## 7. Chunking dan embedding
+## 7. Chunking
 
 ```mermaid
 flowchart TD
     A0["Deskripsi gambar (fig-v4) disisipkan ke halaman terkait"] --> A
     A[Segmen] --> B["Gabungkan elemen text menjadi chunk ±350 token, tanpa melintasi segmen"]
     B --> C["INSERT material_chunks (chunk_index, content, page_number, token_count)"]
-    C --> D[Batch teks chunk]
-    D --> E["llm.embed (dibatasi semaphore)"]
-    E -->|berhasil| F["UPDATE embedding"]
-    E -->|gagal setelah retry| G["Catat peringatan, materi tetap ready"]
-    F --> H[status=ready]
-    G --> H
+    C --> H[status=ready]
 ```
 
-Chunk bersifat permanen; tidak dibuat ulang saat generasi.
+Chunk bersifat permanen; tidak dibuat ulang saat generasi. Chunk tidak di-embed (D-33).
 
 ## 8. Generasi soal (GEN-1..3)
 
@@ -193,7 +187,7 @@ sequenceDiagram
     participant T as Task latar
     participant L as LLM
     participant D as DB
-    U->>A: POST /courses/{id}/generations (topik, tipe, kesulitan, jumlah, mode retrieval, instruksi)
+    U->>A: POST /courses/{id}/generations (topik, tipe, kesulitan, jumlah, instruksi)
     A->>A: Validasi (jumlah 1-20, topik milik dosen pada mata kuliah, ada chunk)
     A->>D: INSERT question_generations status=pending, params
     A-->>U: 202 id
@@ -220,16 +214,9 @@ Jika tidak ada chunk pada topik terpilih, permintaan ditolak 422 sebelum membuat
 
 ```mermaid
 flowchart TD
-    A["Input: topic_ids, material_ids?, question_count, retrieval_mode"] --> B["Hitung k (3 sampai 10, dibatasi anggaran token)"]
-    B --> C{retrieval_mode}
-    C -->|topic| D["Chunk dari segmen topik terpilih ORDER BY used_count, last_used_at NULLS FIRST, random LIMIT k"]
-    C -->|topic_vector| E["Embed query: nama + deskripsi topik + instruksi"]
-    E --> F{Ada chunk ber-embedding?}
-    F -->|tidak| D
-    F -->|ya| G["Top 3k by cosine di dalam topik"]
-    G --> H["Pilih k paling jarang dipakai"]
+    A["Input: topic_ids, material_ids?, question_count"] --> B["k = 5 chunk per batch 5 soal (D-32)"]
+    B --> D["Chunk dari segmen topik terpilih ORDER BY used_count, last_used_at NULLS FIRST, random LIMIT k"]
     D --> I["Konteks: daftar chunk bernomor"]
-    H --> I
     I --> J["Simpan ke question_generations.context"]
 ```
 
@@ -274,6 +261,6 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
 
 | Objek | Status | Terminal |
 |---|---|---|
-| `materials` | pending, extracting, segmenting, chunking, embedding, ready, failed | ready, failed |
+| `materials` | pending, extracting, segmenting, chunking, ready, failed | ready, failed |
 | `question_generations` | pending, processing, completed, failed | completed, failed |
 | `generated_questions` (`review_status`) | pending, accepted, rejected | accepted, rejected |

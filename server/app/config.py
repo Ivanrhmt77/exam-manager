@@ -24,6 +24,10 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
 
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = ""
+    MAX_CONCURRENT_AI_TASKS: int = Field(default=2, ge=1)
+
     @property
     def database_url(self) -> str:
         if self.DATABASE_URL:

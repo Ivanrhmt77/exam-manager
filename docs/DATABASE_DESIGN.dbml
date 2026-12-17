@@ -1,5 +1,5 @@
 // =====================================================================
-// ExamManager — Database Design (PostgreSQL 16 + pgvector) — scope MVP
+// ExamManager — Database Design (PostgreSQL 16) — scope MVP
 // Penjelasan lengkap: docs/DATABASE_DESIGN.md (dokumen ini hanya struktur).
 // Tempel ke https://dbdiagram.io untuk merender ERD.
 //
@@ -15,8 +15,6 @@
 //   - Unique index berbasis ekspresi: topics (course_id, created_by_user_id, lower(name))
 //   - Partial unique index: question_options (question_id) WHERE is_correct
 //   - Partial unique index: users (nip) WHERE nip IS NOT NULL, users (nrp) WHERE nrp IS NOT NULL
-//   - Extension: CREATE EXTENSION vector;
-//   - Index HNSW pada material_chunks.embedding (vector_cosine_ops)
 //
 // Fitur ujian (paket ujian, penugasan, attempt, jawaban, penilaian) DITUNDA
 // dan sengaja tidak ada di sini. Lihat DATABASE_DESIGN.md §13.
@@ -75,7 +73,6 @@ Enum material_status {
   extracting
   segmenting
   chunking
-  embedding
   ready
   failed
 }
@@ -112,11 +109,6 @@ Enum bloom_level {
 Enum question_source {
   ai
   manual
-}
-
-Enum retrieval_mode {
-  topic
-  topic_vector
 }
 
 Enum generation_status {
@@ -232,6 +224,7 @@ Table materials {
   segmentation_mode varchar(20) [note: 'segmentation_mode. Mode yang dipakai (data evaluasi)']
   manual_topics jsonb [note: 'D-30: larik nama topik isian dosen untuk mode manual; NULL = otomatis']
   error_message text [note: 'terisi jika status = failed']
+  warning text [note: 'D-34: peringatan yang tidak menggagalkan materi (mis. deskripsi gambar gagal); dikosongkan saat proses ulang']
   processed_at timestamptz [note: 'saat status menjadi ready']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
@@ -267,7 +260,6 @@ Table material_segments {
   material_id uuid [not null, ref: > materials.id] // ON DELETE CASCADE
   topic_id uuid [ref: > topics.id]                 // ON DELETE SET NULL (NULL = belum terklasifikasi)
   position integer [not null, note: 'mulai dari 1']
-  heading text
   start_element_index integer [not null]
   end_element_index integer [not null, note: 'inklusif; CHECK >= start']
   created_at timestamptz [not null, default: `now()`]
@@ -286,7 +278,6 @@ Table material_chunks {
   content text [not null]
   token_count integer [not null, note: 'estimasi; CHECK > 0']
   page_number integer [note: 'halaman PDF / nomor slide awal']
-  embedding "vector(768)" [note: 'pgvector; NULL sebelum tahap embedding. Dimensi mengikuti model embedding (asumsi A-04)']
   used_count integer [not null, default: 0, note: 'bertambah saat soal dari chunk ini DITERIMA dosen']
   last_used_at timestamptz
   created_at timestamptz [not null, default: `now()`]
@@ -294,7 +285,6 @@ Table material_chunks {
 
   indexes {
     (material_segment_id, position) [unique]
-    // HNSW (embedding vector_cosine_ops) -> migration
   }
 }
 
@@ -310,9 +300,8 @@ Table question_generations {
   difficulty varchar(10) [not null, note: 'difficulty_level']
   bloom_level varchar(20) [note: 'bloom_level, opsional']
   question_count smallint [not null, note: 'CHECK 1..20']
-  retrieval_mode varchar(20) [not null, default: 'topic', note: 'retrieval_mode']
   params jsonb [not null, note: '{"topic_ids":[uuid,...],"material_ids":[uuid,...]|null,"extra_instruction":string|null}']
-  context jsonb [note: '[{"chunk_id":uuid,"position":1,"score":0.83|null}, ...] chunk yang masuk prompt (jejak RAG)']
+  context jsonb [note: '[{"chunk_id":uuid,"position":1}, ...] chunk yang masuk prompt (jejak RAG)']
   status varchar(20) [not null, default: 'pending', note: 'generation_status']
   llm_provider varchar(50)
   llm_model varchar(100)

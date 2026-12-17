@@ -22,7 +22,7 @@ Urutan: `docs/PROJECT_CONTEXT.md` → `docs/FEATURE_SCOPE.md` → `docs/DEVELOPM
 
 - Frontend: Vite + React 19 + TypeScript + React Router + Tailwind 4 + shadcn/base-ui + axios.
 - Backend: FastAPI modular monolith, SQLAlchemy 2 sinkron, Alembic, Pydantic v2.
-- DB: PostgreSQL 16 + pgvector (`pgvector/pgvector:pg16`).
+- DB: PostgreSQL 16 (`postgres:16`). **Tanpa** pgvector/embedding (D-33); retrieval hanya berdasarkan topik.
 - Auth: JWT access token saja. **Tanpa** refresh token, Redis, blocklist.
 - Proses latar: `BackgroundTasks` + status di DB. **Tanpa** Redis/RQ/Celery/worker.
 - File: disk lokal + Docker volume. **Tanpa** MinIO/S3.
@@ -30,7 +30,7 @@ Urutan: `docs/PROJECT_CONTEXT.md` → `docs/FEATURE_SCOPE.md` → `docs/DEVELOPM
 
 ## 3. Prinsip
 
-1. **Sederhana dahulu.** Jangan menambah abstraksi, layer (repository/service/manager), pola desain, atau dependency tanpa alasan nyata. Jangan membuat struktur folder hanya agar tampak rapi.
+1. **Sederhana dahulu.** Jangan menambah abstraksi, layer (repository/service/manager), pola desain, atau dependency tanpa alasan nyata. Jangan membuat struktur folder hanya agar tampak rapi. **Tulis hanya kode yang dipakai** (D-33): jangan menulis fungsi, konstanta, variabel konfigurasi, atau dependency "untuk nanti"; tambahkan saat milestone yang memakainya.
 2. Kerjakan **satu fitur end-to-end** (migration → API → UI → tes) sesuai milestone. Tidak ada placeholder yang dianggap selesai.
 3. Periksa kode yang ada sebelum membuat yang baru; pertahankan yang layak; jangan rewrite tanpa alasan.
 4. Jangan mengerjakan fitur **Ditunda/Tidak dikerjakan** (FEATURE_SCOPE) dan jangan menambah fitur di luar scope tanpa persetujuan.
@@ -64,8 +64,8 @@ Urutan: `docs/PROJECT_CONTEXT.md` → `docs/FEATURE_SCOPE.md` → `docs/DEVELOPM
 
 ## 7. Aturan LLM dan pengujian
 
-- Semua panggilan LLM/embedding hanya lewat `app/llm.py`. Keluaran dalam JSON terstruktur, divalidasi Pydantic + aturan per tipe soal.
-- **Tes tidak pernah memanggil LLM asli** (mock `generate_json`/`embed`). Prioritas tes: auth/RBAC, akses mata kuliah, validasi, segmentasi, retrieval, transaksi terima-kandidat.
+- Semua panggilan LLM hanya lewat `app/llm.py`. Keluaran dalam JSON terstruktur, divalidasi Pydantic + aturan per tipe soal.
+- **Tes tidak pernah memanggil LLM asli** (mock `generate_json`). Prioritas tes: auth/RBAC, akses mata kuliah, validasi, segmentasi, retrieval, transaksi terima-kandidat.
 - Soal AI masuk ke `generated_questions` (staging); hanya soal yang **diterima dosen** disalin ke `questions`.
 
 ## 8. Cara berkomunikasi
@@ -92,11 +92,11 @@ Bila dua dokumen bertentangan, jangan memilih diam-diam: laporkan ke pengguna. O
 
 ## 11. Status implementasi
 
-Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role; Vitest; image nginx); M2 selesai (admin: dosen, mahasiswa, mata kuliah + penugasan, kelas + peserta, dashboard; dosen: Mata Kuliah Saya, Kelas Saya; CHECK enum); PoC-1 selesai (notebook 01 segmentasi, `docs/POC_FINDINGS.md`, D-29); PoC-2 selesai (notebook 02 generasi soal, `docs/POC_FINDINGS.md` §11–§19, `docs/POC_EVALUATION.md`, D-32); keputusan segmentasi manual dan retensi soal (D-30, D-31); berikutnya M3 (porting hasil PoC).** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
+Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role; Vitest; image nginx); M2 selesai (admin: dosen, mahasiswa, mata kuliah + penugasan, kelas + peserta, dashboard; dosen: Mata Kuliah Saya, Kelas Saya; CHECK enum); PoC-1 selesai (notebook 01 segmentasi, `docs/POC_FINDINGS.md`, D-29); PoC-2 selesai (notebook 02 generasi soal, `docs/POC_FINDINGS.md` §11–§19, `docs/POC_EVALUATION.md`, D-32); keputusan segmentasi manual dan retensi soal (D-30, D-31); M3 selesai (`app/llm.py`, `app/materials/{extract,segment,figures,chunk,cli}.py` disalin dari notebook 01 dan diuji setara; mode `manual`; tanpa DB/UI); D-33: tanpa embedding/pgvector, `llm.py` hanya `generate_json`, image `postgres:16`; berikutnya M4 (upload materi).** CLI uji modul: `python -m app.materials.cli <file> --out <folder>` dari `server/`. Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
 
 ## 12. Fase eksperimen (PoC)
 
-- Urutan (D-28): Perencanaan (selesai) → Fondasi M0–M2 → **PoC-1 (notebook 01 segmentasi)** → **PoC-2 (notebook 02 generasi soal, dari chunk keluaran PoC-1)** → M3–M5 → M6 → M7–M8 → M9. **Jangan mengimplementasikan kode AI apa pun (ekstraksi, segmentasi, chunking, `llm.py`, generasi, retrieval) di `server/` sebelum gerbang PoC-1 dan PoC-2 terpenuhi** (DEVELOPMENT_PLAN §3.8). M0–M2 dan M6 tidak menunggu PoC.
+- Urutan (D-28): Perencanaan (selesai) → Fondasi M0–M2 → **PoC-1 (notebook 01 segmentasi)** → **PoC-2 (notebook 02 generasi soal, dari chunk keluaran PoC-1)** → M3–M5 → M6 → M7 → M9 (M8 dihapus, D-33). **Jangan mengimplementasikan kode AI apa pun (ekstraksi, segmentasi, chunking, `llm.py`, generasi, retrieval) di `server/` sebelum gerbang PoC-1 dan PoC-2 terpenuhi** (DEVELOPMENT_PLAN §3.8). M0–M2 dan M6 tidak menunggu PoC.
 - Notebook (`notebooks/`, root repo) hanya untuk eksperimen: tidak diimpor oleh `server/`, tidak masuk image Docker, dependency terpisah (`notebooks/requirements.txt`), kunci API di `notebooks/.env` (tidak di-commit), `outputs/` tidak di-commit.
 - Notebook harus dapat dijalankan ulang (Restart & Run All), parameter di satu sel konfigurasi, tanpa paket/CI sendiri. Jangan membuatnya sekadar demonstrasi; harus ada evaluasi terhadap label emas/rubrik.
 - Bila hasil PoC menyarankan perubahan pada dokumen desain, tulis sebagai **rekomendasi** di `POC_FINDINGS.md` dan minta persetujuan; jangan mengubah keputusan sendiri.

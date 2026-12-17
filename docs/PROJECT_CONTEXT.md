@@ -33,7 +33,7 @@ Tidak ada registrasi mandiri; akun dibuat admin dengan password awal dan `must_c
 
 Ringkasan; daftar lengkap dengan ID di [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md).
 
-**Core MVP:** autentikasi dan RBAC; admin user/mata kuliah/kelas; manajemen materi (PDF, DOCX, PPTX, TXT); pemrosesan dokumen (ekstraksi, segmentasi topik, chunking, embedding); koreksi topik; generasi soal (4 tipe: pilihan ganda, benar/salah, isian singkat, esai); review; bank soal.
+**Core MVP:** autentikasi dan RBAC; admin user/mata kuliah/kelas; manajemen materi (PDF, DOCX, PPTX, TXT); pemrosesan dokumen (ekstraksi, segmentasi topik, chunking); koreksi topik; generasi soal (4 tipe: pilihan ganda, benar/salah, isian singkat, esai); review; bank soal.
 
 **Pendukung (bila waktu cukup):** dashboard, profil, pelengkap kecil.
 
@@ -46,7 +46,7 @@ Ringkasan; daftar lengkap dengan ID di [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md).
 ```mermaid
 flowchart LR
     A["Admin menyiapkan<br/>akun, mata kuliah, kelas"] --> B["Dosen mengunggah materi"]
-    B --> C["Sistem memproses:<br/>ekstraksi, topik, chunk, embedding"]
+    B --> C["Sistem memproses:<br/>ekstraksi, topik, chunk"]
     C --> D["Dosen memeriksa/mengoreksi topik"]
     D --> E["Dosen meminta generasi soal"]
     E --> F["Sistem mengambil konteks (RAG)<br/>dan memanggil LLM"]
@@ -58,9 +58,9 @@ Detail langkah: [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md).
 
 ## 6. Pendekatan AI dan RAG
 
-- **Indeks dibuat sekali saat unggah:** ekstraksi → segmentasi topik → chunking → embedding. Tidak diulang tiap generasi.
+- **Indeks dibuat sekali saat unggah:** ekstraksi → segmentasi topik → deskripsi gambar → chunking. Tidak diulang tiap generasi.
 - **Segmentasi topik** bertingkat: penomoran judul → daftar topik/outline + LLM → LLM penuh.
-- **Retrieval** dua mode, dicatat per generasi: `topic` (chunk dari topik terpilih, pilih yang paling jarang dipakai) dan `topic_vector` (kandidat teratas menurut kemiripan vektor di dalam topik, lalu pilih yang paling jarang dipakai). Perbandingan keduanya menjadi bahan evaluasi.
+- **Retrieval berbasis topik:** chunk dari topik terpilih, yang paling jarang dipakai lebih dahulu. Tanpa embedding atau pencarian vektor (D-33): di PoC-2 mode vektor tidak memberi perbedaan terukur.
 - **Prompt** dibentuk backend dari parameter, kaidah penulisan soal, dan konteks; model dilarang memakai pengetahuan di luar konteks. Keluaran JSON terstruktur dan divalidasi per tipe.
 - **Human-in-the-loop:** AI menulis ke tabel staging (`generated_questions`); hanya soal yang diterima dosen disalin ke `questions`.
 
@@ -72,11 +72,11 @@ Detail: SYSTEM_ARCHITECTURE bagian RAG Pipeline.
 |---|---|
 | Frontend | Vite + React 19 + TypeScript + React Router + Tailwind CSS 4 + komponen shadcn/base-ui (repo) + axios |
 | Backend | Python 3.12 + FastAPI (modular monolith) + SQLAlchemy 2 (sinkron) + Alembic + Pydantic v2 |
-| Database | PostgreSQL 16 + pgvector (`pgvector/pgvector:pg16`) |
+| Database | PostgreSQL 16 (`postgres:16`) |
 | Auth | JWT access token saja (8 jam), argon2, tanpa refresh token/Redis |
 | Proses latar | FastAPI `BackgroundTasks` + status di DB (tanpa worker/Redis/RQ) |
 | File | Disk lokal + Docker volume |
-| LLM | Satu provider lewat SDK langsung (Google Gemini, D-26); embedding 768 dimensi |
+| LLM | Satu provider lewat SDK langsung (Google Gemini, D-26); tanpa embedding (D-33) |
 | Dokumen | `pdfminer.six`, `pypdf`, python-docx, python-pptx |
 | Pengujian | pytest; LLM selalu di-mock |
 | Deploy | Docker Compose: `postgres`, `api`, `client` |
@@ -135,4 +135,4 @@ Aturan konflik: bila dokumen berbeda, urutan otoritas: `FEATURE_SCOPE` (apa) →
 
 ## 13. Asumsi yang belum dikonfirmasi
 
-Daftar penuh A-01..A-16 di PROJECT_DECISIONS §3. Yang paling berdampak: A-04 (dimensi embedding 768), A-13 (parameter chunk/segmentasi, ditetapkan di PoC-1), A-11 (satu proses uvicorn).
+Daftar penuh A-01..A-16 di PROJECT_DECISIONS §3. Yang paling berdampak: A-13 (parameter chunk/segmentasi, ditetapkan di PoC-1), A-11 (satu proses uvicorn).
