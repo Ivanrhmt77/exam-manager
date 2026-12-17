@@ -58,6 +58,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | MAT-3 | Detail materi: topik, segmen, chunk | |
 | MAT-4 | Edit judul/deskripsi; hapus materi (dengan konfirmasi dampak) | Soal tetap ada dengan tanda "materi dihapus" (D-31); ditolak (409) selama ada generasi berjalan |
 | MAT-5 | Proses ulang materi yang gagal atau ingin disegmentasi ulang | |
+| MAT-6 | Pratinjau file asli per halaman di detail materi (semua format) dan unduh file asli | D-36; DOCX/PPTX/TXT dikonversi ke PDF dengan LibreOffice |
 | PROC-1 | Ekstraksi teks terstruktur (title/teks + halaman); tabel PDF disusun ulang per baris | `pdfminer.six`, `pypdf`, python-docx, python-pptx. Gambar berupa shape/SmartArt/chart di PPTX/DOCX tidak terbaca (D-29) |
 | PROC-2 | Segmentasi topik 3 mode: numbering → overview → full-LLM | Inti kontribusi penelitian; hasil full-LLM dapat diedit dosen |
 | PROC-5 | Segmentasi manual: saat unggah, dosen memilih Otomatis atau Manual; Manual = dosen mengisi daftar nama topik, LLM memetakan ke materi seperti `overview` | D-30; semua format |

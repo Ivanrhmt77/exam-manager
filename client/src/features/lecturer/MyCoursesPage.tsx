@@ -1,4 +1,5 @@
-import { BookX } from "lucide-react"
+import { Link } from "react-router"
+import { BookX, FileText } from "lucide-react"
 import { useAsync } from "@/lib/useAsync"
 import Badge from "@/shared/Badge"
 import { EmptyState, ErrorState } from "@/shared/DataState"
@@ -43,6 +44,13 @@ export default function MyCoursesPage() {
                 <p className="mt-auto pt-4 type-body-sm text-neutral-500">
                   Pengampu: {course.lecturers.map((lecturer) => lecturer.name).join(", ")}
                 </p>
+                <Link
+                  to={`/courses/${course.id}/materials`}
+                  className="mt-4 inline-flex items-center gap-1.5 self-start rounded-md type-label-lg text-primary-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  <FileText className="size-4" aria-hidden="true" />
+                  Kelola materi
+                </Link>
               </article>
           ))}
         </div>

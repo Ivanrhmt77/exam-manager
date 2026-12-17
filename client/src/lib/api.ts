@@ -92,6 +92,14 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Class not found": "Kelas tidak ditemukan.",
   "Student is already enrolled in this class": "Mahasiswa sudah terdaftar di kelas ini.",
   "Student is not enrolled in this class": "Mahasiswa tidak terdaftar di kelas ini.",
+  "Legacy .ppt/.doc format is not supported":
+    "Format .ppt/.doc belum didukung. Simpan ulang sebagai .pptx/.docx (File → Save As) lalu unggah kembali.",
+  "Unsupported file type": "Format file tidak didukung. Gunakan PDF, DOCX, PPTX, atau TXT.",
+  "File is too large": "Ukuran file melebihi batas unggah.",
+  "File is empty": "File kosong.",
+  "Invalid file name": "Nama file tidak valid.",
+  "Material not found": "Materi tidak ditemukan.",
+  "Material is still being processed": "Materi sedang diproses. Tunggu hingga selesai.",
 }
 
 export function getApiErrorMessage(error: unknown, fallback = "Terjadi kesalahan. Coba lagi.") {

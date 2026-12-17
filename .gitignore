@@ -24,3 +24,4 @@ notebooks/outputs/
 notebooks/data/raw/*
 !notebooks/data/raw/.gitkeep
 .ipynb_checkpoints/
+storage/

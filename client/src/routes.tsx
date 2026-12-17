@@ -1,4 +1,4 @@
-import { Outlet, createBrowserRouter } from "react-router"
+import { Navigate, Outlet, createBrowserRouter } from "react-router"
 import { AuthProvider, RequireAuth, RequireRole, type UserRole } from "@/lib/auth"
 import RoleShell from "@/shared/RoleShell"
 import NotFoundPage from "@/shared/NotFoundPage"
@@ -13,6 +13,9 @@ import ClassesPage from "@/features/admin/ClassesPage"
 import ClassDetailPage from "@/features/admin/ClassDetailPage"
 import LecturerDashboardPage from "@/features/lecturer/LecturerDashboardPage"
 import MyCoursesPage from "@/features/lecturer/MyCoursesPage"
+import CourseLayout from "@/features/lecturer/CourseLayout"
+import MaterialsPage from "@/features/materials/MaterialsPage"
+import MaterialDetailPage from "@/features/materials/MaterialDetailPage"
 import MyClassesPage from "@/features/lecturer/MyClassesPage"
 import MyClassDetailPage from "@/features/lecturer/MyClassDetailPage"
 import StudentDashboardPage from "@/features/student/StudentDashboardPage"
@@ -56,6 +59,15 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <LecturerDashboardPage /> },
           { path: "courses", element: <MyCoursesPage /> },
+          {
+            path: "courses/:courseId",
+            element: <CourseLayout />,
+            children: [
+              { index: true, element: <Navigate to="materials" replace /> },
+              { path: "materials", element: <MaterialsPage /> },
+              { path: "materials/:materialId", element: <MaterialDetailPage /> },
+            ],
+          },
           { path: "classes", element: <MyClassesPage /> },
           { path: "classes/:id", element: <MyClassDetailPage /> },
           { path: "profile", element: <ProfilePage /> },

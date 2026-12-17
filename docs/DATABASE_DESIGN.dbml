@@ -208,7 +208,7 @@ Table class_students {
 }
 
 // ---------------------------------------------------------------------
-// Material & RAG  [NEW]
+// Material & RAG  [NEW; materials EXISTING sejak M4, kolom segmentation_mode/manual_topics/warning dan status segmenting/chunking ditambah M5 (D-35)]
 // ---------------------------------------------------------------------
 
 Table materials {

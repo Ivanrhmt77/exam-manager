@@ -218,6 +218,8 @@ Unique `(class_id, user_id)`.
 
 Format `.ppt` (lama) tidak didukung; hanya `pptx`.
 
+Kolom `segmentation_mode`, `manual_topics`, `warning` dan nilai status `segmenting`/`chunking` dibuat di migration M5 (D-35); migration M4 hanya membuat kolom lainnya.
+
 ### 5.7 `topics` *(baru)*
 
 | Kolom | Tipe | Null | Keterangan |
@@ -626,8 +628,8 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M0 | `classes` | Ganti unique `(user_course_id, class_index)` → `(user_course_id, academic_year, term, class_index)`; index `(academic_year, term)`; default `status = 'active'` | Longgar, tidak ada data yang melanggar |
 | M0 | nilai enum, index FK | Kolom enum lama menyimpan **nama** anggota Python (`LECTURER`, `ODD`, `THEORETICAL`); dikonversi ke **value** huruf kecil sesuai dokumen ini (`users.role`, `courses.delivery_type`, `classes.term`, `classes.status`). Index `user_courses.course_id`, `class_students.user_id` (§8) | Model memakai `values_callable`, jadi kode dan data harus naik bersama |
 | M2 | CHECK enum | `ck_users_role`, `ck_courses_category`, `ck_courses_delivery_type`, `ck_classes_term`, `ck_classes_status` (revisi `7c1e4b2a9d55`) | Gagal bila ada data dengan nilai di luar daftar; periksa dengan `SELECT DISTINCT` per kolom dahulu |
-| M4 | `materials` | Tabel `materials` + index; kolom `warning` (D-34) | — |
-| M5 | `topics`, `material_segments`, `material_chunks` | `material_segments` tanpa `heading` (D-34). Tambah `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode` (D-30) | — |
+| M4 | `materials` | Tabel `materials` + index, tanpa `segmentation_mode`, `manual_topics`, `warning`; CHECK status `pending`/`extracting`/`ready`/`failed` (D-35). Revisi `84bceed0758c` | — |
+| M5 | `topics`, `material_segments`, `material_chunks`; kolom materi | `material_segments` tanpa `heading` (D-34). Tambah `materials.segmentation_mode` (termasuk nilai `manual`, D-30), `materials.manual_topics`, `materials.warning` (D-34), dan nilai status `segmenting`, `chunking` (D-35) | Mengganti CHECK `ck_materials_status` |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct`; kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31) | — |
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id`; `source_quote`, `source_chunk_id` (D-32) | — |
 

@@ -301,8 +301,13 @@ flowchart LR
 - **Fitur:** MAT-1..5, PROC-1.
 - **Frontend:** halaman `Materials` mata kuliah (upload dengan validasi, daftar + status badge, detail, hapus, proses ulang), polling status.
 - **Backend:** modul `materials` (router, `storage.py`); `BackgroundTasks` + pipeline tahap ekstraksi; status machine; recovery saat startup; batas ukuran dan ekstensi.
-- **Perubahan DB:** M4: `materials` (termasuk `warning`, D-34).
+- **Perubahan DB:** M4: `materials` tanpa kolom segmentasi/peringatan (D-35).
 - **Kriteria:** upload PDF/DOCX/PPTX/TXT → `ready` tahap ekstraksi (`elements.json` tersimpan); file rusak/kosong → `failed` dengan pesan jelas; restart server mengubah status menggantung menjadi `failed`; dosen lain (termasuk pengampu mata kuliah yang sama) tidak bisa mengakses; hapus dosen yang punya materi → 409.
+- **Status:** selesai (2026-12-17).
+  - Backend: `storage.py`, `materials/{models,schemas,router,pipeline}.py`, `require_course_access` + `GET /me/courses/{id}`, pemulihan status saat startup, migration `84bceed0758c`, `STORAGE_DIR`/`MAX_UPLOAD_MB`, volume `storage_data`.
+  - Frontend: halaman mata kuliah `/courses/:courseId` dengan sidebar konteks mata kuliah (menu Materi), daftar materi, modal unggah dengan progres, detail materi (ubah, proses ulang, hapus), polling 3 detik.
+  - Tes: 27 tes pytest baru (total 176) dan 1 berkas Vitest baru (total 56). Uji manual dengan API lokal: 3 dokumen PoC (2 PDF, 1 PPTX) `ready` dalam ≤ 3 detik.
+  - Tambahan setelah M4 (MAT-6, D-36): pratinjau file asli per halaman (`pdfjs-dist`; DOCX/PPTX/TXT dikonversi LibreOffice di image `api`) dan tombol unduh; endpoint `GET /materials/{id}/file` dan `/preview`; total 178 tes pytest.
 
 ### M5 — Segmentasi, topik, chunking
 
@@ -310,7 +315,7 @@ flowchart LR
 - **Fitur:** PROC-2..3, PROC-5 (segmentasi manual, D-30), PROC-6 (atur ulang topik, D-30), TOP-1..2, TOP-3 (pendukung bila sempat).
 - **Frontend:** halaman `Topics`: daftar topik + segmen/chunk, ubah nama, tambah, hapus, gabung, pindah segmen; status pemrosesan menampilkan tahap. Form unggah: pilihan Otomatis/Manual dan isian daftar nama topik; tombol "Atur ulang topik" di detail materi (form yang sama, terisi topik saat ini, dengan modal konfirmasi).
 - **Backend:** pipeline lengkap (segmentasi 3 mode atau manual → deskripsi gambar → chunking); validasi isian manual saat unggah; modul `topics`; pencocokan nama topik antar materi.
-- **Perubahan DB:** M5: `topics`, `material_segments`, `material_chunks`; `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode`.
+- **Perubahan DB:** M5: `topics`, `material_segments`, `material_chunks`; kolom `materials.segmentation_mode`, `materials.warning`, nilai status `segmenting`/`chunking` (D-35); `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode`.
 - **Kriteria:** dokumen uji PoC menghasilkan topik/chunk di UI; koreksi dosen tersimpan; hapus materi menghapus segmen/chunk; tes segmentasi tiga mode dan mode manual (termasuk daftar nama kosong/kembar → 422) lulus; atur ulang topik mengganti segmen dan chunk materi itu saja; soal di bank soal tetap ada dengan tanda (D-31, diuji di M6); ditolak 409 selama ada generasi berjalan (pemeriksaan ditambahkan di M7, saat tabelnya ada).
 
 ### M6 — Bank soal

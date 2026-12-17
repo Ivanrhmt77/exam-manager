@@ -1,5 +1,7 @@
 import {
+  ArrowLeft,
   BookOpen,
+  FileText,
   GraduationCap,
   LayoutDashboard,
   Library,
@@ -62,6 +64,16 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
       items: [{ label: "Profil", to: "/student/profile", icon: UserRound }],
     },
   ],
+}
+
+export function courseNavigation(courseId: string): NavGroup[] {
+  return [
+    { items: [{ label: "Mata Kuliah Saya", to: "/courses", icon: ArrowLeft, end: true }] },
+    {
+      label: "Mata Kuliah",
+      items: [{ label: "Materi", to: `/courses/${courseId}/materials`, icon: FileText }],
+    },
+  ]
 }
 
 export function profilePath(role: UserRole) {

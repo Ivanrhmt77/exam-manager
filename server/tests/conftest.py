@@ -14,12 +14,18 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.main import app
+from app.materials import pipeline
 from app.security import create_access_token, hash_password
 from app.users.models import User, UserRole
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "password123"
 _PASSWORD_HASH = hash_password(PASSWORD)
+FAKE_PREVIEW = b"%PDF-1.4 preview"
+
+
+def fake_convert_to_pdf(source, target):
+    target.write_bytes(FAKE_PREVIEW)
 
 
 def _test_url():
@@ -71,7 +77,11 @@ def db(engine):
 
 
 @pytest.fixture
-def client(db):
+def client(db, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "STORAGE_DIR", tmp_path / "storage")
+    monkeypatch.setattr(db, "close", lambda: None)
+    monkeypatch.setattr(pipeline, "SessionLocal", lambda: db)
+    monkeypatch.setattr(pipeline, "convert_to_pdf", fake_convert_to_pdf)
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as c:
         yield c

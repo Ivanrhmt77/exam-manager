@@ -125,7 +125,8 @@ flowchart TD
     B --> C{Ada teks?}
     C -->|tidak| X["failed: dokumen tidak berisi teks"]
     C -->|ya| D[Simpan elements.json]
-    D --> E["status=segmenting → Alur 6"]
+    D --> P["Non-PDF: konversi ke preview.pdf (LibreOffice); gagal hanya dicatat di log, D-36"]
+    P --> E["status=segmenting → Alur 6"]
     E --> F["status=chunking → Alur 7"]
     F --> H["status=ready (+ warning bila deskripsi gambar gagal, D-34)"]
     B -.->|exception| X

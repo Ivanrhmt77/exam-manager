@@ -3,8 +3,10 @@ import uuid
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.academic.models import Course, UserCourse
 from app.database import get_db
 from app.security import decode_access_token
 from app.users.models import User, UserRole
@@ -58,3 +60,21 @@ def require_role(*allowed_roles: UserRole):
         return user
 
     return dependency
+
+
+require_lecturer = require_role(UserRole.LECTURER)
+
+
+def require_course_access(
+    course_id: uuid.UUID,
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+) -> Course:
+    course = db.scalar(
+        select(Course)
+        .join(UserCourse, UserCourse.course_id == Course.id)
+        .where(Course.id == course_id, UserCourse.user_id == user.id)
+    )
+    if course is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
+    return course

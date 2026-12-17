@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
-import { Link, NavLink, Outlet, useLocation } from "react-router"
+import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router"
 import { LogOut, Menu, X } from "lucide-react"
 import AppLogo from "@/shared/AppLogo"
-import { NAVIGATION, initials, profilePath } from "@/shared/navigation"
+import { NAVIGATION, courseNavigation, initials, profilePath } from "@/shared/navigation"
 import { ROLE_LABELS, useAuth, useCurrentUser, type UserRole } from "@/lib/auth"
 import { cn } from "@/lib/utils"
 
@@ -20,6 +20,8 @@ function Avatar({ name }: { name: string }) {
 function Sidebar({ role, onNavigate }: { role: UserRole; onNavigate?: () => void }) {
   const { logout } = useAuth()
   const user = useCurrentUser()
+  const courseMatch = useMatch("/courses/:courseId/*")
+  const groups = role === "lecturer" && courseMatch?.params.courseId ? courseNavigation(courseMatch.params.courseId) : NAVIGATION[role]
 
   return (
     <div className="flex h-full flex-col">
@@ -27,7 +29,7 @@ function Sidebar({ role, onNavigate }: { role: UserRole; onNavigate?: () => void
         <AppLogo />
       </div>
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Navigasi utama">
-        {NAVIGATION[role].map((group, index) => (
+        {groups.map((group, index) => (
           <div key={group.label ?? index}>
             {group.label && (
               <p className="mb-2 px-3 type-label-sm tracking-wide text-neutral-400 uppercase">

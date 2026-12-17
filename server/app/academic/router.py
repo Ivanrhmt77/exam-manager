@@ -30,7 +30,7 @@ from app.academic.schemas import (
     UserCourseOut,
 )
 from app.database import commit_or_409, get_db, get_or_404
-from app.deps import require_role
+from app.deps import require_course_access, require_role
 from app.users.models import User, UserRole
 
 router = APIRouter(tags=["academic"], dependencies=[Depends(require_role(UserRole.ADMIN))])
@@ -373,6 +373,11 @@ def my_courses(
         .order_by(Course.code)
     )
     return db.scalars(query).all()
+
+
+@me_router.get("/courses/{course_id}", response_model=CourseOut)
+def my_course(course: Course = Depends(require_course_access)):
+    return course
 
 
 @me_router.get("/classes", response_model=list[ClassOut])

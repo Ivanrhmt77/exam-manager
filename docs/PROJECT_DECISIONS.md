@@ -44,6 +44,8 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-32 | Hasil PoC-2: chunk 350 token, deskripsi gambar dipakai, retrieval bawaan `topic`, prompt `gen-C-v3` (soal tanpa rujukan gambar/tabel, soal hitungan memakai angka baru), 5 soal per panggilan (`k` = 5), `source_quote`, timeout/retry, peringatan validasi |
 | D-33 | Tanpa embedding dan vektor: retrieval hanya mode `topic`; pgvector, `embed()`, `topic_vector`, dan M8 dihapus; kode hanya berisi yang dipakai |
 | D-34 | Kolom `material_segments.heading` dihapus; peringatan pemrosesan materi disimpan di `materials.warning` dan ditampilkan ke dosen |
+| D-35 | Kolom, nilai enum, dan variabel konfigurasi dibuat di milestone yang memakainya; `materials` di M4 tanpa kolom segmentasi/peringatan |
+| D-36 | Detail materi menampilkan pratinjau file asli per halaman dan tombol unduh; DOCX/PPTX/TXT dikonversi ke PDF dengan LibreOffice di container `api` |
 
 ## 2. Keputusan
 
@@ -343,6 +345,28 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
   - Container Postgres diganti `postgres:16` tanpa reset volume: versi mayor dan basis Debian sama, dan belum ada database yang memasang ekstensi `vector`.
   - Bila kelak dibutuhkan, embedding ditambahkan kembali sebagai fitur baru (fungsi `embed`, kolom, migration, image pgvector).
 
+### D-35 — Skema dan konfigurasi mengikuti milestone pemakainya
+
+- **Keputusan (2026-12-17, disetujui pengguna saat M4):**
+  1. Migration M4 membuat `materials` hanya dengan kolom yang dipakai M4. Status hanya `pending`, `extracting`, `ready`, `failed`; materi `ready` di M4 berarti teks sudah diekstrak dan `elements.json` tersimpan.
+  2. Migration M5 menambah `materials.segmentation_mode`, `materials.manual_topics`, `materials.warning`, serta nilai status `segmenting` dan `chunking` (CHECK diganti).
+  3. `LLM_API_KEY`/`LLM_MODEL` diteruskan ke service `api` di `docker-compose.yml` mulai M5, saat pipeline pertama kali memanggil LLM.
+  4. `STORAGE_DIR` bawaan `<repo>/storage` untuk pengembangan lokal (diabaikan git); container `api` memakai `/data` di volume `storage_data`.
+- **Alasan:** Penerapan D-33 butir 3 (kode dan skema hanya berisi yang dipakai). Kolom yang belum dipakai tidak dapat diuji dan mudah menyimpang dari kebutuhan nyata saat milestone pemakainya dikerjakan.
+- **Alternatif:** membuat tabel `materials` lengkap di M4 sesuai rancangan akhir.
+- **Konsekuensi:** M5 memerlukan satu `ALTER TABLE materials` tambahan. DBML tetap menggambarkan skema akhir; DATABASE_DESIGN §14 mencatat kolom per migration.
+
+### D-36 — Pratinjau dan unduh materi asli
+
+- **Keputusan (2026-12-17, diminta dan disetujui pengguna setelah M4):**
+  1. Detail materi menampilkan pratinjau file asli per halaman/slide dengan tombol halaman sebelumnya/berikutnya, untuk semua format, serta tombol **Unduh** file asli.
+  2. Pratinjau selalu berupa PDF. File PDF ditampilkan langsung; DOCX/PPTX/TXT dikonversi ke `preview.pdf` oleh LibreOffice headless (`soffice --convert-to pdf`) di pipeline, setelah ekstraksi dan sebelum status `ready`. Frontend merender PDF dengan `pdfjs-dist` (dimuat lazy).
+  3. Gagal konversi tidak menggagalkan materi: materi tetap `ready`, kegagalan dicatat di log, dan halaman detail menampilkan "Pratinjau tidak tersedia" (unduh tetap bisa).
+  4. Endpoint: `GET /materials/{id}/file` (unduh, nama file asli) dan `GET /materials/{id}/preview` (PDF; 404 bila materi belum `ready` atau pratinjau tidak ada). Keduanya hanya untuk pemilik materi.
+- **Alasan:** Dosen perlu memeriksa isi materi yang diunggah tanpa mengunduhnya. Browser tidak dapat menampilkan DOCX/PPTX; konversi ke PDF membuat tampilan semua format seragam dan sesuai aslinya. Pratinjau bukan data inti pipeline, sehingga kegagalannya tidak boleh menghalangi segmentasi dan generasi soal.
+- **Alternatif:** (a) hanya PDF yang dipratinjau, format lain ditampilkan sebagai teks hasil ekstraksi (tidak seragam, tanpa gambar dan tata letak); (b) hanya tombol unduh.
+- **Konsekuensi:** Image `api` memasang `libreoffice-writer`, `libreoffice-impress`, dan font metrik-kompatibel (ukuran image ±1,1 GB). Pemrosesan DOCX/PPTX/TXT bertambah ±1–4 detik. Tanpa Docker, LibreOffice harus terpasang di komputer pengembang agar pratinjau non-PDF terbentuk; tes memalsukan konversi. Dependency frontend baru `pdfjs-dist`; nginx menyajikan `.mjs` sebagai JavaScript agar worker pdf.js dapat dimuat. Tidak ada perubahan skema DB.
+
 ### D-34 — Tanpa `heading` segmen; peringatan pemrosesan materi
 
 - **Keputusan (2026-12-17, disetujui pengguna; menyelaraskan skema dengan keluaran pipeline M3):**
@@ -350,7 +374,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
   2. Kolom baru `materials.warning` (`text`, NULL): peringatan pemrosesan yang tidak menggagalkan materi, saat ini kegagalan deskripsi gambar (chunk dibuat dari teks saja). Diisi saat status menjadi `ready`, dikosongkan saat proses ulang. Ditampilkan di daftar/detail materi beserta saran "Proses ulang".
 - **Alasan:** Aturan D-33 (simpan hanya yang dipakai). Kegagalan deskripsi gambar biasanya karena kuota atau server provider sibuk dan dapat diperbaiki dosen sendiri dengan Proses ulang; tanpa pemberitahuan, soal yang dihasilkan diam-diam kehilangan informasi gambar.
 - **Alternatif:** mengisi `heading` dari judul awal segmen dan menampilkannya; peringatan hanya di log server (dosen tidak tahu).
-- **Konsekuensi:** Migration M4 menambah `materials.warning`; migration M5 membuat `material_segments` tanpa `heading`. Catatan fallback segmentasi (`notes`) dan perbaikan rentang (`repairs`) tidak disimpan; mode yang dipakai tetap tercatat di `segmentation_mode`.
+- **Konsekuensi:** Migration M5 menambah `materials.warning` (semula M4, diubah oleh D-35) dan membuat `material_segments` tanpa `heading`. Catatan fallback segmentasi (`notes`) dan perbaikan rentang (`repairs`) tidak disimpan; mode yang dipakai tetap tercatat di `segmentation_mode`.
 
 ## 3. Asumsi yang belum dikonfirmasi
 

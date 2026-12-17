@@ -52,6 +52,8 @@ Sejak M1 yang **[ada]**: `index.html`, `vite.config.ts` (alias `@` → `src`, ko
 
 Sejak M2 yang **[ada]**: `lib/useAsync.ts` (hook muat data: `data/error/loading/reload`), `lib/pagination.ts`; `shared/` `Modal` (base-ui Dialog), `ConfirmDialog`, `Toast` (`ToastProvider`/`useToast`), `DataState` (loading/empty/error), `Table`, `Pagination`, `SearchInput`, `SelectField`, `Badge`, `StatCard`, `ClassViews`, `academic.ts` (tipe dan label mata kuliah/kelas); `features/admin/` (dashboard, dosen, mahasiswa, mata kuliah + dosen pengampu, kelas, detail kelas + peserta); `features/lecturer/` (dashboard, Mata Kuliah Saya, Kelas Saya, detail kelas hanya baca). Seluruh kode Next.js (`src/app`, `proxy.ts`, auth lama berbasis cookie/refresh token, `next.config.ts`, ESLint Next, `client/CLAUDE.md`, `client/AGENTS.md`) sudah dihapus. Tes frontend: Vitest (`pnpm test`) untuk fungsi murni (pengalihan per role, klasifikasi error auth, pesan error API, validasi form).
 
+Sejak M4 yang **[ada]**: `features/lecturer/CourseLayout.tsx` (memuat mata kuliah, `useCourse()` lewat outlet context), `shared/navigation.ts` `courseNavigation()` (sidebar konteks mata kuliah di `RoleShell`), `features/materials/` (`api.ts`, `materials.ts` tipe/label/validasi/`usePolling`, `MaterialsPage`, `MaterialDetailPage`, `UploadMaterialModal`, `EditMaterialModal`, `MaterialStatusBadge`, `MaterialPreview` (pratinjau PDF per halaman dengan `pdfjs-dist` yang dimuat lazy, D-36)).
+
 ### 2.2 Routing dan akses
 
 Struktur rute mengikuti prototype Figma (UI_DESIGN §5) dengan nama rute berbahasa Inggris (D-23). Pada MVP hanya rute berikut yang aktif:
@@ -92,7 +94,7 @@ server/
    ├─ security.py      # hash password, buat/baca JWT
    ├─ deps.py          # get_current_user, require_role, require_course_access
    ├─ llm.py           # generate_json()                (tahap AI)
-   ├─ storage.py       # save_file(), read_file(), delete_material_dir()
+   ├─ storage.py       # material_dir(), save_file(), delete_material_dir()
    ├─ auth/            # router, schemas
    ├─ users/           # models, schemas, router
    ├─ academic/        # courses, user_courses, classes, class_students (models, schemas, router)
@@ -103,7 +105,7 @@ server/
    └─ seed.py
 ```
 
-Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`, `enum_check`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. Sejak M3 **[ada]**: `llm.py` dan `materials/extract.py`, `segment.py`, `figures.py` (deskripsi gambar), `chunk.py`, `cli.py` (skrip uji tanpa DB). `require_course_access`, `storage.py`, model/router `materials`, `pipeline.py`, dan modul konten lain dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
+Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`, `enum_check`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. Sejak M3 **[ada]**: `llm.py` dan `materials/extract.py`, `segment.py`, `figures.py` (deskripsi gambar), `chunk.py`, `cli.py` (skrip uji tanpa DB). Sejak M4 **[ada]**: `deps.require_course_access` (dosen pengampu; selain itu 404), `storage.py`, `materials/{models,schemas,router,pipeline}.py` (tahap ekstraksi), pemulihan status saat startup di `main.py`. Modul konten lain dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
 
 ### 3.2 Tanggung jawab modul
 
@@ -135,7 +137,8 @@ Awalan `/api/v1` (D-17). **[ada]** = sudah di kode; sisanya rencana.
 | users | `POST/GET/PATCH/DELETE /users`, `/users/{id}` (PATCH juga untuk `is_active`); `POST /users/{id}/reset-password` (kembali ke NIP/NRP + wajib ganti) [ada]; `POST /users/import` (body `{role: lecturer|student, rows:[{line,name,email,number}]}`, `number` = NIP/NRP, 1–200 baris; balasan `{created, skipped:[{line,reason}]}`) [ada]. Akun admin tidak dapat diubah/dihapus/direset lewat endpoint ini (403) | admin |
 | academic | `/courses` CRUD (respons memuat `lecturers`); `POST /courses/import` (body `{rows:[{line,code,name,description,credits,category,delivery_type}]}`, 1–200 baris; balasan `{created, skipped}`); `/courses/{id}/lecturers` assign/unassign; `/classes` CRUD (respons memuat `course`, `lecturer`, `student_count`; `POST /classes` menerima `course_id` + `lecturer_id`, membuat `user_courses` bila belum ada, dan menentukan `class_index` otomatis); `GET /classes/{id}/students`, `POST /classes/{id}/students` (`{nrps: [...]}` → `{added, already_enrolled, not_found}`; dipakai untuk tambah satu maupun massal), `DELETE /classes/{id}/students/{user_id}`; `GET /admin/summary` (jumlah dosen, mahasiswa, mata kuliah, kelas, kelas aktif) [ada] | admin |
 | academic | `GET /me/courses`, `GET /me/classes`, `GET /me/classes/{id}`, `GET /me/classes/{id}/students` (hanya kelas miliknya; lainnya 404) [ada] | dosen |
-| materials | `POST /courses/{id}/materials` (multipart → 202), `GET /courses/{id}/materials`, `GET/PATCH/DELETE /materials/{id}`, `POST /materials/{id}/reprocess` | dosen pada mata kuliah tsb |
+| academic | `GET /me/courses/{id}` (mata kuliah yang diampu; lainnya 404) [ada] | dosen |
+| materials | `POST /courses/{id}/materials` (multipart `file`, `title?`, `description?` → 202), `GET /courses/{id}/materials` (milik dosen, terbaru dahulu), `GET/PATCH/DELETE /materials/{id}` (`PATCH` judul/deskripsi), `POST /materials/{id}/reprocess` (→ 202), `GET /materials/{id}/file` (unduh file asli, nama asli), `GET /materials/{id}/preview` (PDF pratinjau; 404 bila belum `ready` atau tidak ada, D-36) [ada]. Materi milik dosen lain → 404; hapus/proses ulang saat `pending`/`extracting` → 409; file `.ppt`/`.doc`, format lain, kosong, atau > `MAX_UPLOAD_MB` → 422 | dosen pada mata kuliah tsb |
 | topics | `GET/POST /courses/{id}/topics`, `PATCH/DELETE /topics/{id}`, `POST /topics/{id}/merge`, `PATCH /segments/{id}` (ubah `topic_id`) | dosen |
 | questions | `GET/POST /courses/{id}/questions`, `GET/PATCH/DELETE /questions/{id}` | dosen |
 | generation | `POST /courses/{id}/generations` (→ 202), `GET /courses/{id}/generations`, `GET /generations/{id}`, `PATCH /generated-questions/{id}` (edit), `POST /generated-questions/{id}/accept`, `POST /generated-questions/{id}/reject` | dosen |
@@ -171,7 +174,7 @@ PostgreSQL 16 (tanpa pgvector, D-33); 13 tabel; UUID; hard delete; migration Ale
 
 ## 6. File storage (D-09)
 
-`STORAGE_DIR` (default `/data`) dimount dari Docker volume. Tata letak: `materials/{course_id}/{material_id}/original.{ext}` dan `elements.json`. Nama file pengguna **tidak** dipakai di path (dicatat di `materials.original_filename` saja), sehingga tidak ada path traversal. `storage.py`: `save_file`, `read_file`, `delete_material_dir`. Urutan operasi dan konsistensi file ↔ DB: DATABASE_DESIGN §10.1.
+`STORAGE_DIR` (bawaan `<repo>/storage` untuk pengembangan lokal, diabaikan git; container `api` memakai `/data` dari volume `storage_data`, D-35). Tata letak: `materials/{course_id}/{material_id}/original.{ext}`, `elements.json`, dan `preview.pdf` (hanya non-PDF; untuk PDF pratinjau = `original.pdf`, D-36). Nama file pengguna **tidak** dipakai di path (dicatat di `materials.original_filename` saja), sehingga tidak ada path traversal. `storage.py`: `material_dir`, `save_file`, `delete_material_dir`. `elements.json` berisi keluaran `extract.extract()` (elemen mentah); pre-processing dijalankan pipeline M5. Urutan operasi dan konsistensi file ↔ DB: DATABASE_DESIGN §10.1.
 
 ## 7. Integrasi LLM (D-10)
 
@@ -376,7 +379,7 @@ sequenceDiagram
 | Service | Image | Isi | Volume | Port (demo) |
 |---|---|---|---|---|
 | `postgres` | `postgres:16` | database | `postgres_data` | `127.0.0.1:5432` (hanya mesin lokal, untuk API/pytest di luar Docker) |
-| `api` | build `server/` | FastAPI; start: `alembic upgrade head && uvicorn app.main:app` | `storage_data` → `/data` | 8000 |
+| `api` | build `server/` (+ LibreOffice Writer/Impress dan font untuk pratinjau, D-36) | FastAPI; start: `alembic upgrade head && uvicorn app.main:app` | `storage_data` → `/data` | 8000 |
 | `client` | build `client/` (multi-stage: Node build → nginx) | file statis | — | 3000 → 80 |
 
 Development: `docker compose up postgres` saja; API dengan `uvicorn --reload`, klien dengan `pnpm dev`.
@@ -390,8 +393,8 @@ Variabel environment (satu `.env`, semuanya terdokumentasi di `.env.example`):
 | `JWT_SECRET_KEY` | **wajib**, minimal 32 karakter; aplikasi gagal start bila kosong/terlalu pendek. Buat dengan `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `JWT_EXPIRE_MINUTES` | default 480 |
 | `CORS_ORIGINS` | origin klien |
-| `STORAGE_DIR`, `MAX_UPLOAD_MB` | storage dan batas unggah (default 20) |
-| `LLM_API_KEY`, `LLM_MODEL` | integrasi LLM (sudah dibaca `Settings` sejak M3; diteruskan ke service `api` di `docker-compose.yml` mulai M4) |
+| `STORAGE_DIR`, `MAX_UPLOAD_MB` | storage (lihat §6) dan batas unggah (default 20) [ada, M4] |
+| `LLM_API_KEY`, `LLM_MODEL` | integrasi LLM (sudah dibaca `Settings` sejak M3; diteruskan ke service `api` di `docker-compose.yml` mulai M5, D-35) |
 | `MAX_CONCURRENT_AI_TASKS` | default 2 |
 | `VITE_API_BASE_URL` | build-time klien |
 

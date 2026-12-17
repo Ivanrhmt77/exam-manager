@@ -3,7 +3,8 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
+_ROOT = Path(__file__).resolve().parents[2]
+_ROOT_ENV = _ROOT / ".env"
 
 
 class Settings(BaseSettings):
@@ -23,6 +24,9 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 480
 
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
+
+    STORAGE_DIR: Path = _ROOT / "storage"
+    MAX_UPLOAD_MB: int = Field(default=20, ge=1)
 
     LLM_API_KEY: str = ""
     LLM_MODEL: str = ""
