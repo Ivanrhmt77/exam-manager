@@ -69,7 +69,19 @@ Setiap butir dinilai terpenuhi (1) atau tidak (0).
 
 ### 2.4 Esai
 
-Belum ada kriteria: tipe ini tidak dicakup buku rujukan. Perlu disusun sebelum PoC-2.
+Buku rujukan tidak mencakup tipe ini. Daftar berikut disusun untuk PoC-2 mengikuti aspek yang sama pada panduan Puspendik untuk soal uraian (materi, konstruksi, bahasa). Ini ringkasan, belum dicocokkan dengan redaksi asli panduan; pencocokan dijadwalkan di M7 (D-32), sebelum evaluasi M9.
+
+| Kode | Kriteria |
+|---|---|
+| ES1 | Soal sesuai indikator pembelajaran |
+| ES2 | Batasan pertanyaan dan jawaban yang diharapkan jelas (lingkup, jumlah poin) |
+| ES3 | Berfokus pada materi |
+| ES4 | Memakai kata tanya atau perintah yang menuntut uraian (jelaskan, bandingkan, uraikan) |
+| ES5 | Ada pedoman penskoran (rubrik) yang sesuai dengan jawaban model |
+| ES6 | Soal berdiri sendiri, tidak bergantung pada soal lain |
+| ES7 | Tidak memakai negatif ganda atau kalimat bertafsiran ganda |
+| ES8 | Menggunakan Bahasa Indonesia yang benar dan mudah dipahami |
+| ES9 | Tidak memakai bahasa daerah |
 
 Kriteria gambar/grafik/tabel (PG11, JS10, BS8) dicatat "tidak berlaku" bila soal tidak memakainya, dan tidak ikut dihitung.
 
@@ -90,10 +102,13 @@ Daftar di §2 terutama menilai bentuk soal. Pada contoh soal di buku rujukan, ad
 - **Kepatuhan butir** = butir terpenuhi ÷ butir yang berlaku × 100 % (sama dengan buku rujukan, agar bisa dibandingkan).
 - **Soal lolos penuh** = persentase soal yang memenuhi semua butir yang berlaku. Lebih ketat, karena butir yang hampir selalu terpenuhi membuat angka kepatuhan butir tampak tinggi.
 - **Kunci benar (X1)** dilaporkan terpisah. Soal dengan kunci salah dianggap tidak layak pakai, berapa pun skor lainnya.
+- Jumlah butir yang berlaku per soal di notebook 02: PG 15 (tanpa PG11), JS 13 (tanpa JS10, dan hanya satu dari JS5/JS6), BS 10 (tanpa BS8), esai 9. Penilai menuliskan kode yang **tidak** terpenuhi di kolom `kaidah_gagal`.
 
 Penilaian ini melengkapi, bukan menggantikan, rubrik skala 1–5 di DEVELOPMENT_PLAN §3.6.
 
 ## 5. Prompt uji `v1`
+
+Prompt di bawah untuk uji manual awal. Prompt PoC-2 (varian A, B, C) ada di sel "Varian prompt" `notebooks/02_question_generation.ipynb`; varian B dan C memakai aturan yang sama dengan prompt ini, dengan "materi yang dilampirkan" diganti konteks chunk bernomor.
 
 Untuk uji manual di Google AI Studio: lampirkan satu PDF materi, isi `{mata_kuliah}` dan `{topik}`, lalu kirim. Komposisi 4 PG, 3 BS, 3 JS hanya untuk uji coba; di aplikasi satu permintaan memakai satu tipe dan satu tingkat kesulitan (A-06).
 

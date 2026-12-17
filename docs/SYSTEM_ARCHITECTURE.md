@@ -183,7 +183,7 @@ def embed(texts: list[str]) -> list[list[float]]: ...
 ```
 
 - **Output terstruktur:** meminta JSON (fitur structured output provider bila ada) dan memvalidasi dengan Pydantic. Gagal parse/validasi → satu percobaan ulang dengan pesan kesalahan → tetap gagal = generasi `failed`.
-- **Timeout** per panggilan (mis. 60 detik) dan **retry** 3 kali dengan backoff untuk error sementara (429/5xx).
+- **Timeout** 90 detik per panggilan dan **retry** hingga 5 kali dengan jeda bertambah untuk error sementara (429/5xx) dan galat koneksi (D-32). Di PoC-2 terjadi 503 berkepanjangan (> 3 menit) dan permintaan yang menggantung tanpa jawaban.
 - **Konkurensi:** semua pemanggilan AI dari task latar dilindungi `threading.Semaphore(MAX_CONCURRENT_AI_TASKS)` (default 2).
 - **Konfigurasi** dari environment: `LLM_API_KEY`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`. Provider dan model dicatat ke `question_generations.llm_provider/llm_model`.
 - **Pengujian:** tes mengganti `llm.generate_json` dan `llm.embed` dengan pengganti (monkeypatch); tidak ada panggilan jaringan di tes.
@@ -244,7 +244,9 @@ Tiga mode dicoba berurutan; masing-masing menghasilkan daftar `(nama topik, star
 
 Mode `overview` dan `full_llm` memanggil `llm.generate_json` dengan skema `[{topic, description, start, end}]`. Aturan prompt (`seg-v2`): satu topik adalah satu konsep utama beserta penjelasan lanjutannya (cara kerja, langkah, rumus, contoh, kelebihan dan kekurangan); ilustrasi dan contoh tidak menjadi topik sendiri; topik baru hanya saat materi pindah ke konsep utama lain yang setara; slide pembatas dan penutup ikut topik di dekatnya.
 
-Segmentasi hanya memakai teks. Bila deskripsi gambar dipakai (diputuskan di PoC-2), deskripsi dibuat sesudah segmentasi dan disisipkan pada halaman terkait saat chunking; deskripsi tidak mengubah batas topik.
+**Mode `manual` (D-30).** Bila dosen memilih Manual saat unggah, ketiga mode di atas dilewati. Daftar nama topik dari dosen (`materials.manual_topics`) diperlakukan seperti daftar `overview`: LLM menetapkan rentang elemen untuk setiap nama. Bedanya, daftar bersifat tetap: satu nama = satu topik, tidak dipecah atau ditambah; nama yang tidak ditemukan di materi dilewati. Pre-processing, validasi rentang, dan langkah sesudahnya sama dengan mode otomatis. Berlaku untuk semua format.
+
+Segmentasi hanya memakai teks. **Deskripsi gambar** (D-32, prompt `fig-v4`) dibuat sesudah segmentasi, pada tahap `chunking`, lalu disisipkan pada halaman terkait sebagai elemen `[Deskripsi gambar] …`; deskripsi tidak mengubah batas topik. Sumbernya: potongan halaman PDF (`pypdf`) serta berkas gambar asli PPTX/DOCX beserta teks sekitarnya; TXT dan dokumen tanpa gambar dilewati. Biaya sekitar 1–3 panggilan LLM per materi. Kegagalan deskripsi tidak membatalkan materi: chunk dibuat dari teks saja dan peringatan dicatat.
 
 Validasi hasil: rentang berurutan, tidak tumpang tindih, dalam batas; celah digabung ke segmen sebelumnya. Dokumen yang terlalu panjang untuk satu panggilan dibagi menjadi jendela elemen dan hasilnya digabung. Jika tetap tidak valid setelah satu percobaan ulang → `failed`.
 
@@ -254,7 +256,7 @@ Hasil disimpan: nama topik dicocokkan (case-insensitive) dengan `topics` milik d
 
 ### 8.3 Chunking (`chunk.py`)
 
-Per segmen: paragraf (`text`) digabung sampai ± 300–500 token (estimasi karakter / 4), **tanpa melintasi batas segmen**. Overlap berupa kalimat utuh terakhir dari chunk sebelumnya (maksimal 50 token), sehingga chunk tidak dimulai di tengah kalimat. Elemen yang terlalu panjang dipecah per kalimat atau baris (baris tabel tidak digabung). Deskripsi gambar tidak dipecah dan tidak menjadi overlap, kecuali lebih panjang dari ukuran chunk. `page_number` diambil dari elemen pertama chunk. Chunk disimpan permanen; **tidak** diproses ulang saat generasi soal (perbaikan terhadap penelitian Khanza). Parameter pasti ditetapkan di PoC-1 (A-13).
+Per segmen: paragraf (`text`) digabung sampai ± 350 token (estimasi karakter / 4), **tanpa melintasi batas segmen**. Overlap berupa kalimat utuh terakhir dari chunk sebelumnya (maksimal 50 token), sehingga chunk tidak dimulai di tengah kalimat. Elemen yang terlalu panjang dipecah per kalimat atau baris (baris tabel tidak digabung). Deskripsi gambar tidak dipecah dan tidak menjadi overlap, kecuali lebih panjang dari ukuran chunk. `page_number` diambil dari elemen pertama chunk. Chunk disimpan permanen; **tidak** diproses ulang saat generasi soal (perbaikan terhadap penelitian Khanza). Ukuran 350 token ditetapkan di PoC-2 (D-32; menutup A-13).
 
 ### 8.4 Embedding
 
@@ -272,16 +274,16 @@ Indeks (kiri) berjalan **sekali saat unggah**; generasi (kanan) memakai hasilnya
 
 ### 9.1 Retrieval (`generation/retrieval.py`)
 
-Masukan: `topic_ids`, `material_ids?`, `question_count`, `retrieval_mode`, `extra_instruction?`. Jumlah chunk target `k` = antara 3 dan 10 menurut `question_count`, dibatasi anggaran token konteks (mis. ≈ 6.000 token). Bila beberapa topik dipilih, `k` dibagi merata.
+Masukan: `topic_ids`, `material_ids?`, `question_count`, `retrieval_mode`, `extra_instruction?`. Satu panggilan LLM menghasilkan **5 soal** dari **`k` = 5 chunk** (D-32; sekitar 2.400 token prompt). Bila beberapa topik dipilih, `k` dibagi merata. Mode bawaan **`topic`**; `topic_vector` (M8) tersedia sebagai pembanding untuk evaluasi Bab 4, karena di PoC-2 keduanya tidak berbeda terukur.
 
 - **`topic`**: chunk dari segmen yang `topic_id` terpilih, `ORDER BY used_count ASC, last_used_at ASC NULLS FIRST, random()`, `LIMIT k`.
 - **`topic_vector`**: query dibuat dari nama + deskripsi topik (+ `extra_instruction` bila ada) lalu di-embed. Dalam topik yang sama, ambil `3k` chunk dengan kemiripan kosinus tertinggi (`embedding <=> :q`), lalu pilih `k` yang paling jarang dipakai (`used_count`, `last_used_at`). Fallback ke `topic` bila tidak ada chunk ber-embedding.
 
-Hasil dicatat ke `question_generations.context` (urutan dan skor). Untuk permintaan besar, generasi dibagi per ≤ 10 soal; tiap panggilan LLM memakai set chunk sendiri agar soal beragam.
+Hasil dicatat ke `question_generations.context` (urutan dan skor). Permintaan lebih dari 5 soal dibagi per 5 soal (D-32: 10 soal per panggilan menggandakan pelanggaran kaidah dan menurunkan validitas); tiap panggilan LLM memakai set chunk sendiri agar soal beragam.
 
 ### 9.2 Prompt dan keluaran
 
-Prompt tersusun dari: peran dan kaidah penulisan soal Pusat Penilaian Pendidikan (aspek materi, konstruksi, bahasa), tipe, kesulitan, level Bloom, jumlah, konteks chunk bernomor, dan instruksi tambahan. Model **dilarang** memakai pengetahuan di luar konteks. Skema keluaran per tipe:
+Prompt mengikuti `gen-C-v1` (D-32; teks lengkap di sel "Varian prompt" `notebooks/02_question_generation.ipynb`): peran, kaidah penulisan soal Puspendik per tipe (aspek materi, konstruksi, bahasa; `docs/QUESTION_CRITERIA.md`), larangan memakai pengetahuan di luar konteks, definisi tingkat kesulitan, level Bloom, satu contoh soal per tipe, jumlah, konteks chunk bernomor, dan instruksi tambahan. Model dipanggil dengan keluaran terstruktur (skema Pydantic) dan temperature 0,2. Setiap soal wajib menyertakan `source_chunk` (nomor chunk) dan `source_quote` (kutipan persis pendukung kunci). Skema keluaran per tipe:
 
 | Tipe | Keluaran |
 |---|---|
@@ -292,9 +294,17 @@ Prompt tersusun dari: peran dan kaidah penulisan soal Pusat Penilaian Pendidikan
 
 Setiap kandidat divalidasi (aturan per tipe di DATABASE_DESIGN §5.12) sebelum disimpan; kandidat tidak valid dibuang dan dicatat di `error_message`. Hasil di bawah jumlah yang diminta tetap `completed` dengan catatan.
 
+Pemeriksaan tambahan berupa **peringatan** (kandidat tetap disimpan, peringatan ditampilkan di layar review; D-32):
+- kunci PG adalah satu-satunya pilihan terpanjang (> 1,3 × median panjang pilihan);
+- pilihan angka tidak terurut; pilihan "semua benar/salah";
+- soal merujuk "materi/gambar di atas";
+- kata mutlak pada BS; jawaban JS tertulis di soal;
+- dua kandidat dalam satu generasi mirip ≥ 85 % (`difflib.SequenceMatcher` pada teks soal + kunci);
+- `source_quote` tidak ditemukan di chunk konteks (kecocokan < 80 %).
+
 ### 9.3 Review dan penerimaan
 
-Dosen mengedit, menolak, atau menerima kandidat. Penerimaan satu transaksi: salin ke `questions` (+ `question_options`), tautkan `question_id`, tambah `used_count` dan set `last_used_at` pada chunk dalam `context` (DATABASE_DESIGN §12.3). AI tidak pernah menulis langsung ke bank soal.
+Dosen mengedit, menolak, atau menerima kandidat. Layar review menampilkan `source_quote` dan chunk sumbernya agar dosen dapat memeriksa kunci terhadap materi. Penerimaan satu transaksi: salin ke `questions` (+ `question_options`), tautkan `question_id`, tambah `used_count` dan set `last_used_at` pada chunk dalam `context` (DATABASE_DESIGN §12.3). AI tidak pernah menulis langsung ke bank soal.
 
 ## 10. Background Processing (D-06)
 

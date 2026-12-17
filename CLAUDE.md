@@ -92,7 +92,7 @@ Bila dua dokumen bertentangan, jangan memilih diam-diam: laporkan ke pengguna. O
 
 ## 11. Status implementasi
 
-Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role; Vitest; image nginx); M2 selesai (admin: dosen, mahasiswa, mata kuliah + penugasan, kelas + peserta, dashboard; dosen: Mata Kuliah Saya, Kelas Saya; CHECK enum); PoC-1 selesai (notebook 01 segmentasi, `docs/POC_FINDINGS.md`, D-29); berikutnya PoC-2 (notebook 02 generasi soal, dari chunk keluaran PoC-1), lalu M3 (D-28).** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
+Diperbarui saat milestone selesai. Saat ini: **M0 selesai (backend: modul `auth`/`users`/`academic`, JWT access token saja, migration M0, pytest); M1 selesai (frontend Vite + React Router: login, ganti password, profil, `RoleShell` tiga role; Vitest; image nginx); M2 selesai (admin: dosen, mahasiswa, mata kuliah + penugasan, kelas + peserta, dashboard; dosen: Mata Kuliah Saya, Kelas Saya; CHECK enum); PoC-1 selesai (notebook 01 segmentasi, `docs/POC_FINDINGS.md`, D-29); PoC-2 selesai (notebook 02 generasi soal, `docs/POC_FINDINGS.md` §11–§19, `docs/POC_EVALUATION.md`, D-32); keputusan segmentasi manual dan retensi soal (D-30, D-31); berikutnya M3 (porting hasil PoC).** Frontend dijalankan dengan `pnpm dev` (port 5173) atau container `client` (port 3000).
 
 ## 12. Fase eksperimen (PoC)
 

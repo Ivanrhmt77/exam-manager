@@ -43,7 +43,7 @@ flowchart LR
 
 ## 3. Eksperimen (PoC) dengan Jupyter Notebook
 
-Status: **PoC-1 selesai (2026-12-16): `notebooks/01_topic_segmentation.ipynb` dijalankan dengan Gemini (`gemini-3.5-flash-lite`) pada 5 dokumen (4 PDF, 1 PPTX) berlabel emas; F1 `auto` rata-rata 0,95; penilaian manual topik dan deskripsi gambar sudah diisi; rekomendasi di `POC_FINDINGS.md` disetujui dan diterapkan (D-29). Berikutnya PoC-2 (notebook 02, D-28).** E0: dokumen uji (5 dokumen berlabel emas), API key, `requirements.txt`, `.env.example`, dan `.gitignore` selesai.
+Status: **PoC-1 selesai (2026-12-16): `notebooks/01_topic_segmentation.ipynb` dijalankan dengan Gemini (`gemini-3.5-flash-lite`) pada 5 dokumen (4 PDF, 1 PPTX) berlabel emas; F1 `auto` rata-rata 0,95; penilaian manual topik dan deskripsi gambar sudah diisi; rekomendasi di `POC_FINDINGS.md` disetujui dan diterapkan (D-29). PoC-2: eksperimen selesai (2026-12-17) dengan `notebooks/02_question_generation.ipynb` pada 3 dokumen/7 topik (PraktikumAngka, CT101, Clustering); konfigurasi terpilih dan capaian kriteria di `POC_FINDINGS.md` §11–§19; rekomendasi §18 disetujui dan diterapkan (D-32); **PoC-2 selesai (gerbang terpenuhi 2026-12-17)**. Berikutnya M3.** E0: dokumen uji (5 dokumen berlabel emas), API key, `requirements.txt`, `.env.example`, dan `.gitignore` selesai.
 
 ### 3.1 Urutan
 
@@ -290,9 +290,9 @@ flowchart LR
 - **Tujuan:** Memindahkan pendekatan yang **sudah tervalidasi di PoC** (PoC-1, dengan ukuran chunk dan keputusan deskripsi gambar dari PoC-2) menjadi modul backend yang teruji, tanpa UI.
 - **Fitur:** (persiapan) PROC-1..3, TOP-1.
 - **Frontend:** —
-- **Backend:** `extract.py`, `segment.py`, `chunk.py`, `llm.py` (`generate_json`, `embed`) mengikuti `docs/POC_FINDINGS.md`; tes unit dengan LLM di-mock; fixture dokumen kecil dari set PoC (tanpa dokumen berhak cipta di repo bila tidak boleh).
+- **Backend:** `extract.py`, `segment.py`, deskripsi gambar (`fig-v4`), `chunk.py` (350 token), `llm.py` (`generate_json`, `embed`; timeout 90 detik, retry 5 kali) mengikuti `docs/POC_FINDINGS.md` dan D-32; tes unit dengan LLM di-mock; fixture dokumen kecil dari set PoC (tanpa dokumen berhak cipta di repo bila tidak boleh).
 - **Perubahan DB:** —
-- **Kriteria:** modul dapat dipanggil dari skrip CLI pada dokumen uji dan menghasilkan keluaran setara hasil notebook; parameter hasil PoC (A-13) tertulis di SYSTEM_ARCHITECTURE; tes lulus.
+- **Kriteria:** modul dapat dipanggil dari skrip CLI pada dokumen uji dan menghasilkan keluaran setara hasil notebook; parameter hasil PoC (D-32) tertulis di SYSTEM_ARCHITECTURE; tes lulus.
 
 ### M4 — Materi: upload dan ekstraksi
 
@@ -306,11 +306,11 @@ flowchart LR
 ### M5 — Segmentasi, topik, chunking
 
 - **Tujuan:** Materi otomatis menjadi topik dan chunk yang bisa dikoreksi.
-- **Fitur:** PROC-2..3, TOP-1..2, TOP-3 (pendukung bila sempat).
-- **Frontend:** halaman `Topics`: daftar topik + segmen/chunk, ubah nama, tambah, hapus, gabung, pindah segmen; status pemrosesan menampilkan tahap.
-- **Backend:** pipeline lengkap (segmentasi 3 mode → chunking, tanpa embedding); modul `topics`; pencocokan nama topik antar materi.
-- **Perubahan DB:** M5: `topics`, `material_segments`, `material_chunks` (tanpa kolom embedding).
-- **Kriteria:** dokumen uji PoC menghasilkan topik/chunk di UI; koreksi dosen tersimpan; hapus materi menghapus segmen/chunk; tes segmentasi tiga mode lulus.
+- **Fitur:** PROC-2..3, PROC-5 (segmentasi manual, D-30), PROC-6 (atur ulang topik, D-30), TOP-1..2, TOP-3 (pendukung bila sempat).
+- **Frontend:** halaman `Topics`: daftar topik + segmen/chunk, ubah nama, tambah, hapus, gabung, pindah segmen; status pemrosesan menampilkan tahap. Form unggah: pilihan Otomatis/Manual dan isian daftar nama topik; tombol "Atur ulang topik" di detail materi (form yang sama, terisi topik saat ini, dengan modal konfirmasi).
+- **Backend:** pipeline lengkap (segmentasi 3 mode atau manual → chunking, tanpa embedding); validasi isian manual saat unggah; modul `topics`; pencocokan nama topik antar materi.
+- **Perubahan DB:** M5: `topics`, `material_segments`, `material_chunks` (tanpa kolom embedding); `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode`.
+- **Kriteria:** dokumen uji PoC menghasilkan topik/chunk di UI; koreksi dosen tersimpan; hapus materi menghapus segmen/chunk; tes segmentasi tiga mode dan mode manual (termasuk daftar nama kosong/kembar → 422) lulus; atur ulang topik mengganti segmen dan chunk materi itu saja; soal di bank soal tetap ada dengan tanda (D-31, diuji di M6); ditolak 409 selama ada generasi berjalan (pemeriksaan ditambahkan di M7, saat tabelnya ada).
 
 ### M6 — Bank soal
 
@@ -327,7 +327,8 @@ flowchart LR
 - **Tujuan:** Alur inti sistem: materi → soal AI → review → bank soal.
 - **Fitur:** GEN-1..5, GEN-6..7 (pendukung bila sempat).
 - **Frontend:** halaman `Generate` (form: topik, satu tipe, satu kesulitan, jumlah, bloom opsional, instruksi, mode), polling status, layar review (edit/tolak/terima/terima semua valid), riwayat generasi.
-- **Backend:** modul `generation`: retrieval mode `topic`, prompt versioned, parser + validator per tipe, transaksi penerimaan (+ `used_count`), batch ≤ 10 soal, recovery.
+- **Backend:** modul `generation`: retrieval mode `topic` (`k` = 5), prompt `gen-C-v1` versioned, temperature 0,2, parser + validator per tipe + peringatan (SYSTEM_ARCHITECTURE §9.2), `source_quote`/`source_chunk_id`, transaksi penerimaan (+ `used_count`), batch 5 soal, recovery.
+- **Perbaikan dari PoC-2 (D-32):** kalibrasi tingkat kesulitan di prompt (contoh per tingkat; larangan menyebut poin jawaban di soal esai), lalu diuji ulang dengan penilaian dosen; cocokkan kriteria esai ES1–ES9 (`QUESTION_CRITERIA.md` §2.4) dengan redaksi asli panduan Puspendik sebelum evaluasi M9.
 - **Perubahan DB:** M7: `question_generations`, `generated_questions`.
 - **Kriteria:** dari materi nyata, dosen menghasilkan soal keempat tipe, mengedit, dan menyimpan ke bank; `context` merekam chunk; kegagalan LLM menghasilkan `failed` rapi; semua tes memakai LLM mock.
 

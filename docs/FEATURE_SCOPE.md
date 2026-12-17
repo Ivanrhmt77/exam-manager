@@ -56,12 +56,15 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | MAT-1 | Unggah materi PDF/DOCX/PPTX/TXT ke satu mata kuliah | Batas ukuran awal 20 MB (asumsi A-09) |
 | MAT-2 | Daftar materi dengan status pemrosesan (polling) | |
 | MAT-3 | Detail materi: topik, segmen, chunk | |
-| MAT-4 | Edit judul/deskripsi; hapus materi (dengan konfirmasi dampak) | |
+| MAT-4 | Edit judul/deskripsi; hapus materi (dengan konfirmasi dampak) | Soal tetap ada dengan tanda "materi dihapus" (D-31); ditolak (409) selama ada generasi berjalan |
 | MAT-5 | Proses ulang materi yang gagal atau ingin disegmentasi ulang | |
 | PROC-1 | Ekstraksi teks terstruktur (title/teks + halaman); tabel PDF disusun ulang per baris | `pdfminer.six`, `pypdf`, python-docx, python-pptx. Gambar berupa shape/SmartArt/chart di PPTX/DOCX tidak terbaca (D-29) |
 | PROC-2 | Segmentasi topik 3 mode: numbering → overview → full-LLM | Inti kontribusi penelitian; hasil full-LLM dapat diedit dosen |
+| PROC-5 | Segmentasi manual: saat unggah, dosen memilih Otomatis atau Manual; Manual = dosen mengisi daftar nama topik, LLM memetakan ke materi seperti `overview` | D-30; semua format |
+| PROC-6 | Atur ulang topik per materi: form Manual terisi nama topik saat ini → proses ulang (segmentasi + chunking ulang seluruh materi) | D-30; untuk mengubah batas topik; soal tetap ada (D-31); ditolak (409) hanya selama ada generasi berjalan |
 | PROC-3 | Chunking per segmen | Disimpan permanen, tidak diproses ulang saat generasi |
 | PROC-4 | Embedding chunk ke pgvector | M8; pipeline tetap jalan tanpa embedding |
+| PROC-7 | Deskripsi gambar (PDF, PPTX, DOCX) oleh LLM, disisipkan ke chunk | D-32; dibuat setelah segmentasi; gambar berupa shape/SmartArt/chart tidak terbaca (D-29) |
 
 ### 1.4 Topik — M5
 
@@ -76,7 +79,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 |---|---|---|
 | GEN-1 | Form parameter: topik (satu/lebih), tipe soal, tingkat kesulitan, jumlah (1–20), Bloom (opsional), instruksi tambahan | Satu tipe + satu kesulitan per permintaan |
 | GEN-2 | Generasi asinkron dengan status (pending → processing → completed/failed) dan polling | `BackgroundTasks` |
-| GEN-3 | Retrieval konteks RAG: mode `topic` dan `topic_vector` | Mode dipilih per permintaan untuk eksperimen |
+| GEN-3 | Retrieval konteks RAG: mode `topic` dan `topic_vector` | Bawaan `topic` (D-32); `topic_vector` dipilih per permintaan untuk eksperimen |
 | GEN-4 | Layar review: edit, terima (→ bank soal), tolak | Human-in-the-loop |
 | GEN-5 | Empat tipe soal: pilihan ganda, benar/salah, isian singkat, esai | Jawaban isian singkat harus berupa kata/frasa/angka/simbol (perbaikan terhadap penelitian Khanza) |
 
@@ -139,7 +142,7 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 | Qdrant, MinIO/S3 | pgvector dan disk lokal cukup (D-08, D-09) |
 | NestJS, Next.js, LangChain | Diganti (D-01, D-02, D-10) |
 | Dukungan banyak provider LLM sekaligus | Satu provider; mengganti = mengedit satu file (D-10) |
-| OCR dokumen hasil pindai, ekstraksi gambar/tabel/rumus | Hanya teks yang dapat dipilih (asumsi A-08) |
+| OCR dokumen hasil pindai, ekstraksi rumus | Hanya teks yang dapat dipilih (A-08); gambar dideskripsikan LLM (PROC-7, D-32), bukan di-OCR |
 | Format `.ppt`, `.doc` (lama) | Hanya PDF, DOCX, PPTX, TXT; unggahan `.ppt`/`.doc` ditolak dengan pesan untuk menyimpan ulang sebagai `.pptx`/`.docx` (SYSTEM_FLOW §4). Konversi otomatis dengan LibreOffice dipertimbangkan, belum dikerjakan |
 | Analitik lanjutan, dashboard BI | Di luar tujuan penelitian |
 | Real-time (WebSocket/SSE) | Polling cukup |

@@ -207,7 +207,8 @@ Unique `(class_id, user_id)`.
 | `file_type` | `varchar(10)` | NOT NULL | | `pdf`, `docx`, `pptx`, `txt` |
 | `file_size_bytes` | `bigint` | NOT NULL | | CHECK > 0 |
 | `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `extracting`, `segmenting`, `chunking`, `embedding`, `ready`, `failed` |
-| `segmentation_mode` | `varchar(20)` | NULL | | `numbering` / `overview` / `full_llm` (data evaluasi) |
+| `segmentation_mode` | `varchar(20)` | NULL | | `numbering` / `overview` / `full_llm` / `manual` (data evaluasi; D-30) |
+| `manual_topics` | `jsonb` | NULL | | Hanya mode manual (D-30): larik nama topik isian dosen; NULL = otomatis. Dipakai ulang saat proses ulang |
 | `error_message` | `text` | NULL | | Alasan jika `failed` |
 | `processed_at` | `timestamptz` | NULL | | Saat `ready` |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -227,7 +228,7 @@ Format `.ppt` (lama) tidak didukung; hanya `pptx`.
 | `description` | `text` | NULL | Ringkasan (dari LLM atau dosen) |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
 
-Unique `(course_id, created_by_user_id, lower(name))`. Ketiga mode segmentasi menghasilkan pasangan *(nama topik, rentang elemen)*; nama dicocokkan dengan topik milik dosen pengunggah pada mata kuliah itu (case-insensitive) sebelum membuat topik baru.
+Unique `(course_id, created_by_user_id, lower(name))`. Semua mode segmentasi (termasuk `manual`) menghasilkan pasangan *(nama topik, rentang elemen)*; nama dicocokkan dengan topik milik dosen pengunggah pada mata kuliah itu (case-insensitive) sebelum membuat topik baru.
 
 ### 5.8 `material_segments` *(baru)*
 
@@ -275,7 +276,7 @@ Satu baris = satu permintaan generasi sekaligus jejak eksperimen. Memakai satu t
 | `difficulty` | `varchar(10)` | NOT NULL | | `easy`, `medium`, `hard` |
 | `bloom_level` | `varchar(20)` | NULL | | `remember` … `create` (opsional) |
 | `question_count` | `smallint` | NOT NULL | | CHECK 1–20 |
-| `retrieval_mode` | `varchar(20)` | NOT NULL | `'topic_vector'` | `topic` atau `topic_vector` (variabel eksperimen Bab 4) |
+| `retrieval_mode` | `varchar(20)` | NOT NULL | `'topic'` | `topic` atau `topic_vector` (variabel eksperimen Bab 4). Bawaan `topic` (D-32) |
 | `params` | `jsonb` | NOT NULL | | `{"topic_ids":[…], "material_ids":[…] \| null, "extra_instruction": "…" \| null}`; `topic_ids` minimal satu |
 | `context` | `jsonb` | NULL | | `[{"chunk_id":"…","position":1,"score":0.83}, …]`, chunk yang benar-benar masuk prompt. `score` null untuk mode `topic` |
 | `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `processing`, `completed`, `failed` |
@@ -303,6 +304,8 @@ JSONB dipilih menggantikan tiga tabel junction karena `params` dan `context` han
 | `answer_key` | `text` | NULL | | Semantik sama dengan `questions.answer_key` |
 | `explanation` | `text` | NULL | | |
 | `rubric` | `text` | NULL | | Khusus esai |
+| `source_quote` | `text` | NULL | | D-32: kutipan materi pendukung kunci dari LLM, ditampilkan di layar review |
+| `source_chunk_id` | `uuid` FK → `material_chunks.id` | NULL | | D-32: chunk sumber kutipan; NULL bila chunk dihapus |
 | `review_status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `accepted`, `rejected` |
 | `is_edited` | `boolean` | NOT NULL | `false` | `true` jika dosen mengedit sebelum menerima (metrik evaluasi) |
 | `reviewed_at` | `timestamptz` | NULL | | |
@@ -318,6 +321,8 @@ Unique `(question_generation_id, position)`. Tipe, kesulitan, dan Bloom level ka
 | `course_id` | `uuid` FK → `courses.id` | NOT NULL | Bank soal per dosen per mata kuliah |
 | `topic_id` | `uuid` FK → `topics.id` | NULL | NULL jika belum diklasifikasi atau topiknya dihapus |
 | `material_id` | `uuid` FK → `materials.id` | NULL | Materi acuan (opsional) |
+| `topic_name_snapshot` | `varchar(255)` | NULL | D-31: nama topik, diisi sesaat sebelum topik dihapus; dikosongkan bila dosen memilih topik baru |
+| `material_title_snapshot` | `varchar(255)` | NULL | D-31: judul materi, diisi sesaat sebelum materi dihapus; dikosongkan bila dosen memilih materi baru |
 | `created_by_user_id` | `uuid` FK → `users.id` | NOT NULL | Pemilik: pembuat, atau dosen yang menerima kandidat AI |
 | `question_type` | `varchar(20)` | NOT NULL | |
 | `difficulty` | `varchar(10)` | NOT NULL | |
@@ -555,6 +560,7 @@ Tidak ada `deleted_at`/`is_deleted`. `is_active` pada user adalah status bisnis,
 | `question_generations.requested_by_user_id` | **RESTRICT** | Riwayat pribadi |
 | `generated_questions.question_generation_id` | CASCADE | Kandidat milik generasi |
 | `generated_questions.topic_id`, `.reviewed_by_user_id` | SET NULL | |
+| `generated_questions.source_chunk_id` | SET NULL | Hapus materi atau atur ulang topik menghapus chunk; kutipan tetap tersimpan (D-31, D-32) |
 | `generated_questions.question_id` | SET NULL | Hapus soal bank tidak menghapus catatan penerimaan |
 | `questions.course_id` | **RESTRICT** | Bank soal adalah aset utama |
 | `questions.topic_id`, `.material_id` | SET NULL | Soal tetap valid tanpa topik/materi |
@@ -568,8 +574,8 @@ Konsekuensi per entitas:
 | User (dosen) | `user_courses` → `classes` → `class_students` | masih memiliki materi, topik, generasi, atau soal (nonaktifkan saja) | `reviewed_by` |
 | User (mahasiswa) | `class_students` | — | — |
 | Course | `user_courses`, kelas, topik, riwayat generasi | masih ada materi atau soal | — |
-| Material | segmen → chunk | — | `questions.material_id` |
-| Topic | — | — | `material_segments.topic_id`, `questions.topic_id`, `generated_questions.topic_id` |
+| Material | segmen → chunk | ada generasi `pending`/`processing` dari topiknya (aplikasi, D-31) | `questions.material_id` (judul disalin ke `material_title_snapshot` lebih dahulu) |
+| Topic | — | — | `material_segments.topic_id`, `questions.topic_id` (nama disalin ke `topic_name_snapshot` lebih dahulu), `generated_questions.topic_id` |
 | Question generation | kandidat | — | — (soal bank yang sudah diterima tetap ada) |
 | Question | opsi | — | `generated_questions.question_id` |
 
@@ -643,9 +649,9 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M0 | nilai enum, index FK | Kolom enum lama menyimpan **nama** anggota Python (`LECTURER`, `ODD`, `THEORETICAL`); dikonversi ke **value** huruf kecil sesuai dokumen ini (`users.role`, `courses.delivery_type`, `classes.term`, `classes.status`). Index `user_courses.course_id`, `class_students.user_id` (§8) | Model memakai `values_callable`, jadi kode dan data harus naik bersama |
 | M2 | CHECK enum | `ck_users_role`, `ck_courses_category`, `ck_courses_delivery_type`, `ck_classes_term`, `ck_classes_status` (revisi `7c1e4b2a9d55`) | Gagal bila ada data dengan nilai di luar daftar; periksa dengan `SELECT DISTINCT` per kolom dahulu |
 | M4 | `materials` | Tabel `materials` + index | — |
-| M5 | `topics`, `material_segments`, `material_chunks` | Tanpa kolom `embedding` | — |
-| M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` | — |
-| M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id` | — |
+| M5 | `topics`, `material_segments`, `material_chunks` | Tanpa kolom `embedding`. Tambah `materials.manual_topics` dan nilai `manual` pada CHECK `segmentation_mode` (D-30) | — |
+| M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct`; kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31) | — |
+| M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id`; `source_quote`, `source_chunk_id` (D-32) | — |
 | M8 | pgvector | `CREATE EXTENSION vector`; `ADD COLUMN embedding vector(768)`; index HNSW | Membutuhkan image Postgres berekstensi pgvector |
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore.

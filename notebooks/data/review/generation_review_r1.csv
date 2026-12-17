@@ -1,0 +1,705 @@
+﻿review_id,uid,topik,tipe,soal,kunci,pembahasan,rubrik,kutipan_sumber,konteks_sumber,relevansi,kejelasan,ketepatan,kesulitan,kelayakan,kunci_benar,kaidah_gagal,catatan,penilai
+R1-001,1c5690b163,Pengkodean Karakter,pilihan ganda,"Di shell CMD Windows, perintah apa yang digunakan untuk menampilkan halaman kode (codepage) saat ini?
+A. code
+B. showcp
+C. chcp   [KUNCI]
+D. charset",,Perintah 'chcp' digunakan di shell CMD untuk menampilkan halaman kode yang sedang aktif saat itu.,,"Di shell CMD, Anda dapat mengeluarkan perintah ""chcp""untuk menampilkan halaman kode saat ini","5.10 Halaman Kode CMD Windows
+Skema pengkodean karakter (charset) di Windows disebut codepage . Di shell CMD, Anda dapat
+mengeluarkan perintah ""chcp""untuk menampilkan halaman kode saat ini, atau ""chcp codepage-
+number""untuk mengubah halaman kode.
+Perhatikan bahwa:
+• Halaman kode default 437 (digunakan dalam DOS asli) adalah kumpulan karakter 8-bit
+yang disebut Extended ASCII , yang berbeda dari Latin-1 untuk nomor kode di atas 127.
+• Codepage 1252 (Windows-1252), tidak persis sama dengan Latin-1. Ini memberikan
+kode nomor 80H hingga 9FH pada huruf dan tanda baca, seperti tanda kutip tunggal dan
+tanda kutip ganda yang cerdas. Masalah umum pada browser yang menampilkan tanda
+kutip dan apostrof dalam tanda tanya atau kotak adalah karena halaman tersebut
+seharusnya Windows-1252, namun salah diberi label sebagai ISO-8859-1.
+• Untuk internasionalisasi dan kumpulan karakter Cina: halaman kode 65001 untuk
+UTF8, halaman kode 1201 untuk UCS-2BE, halaman kode 1200 untuk UCS-2LE,
+halaman kode 936 untuk karakter Cina di GB2312, halaman kode 950 untuk karakter
+Cina di Big5.
+5.11 Kumpulan Karakter Cina",5,5,5,2,terima,1,,"Pengecoh masuk akal; soal hafalan perintah, lebih cocok easy.",Claude Opus 5.5 (atas permintaan pengguna)
+R1-002,5c95f85485,Pengkodean Karakter,benar/salah,Standar pengkodean BIG5 kompatibel dengan GBK karena memberikan nomor kode yang sama ke karakter yang sama.,false,"BIG5 tidak kompatibel dengan GBK, karena nomor kode yang sama diberikan ke karakter yang berbeda.",,"BIG5 tidak kompatibel dengan GBK, yaitu nomor kode yang sama diberikan ke karakter berbeda.","BIG5 tidak kompatibel dengan GBK, yaitu nomor kode yang sama diberikan ke karakter berbeda. Misalnya, dunia menjadi lebih menarik dengan berbagai standar berikut:
+Standar | Karakter | Kode
+Sederhana | GB2312 | 和谐 | BACD D0B3
+UCS-2 | 和谐 | 548C 8C10
+UTF-8 | 和谐 | E5928C E8B090
+Tradisional | BESAR5 | 和諧 | A94D BFD3
+UCS-2 | 和諧 | 548C 8AE7
+UTF-8 | 和諧 | E5928C E8ABA7
+Catatan untuk Pengguna CMD Windows : Untuk menampilkan karakter Cina dengan
+benar di shell CMD, Anda harus memilih halaman kode yang benar, misalnya 65001 untuk UTF8,
+936 untuk GB2312/GBK, 950 untuk Big5, 1201 untuk UCS-2BE, 1200 untuk UCS -2LE, 437 untuk
+DOS asli. Anda dapat menggunakan perintah "" chcp"" untuk menampilkan halaman kode saat ini dan
+perintah "" "" untuk mengubah halaman kode. Anda juga harus memilih font yang dapat menampilkan
+karakter
+(misalnya Courier New, Consolas
+atau
+Lucida Console, BUKAN
+font
+Raster).chcp codepage_number
+5.12 Urutan Penyusunan (untuk Pemeringkatan Karakter)",5,5,5,3,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-003,dfad13a2c1,Representasi Bilangan Bulat,pilihan ganda,"Bagaimanakah cara penyimpanan byte dalam memori komputer pada skema Big Endian?
+A. Byte paling signifikan disimpan terlebih dahulu di alamat memori terendah.   [KUNCI]
+B. Byte paling tidak signifikan disimpan terlebih dahulu di alamat memori terendah.
+C. Byte disimpan secara acak tanpa memperhatikan alamat memori.
+D. Byte disimpan hanya pada satu alamat memori tunggal.",,"Dalam skema Big Endian, byte paling signifikan disimpan terlebih dahulu di alamat memori terendah.",,"Dalam skema ""Big Endian"", byte paling signifikan disimpan terlebih dahulu di alamat memori terendah (atau besar terlebih dahulu)","3.9 Big Endian vs Little Endian
+Komputer modern menyimpan satu byte data di setiap alamat atau lokasi memori, yaitu byte memori
+yang dapat dialamatkan. Oleh karena itu, bilangan bulat 32-bit disimpan dalam 4 alamat memori.
+Istilah ""Endian"" mengacu pada urutan penyimpanan byte dalam memori komputer. Dalam skema
+""Big Endian"", byte paling signifikan disimpan terlebih dahulu di alamat memori terendah (atau besar
+terlebih dahulu), sedangkan ""Little Endian"" menyimpan byte paling signifikan di alamat memori
+terendah.
+Misalnya, bilangan bulat 32-bit 12345678H (305419896 10 ) disimpan sebagai 12H 34H 56H 78H di
+big endian; dan 78H 56H 34H 12H di little endian. Integer 16-bit 00H 01H diinterpretasikan sebagai
+0001H di big endian, dan 0100H sebagai little endian.",5,5,4,2,edit,1,PG2,Pengecoh C dan D tidak masuk akal (mudah dieliminasi).,Claude Opus 5.5 (atas permintaan pengguna)
+R1-004,3e8c3f527d,Representasi Angka Floating-Point,esai (uraian),"Berdasarkan format IEEE-754, uraikan bagaimana bentuk perhitungan nilai numerik (N) untuk kondisi presisi tunggal dan presisi ganda saat nilai E berada dalam rentang normalisasi!","Untuk presisi tunggal, dengan rentang E di mana nilai eksponen aktual menggunakan bias 127, nilai N dihitung dengan rumus N = (-1)^S x 1.F x 2^(E-127). Sedangkan untuk presisi ganda, dengan nilai E berada di antara 1 hingga 2046 dan menggunakan bias 1023 (eksponen aktual dari -1022 hingga +1023), nilai N dihitung menggunakan rumus N = (-1)^S x 1.F x 2^(E-1023).","Perhitungan nilai N normalisasi melibatkan bit tanda S, pecahan dengan awalan 1.F, dan eksponen E yang dikurangi nilai bias masing-masing presisi (127 atau 1023).",Skor 5 jika rumus dan rentang E untuk presisi tunggal serta ganda dijabarkan dengan benar. Skor 3 jika hanya menyebutkan salah satu presisi. Skor 1 jika rumus salah.,"N = (-1)^S × 1.F × 2^(E-127) • For double-precision, 1 ≤ E ≤ 2046 with excess of 1023. The actual exponent is from - 1022 to +1023, N = (-1)^S × 1.F × 2^(E-1023)","N = (-1)^S × 1.F × 2^(E-127) • For double-precision, 1 ≤ E ≤ 2046 with excess of 1023. The actual exponent is from - 1022 to +1023, N = (-1)^S × 1.F × 2^(E-1023) and
+Take note that n-bit pattern has a finite number of combinations (=2^n), which could
+represent finite distinct numbers. It is not possible to represent the infinite numbers in the real axis
+(even a small range says 0.0 to 1.0 has infinite numbers). That is, not all floating-point numbers can
+be accurately represented. Instead, the closest approximation is used, which leads to loss of accuracy.
+The minimum and maximum normalized floating-point numbers are:
+Precision | Normalized N(min) | Normalized N(max)
+Single 0080 0000H | 7F7F FFFFH
+0 00000001 | 0 11111110
+00000000000000000000000B
+00000000000000000000000B
+E = 1, F = 0 | E = 254, F = 0
+N(min) = 1.0B × 2^-126 | N(maks) = 1,1...1B × 2^127 = (2 -
+(≈1.17549435 × 10^-38) | 2^-23) × 2^127
+(≈3,4028235 × 10^38)
+Dobel 0010 0000 0000 0000H | 7FEF FFFF FFFF FFFFH
+N(min) = 1,0B × 2^-1022 | N(maks) = 1,1...1B × 2^1023 = (2 -
+(≈2,2250738585072014 × 10^-308)
+2^-52) × 2^1023
+(≈1.7976931348623157 × 10^308)",5,4,4,3,edit,1,ES5,"Jawaban model tidak menyebut rentang E presisi tunggal (1-254); rubrik berskala 5/3/1, bukan bobot.",Claude Opus 5.5 (atas permintaan pengguna)
+R1-005,ce1c385364,Pengukuran Jarak Antar Cluster,jawaban singkat,Pengukuran jarak antar cluster yang menggunakan jarak centroid antar cluster disebut apa?,Centroid Linkage,Centroid Linkage mengukur jarak antar cluster berdasarkan jarak centroid-nya.,,Centroid Linkage → Centroid distance between cluster,"Similarity between clusters?
+• Single Linkage
+→ Minimum distance between cluster
+• Centroid Linkage
+→ Centroid distance between cluster
+• Complete Linkage
+→ Maximum distance between cluster
+• Average Linkage
+→ Average distance between cluster
+Pengukuran jarak
+8 | 6 cluster 2
+7 | 5 | Berapa jarak
+6 | 4 | cluster 1 ke
+5 | cluster 2
+3
+1
+2
+cluster 1
+10
+9
+4
+3
+2
+1
+0 1 2 3 4 5 6 7 8 9 10
+Single Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 3 ke
+3 | 3 | data 4
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+Centroid Linkage
+10
+9
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1 ke
+6 | 4 | cluster 2
+5 centroid | =
+4 cluster 1 | Jarak centroid
+3 | 3 | cluster 1 ke
+2 | 1 2 | centroid cluster 2
+1 | cluster 1
+centroid
+cluster 2
+0 1 2 3 4 5 6 7 8 9 10
+Intelligent Knowledge Creation
+Intelligent Knowledge Creation
+(iKnow) Research Group
+(iKnow) Research Group
+Complete Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 1 ke
+3 | 3 | data 6
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+Average Linkage
+8 | 6 cluster 2 | Jarak cluster 1
+7 | 5 | ke cluster 2
+6 | 4 | ∑Jarak antar data
+5 | -------------------------
+3
+2 | 1 2 | m=jumlah data pada cluster 2
+1 | cluster 1
+n x m
+Dimana:
+n=jumlah data pada cluster 1
+10
+9
+4
+3
+0 1 2 3 4 5 6 7 8 9 10
+Hierarchical Clustering & Dataset",5,5,5,2,edit,1,JS8,Kata 'centroid' di soal membocorkan sebagian jawaban.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-006,9c71928c07,Pengkodean Karakter,jawaban singkat,Berapa banyak karakter yang dapat dicetak dari aksara latin yang dimiliki oleh skema pengkodean Latin-1?,191,Latin-1 memiliki 191 karakter yang dapat dicetak dari aksara latin seperti yang disebutkan pada teks.,,"Ini memiliki 191 karakter yang dapat dicetak dari aksara latin, yang mencakup bahasa seperti Inggris, Jerman, Italia, Portugis dan Spanyol.","5.2 8-bit Latin-1 (alias ISO/IEC 8859-1)
+ISO/IEC-8859 adalah kumpulan standar pengkodean karakter 8-bit untuk bahasa barat.
+ISO/IEC 8859-1, alias alfabet Latin No. 1, atau singkatnya Latin-1, adalah skema pengkodean yang
+paling umum digunakan untuk bahasa-bahasa Eropa Barat. Ini memiliki 191 karakter yang dapat
+dicetak dari aksara latin, yang mencakup bahasa seperti Inggris, Jerman, Italia, Portugis dan
+Spanyol. Latin-1 kompatibel dengan kode US-ASCII 7-bit. Artinya, 128 karakter pertama dalam
+bahasa Latin-1 (kode nomor 0 hingga 127 (7FH)), sama dengan US-ASCII. Kode nomor 128 (80H)
+hingga 159 (9FH) tidak ditetapkan. Kode nomor 160 (A0H) sampai 255 (FFH) diberikan sebagai
+berikut:
+Hex 0 1 2 3 4 5 6 7 8 9 | A B | C | D
+A NBSP ¡ ¢ £ ¤ ¥ | ¦ § ̈ © a | « | ¬ MAL
+B | ° ± 2 3 ́ mikro ¶ · ̧ | 1 | o | » | 1⁄4 | 1⁄2
+C | A A A A A A Æ C dan yaitu Ê | Ë SAYA SAY
+D | D N HAI HAI HAI HAI HAI × HAI Ù | Ú Û | Ü | Ý
+E | A A A A A A æ C ya yaitu ê yaitu Saya Say
+F | D N Hai Hai Hai Hai Hai − Hai ù kamu û | ü | ý
+ISO/IEC-8859 memiliki 16 bagian. Selain Bagian 1 yang paling umum digunakan, Bagian 2 ditujukan
+untuk Eropa Tengah (Polandia, Ceko, Hongaria, dll), Bagian 3 untuk Eropa Selatan (Turki, dll),",4,4,5,1,edit,1,,Hafalan angka (191) yang kurang bermakna untuk tingkat medium.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-007,08a39d1420,Representasi Angka Floating-Point,jawaban singkat,Apa sebutan lain untuk bagian pecahan (F) selain mantissa dalam representasi floating-point?,signifikansi,Bagian pecahan (F) juga sering disebut sebagai mantissa atau signifikansi.,,• Pecahan ( ) (juga disebut mantissa atau signifikansi ) terdiri dari bit awal implisit,"4.4 Lebih lanjut tentang Representasi Floating-Point
+Ada tiga bagian dalam representasi floating-point:
+• Bit tanda ( S) sudah cukup jelas (0 untuk bilangan positif dan 1 untuk bilangan negatif).
+• Untuk eksponen ( E), yang disebut bias (atau kelebihan ) diterapkan untuk mewakili
+eksponen positif dan negatif. Biasnya ditetapkan pada setengah rentang. Untuk presisi
+tunggal dengan eksponen 8-bit, biasnya adalah 127 (atau kelebihan-127). Untuk presisi
+ganda dengan eksponen 11-bit, biasnya adalah 1023 (atau kelebihan-1023).
+• Pecahan ( ) (juga disebut mantissa atau signifikansi ) terdiri dari bit awal implisit
+(sebelum titik radix) dan bit pecahan (setelah titik radix) . Bit terdepan untuk bilangan
+yang dinormalisasi adalah 1; sedangkan bit
+terdepan untuk bilangan yang
+didenormalisasi adalah 0.F",4,4,4,1,edit,1,,Istilah 'signifikansi' adalah terjemahan janggal dari significand; hafalan istilah.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-008,f49a122cf2,Representasi Angka Floating-Point,benar/salah,Bias untuk eksponen 8-bit pada representasi floating-point presisi tunggal ditetapkan sebesar 1023.,false,"Pernyataan ini salah karena bias untuk presisi tunggal dengan eksponen 8-bit adalah 127, sedangkan 1023 digunakan untuk presisi ganda dengan eksponen 11-bit.",,"Untuk presisi tunggal dengan eksponen 8-bit, biasnya adalah 127 (atau kelebihan-127). Untuk presisi ganda dengan eksponen 11-bit, biasnya adalah 1023 (atau kelebihan-1023).","4.4 Lebih lanjut tentang Representasi Floating-Point
+Ada tiga bagian dalam representasi floating-point:
+• Bit tanda ( S) sudah cukup jelas (0 untuk bilangan positif dan 1 untuk bilangan negatif).
+• Untuk eksponen ( E), yang disebut bias (atau kelebihan ) diterapkan untuk mewakili
+eksponen positif dan negatif. Biasnya ditetapkan pada setengah rentang. Untuk presisi
+tunggal dengan eksponen 8-bit, biasnya adalah 127 (atau kelebihan-127). Untuk presisi
+ganda dengan eksponen 11-bit, biasnya adalah 1023 (atau kelebihan-1023).
+• Pecahan ( ) (juga disebut mantissa atau signifikansi ) terdiri dari bit awal implisit
+(sebelum titik radix) dan bit pecahan (setelah titik radix) . Bit terdepan untuk bilangan
+yang dinormalisasi adalah 1; sedangkan bit
+terdepan untuk bilangan yang
+didenormalisasi adalah 0.F",5,5,5,3,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-009,49326450d3,Describe the operation of a computer at the functional level,jawaban singkat,Ke lokasi internal manakah instruksi ditransfer dari memori pada fase Fetch Cycle?,instruction register,Instruksi ditransfer dari memori ke instruction register di dalam prosesor.,,The instruction is transferred from memory to an internal location inside the processor (the instruction register),"Fetch Cycle
+In the first phase, the processor generates the necessary timing signals to fetch the next instruction from the memory system.
+The instruction is transferred from memory to an internal location inside the processor (the instruction register)
+In the above image, the processor is ready to begin the Fetch cycle. The current contents of the instruction counter (program counter) is address 0100. This value is placed on the address bus, and a READ signal is activated on the control bus. The memory receives this and finds the contents of the memory location 0100, which happens to be the instruction MOV AX, 0.
+The memory places the instruction on the Data Bus, and the processor then copies the instruction from the Data Bus to the Instruction Register.
+Decode Cycle",5,5,5,2,terima,1,,"Materi berbahasa Inggris, soal berbahasa Indonesia dengan istilah teknis tetap (sesuai D-27).",Claude Opus 5.5 (atas permintaan pengguna)
+R1-010,f5379927e1,Pengukuran Jarak Antar Cluster,esai (uraian),"Uraikan bagaimana Centroid Linkage mengukur jarak antar cluster, lalu jelaskan satu kelebihan dan satu kelemahan utama dari metode tersebut dalam hal karakteristik data.",Centroid Linkage mengukur jarak antar cluster berdasarkan jarak centroid antara cluster pertama dan cluster kedua. Kelebihan metode ini adalah baik untuk kasus clustering dengan normal data set distribution. Kelemahannya adalah metode ini tidak cocok untuk data yang mengandung outlier.,Penjelasan diambil langsung dari definisi Centroid Linkage serta evaluasi karakteristik datanya pada teks.,"1. Menjelaskan bahwa Centroid Linkage menggunakan jarak antar centroid cluster (40)
+2. Menyebutkan kelebihan metode untuk normal data set distribution (30)
+3. Menyebutkan kelemahan metode yang tidak cocok untuk data yang mengandung outlier (30)",Centroid Linkage → Centroid distance between cluster,"Similarity between clusters?
+• Single Linkage
+→ Minimum distance between cluster
+• Centroid Linkage
+→ Centroid distance between cluster
+• Complete Linkage
+→ Maximum distance between cluster
+• Average Linkage
+→ Average distance between cluster
+Pengukuran jarak
+8 | 6 cluster 2
+7 | 5 | Berapa jarak
+6 | 4 | cluster 1 ke
+5 | cluster 2
+3
+1
+2
+cluster 1
+10
+9
+4
+3
+2
+1
+0 1 2 3 4 5 6 7 8 9 10
+Single Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 3 ke
+3 | 3 | data 4
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+Centroid Linkage
+10
+9
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1 ke
+6 | 4 | cluster 2
+5 centroid | =
+4 cluster 1 | Jarak centroid
+3 | 3 | cluster 1 ke
+2 | 1 2 | centroid cluster 2
+1 | cluster 1
+centroid
+cluster 2
+0 1 2 3 4 5 6 7 8 9 10
+Intelligent Knowledge Creation
+Intelligent Knowledge Creation
+(iKnow) Research Group
+(iKnow) Research Group
+Complete Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 1 ke
+3 | 3 | data 6
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+Average Linkage
+8 | 6 cluster 2 | Jarak cluster 1
+7 | 5 | ke cluster 2
+6 | 4 | ∑Jarak antar data
+5 | -------------------------
+3
+2 | 1 2 | m=jumlah data pada cluster 2
+1 | cluster 1
+n x m
+Dimana:
+n=jumlah data pada cluster 1
+10
+9
+4
+3
+0 1 2 3 4 5 6 7 8 9 10
+Hierarchical Clustering & Dataset",5,5,5,3,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-011,7b4632430b,Representasi Bilangan Bulat,jawaban singkat,Skema apakah yang menyimpan byte paling signifikan terlebih dahulu di alamat memori terendah?,Big Endian,"Berdasarkan konteks, dalam skema Big Endian, byte paling signifikan disimpan terlebih dahulu di alamat memori terendah.",,"Dalam skema ""Big Endian"", byte paling signifikan disimpan terlebih dahulu di alamat memori terendah (atau besar terlebih dahulu)","3.9 Big Endian vs Little Endian
+Komputer modern menyimpan satu byte data di setiap alamat atau lokasi memori, yaitu byte memori
+yang dapat dialamatkan. Oleh karena itu, bilangan bulat 32-bit disimpan dalam 4 alamat memori.
+Istilah ""Endian"" mengacu pada urutan penyimpanan byte dalam memori komputer. Dalam skema
+""Big Endian"", byte paling signifikan disimpan terlebih dahulu di alamat memori terendah (atau besar
+terlebih dahulu), sedangkan ""Little Endian"" menyimpan byte paling signifikan di alamat memori
+terendah.
+Misalnya, bilangan bulat 32-bit 12345678H (305419896 10 ) disimpan sebagai 12H 34H 56H 78H di
+big endian; dan 78H 56H 34H 12H di little endian. Integer 16-bit 00H 01H diinterpretasikan sebagai
+0001H di big endian, dan 0100H sebagai little endian.",5,5,5,2,terima,1,,Hampir menyalin kalimat materi.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-012,8a1825000f,Algoritma K-means Clustering,esai (uraian),Jelaskan dua karakteristik utama dari K-means yang berkaitan dengan kecepatan proses dan sensitivitas terhadap pembangkitan awal!,"Pertama, K-means sangat cepat dalam proses clustering. Kedua, K-means sangat sensitif pada pembangkitan centroids awal secara random.",Karakteristik K-means mencakup proses yang sangat cepat serta tingkat sensitivitas yang tinggi terhadap pembangkitan centroids awal secara random.,Menjelaskan kecepatan proses clustering: bobot 50. Menjelaskan sensitivitas terhadap pembangkitan centroids awal secara random: bobot 50.,"• K-means sangat cepat dalam proses clustering
+• K-means sangat sensitif pada pembangkitan centroids awal secara random","K-means
+• Termasuk partitioning clustering yang memisahkan data
+ke k daerah bagian yang terpisah
+• K-means algorithm sangat terkenal karena kemudahan
+dan kemampuannya untuk mengklaster data besar dan
+data outlier dengan sangat cepat
+• Setiap data harus termasuk ke cluster tertentu
+• Memungkinkan bagi setiap data yang termasuk cluster
+tertentu pada suatu tahapan proses, pada tahapan
+berikutnya berpindah ke cluster yang lain
+Algoritma K-means
+1. Tentukan k sebagai jumlah cluster yang ingin
+dibentuk
+2. Bangkitkan k centroids (titik pusat cluster) awal
+secara random
+3. Hitung jarak setiap data ke masing-masing centroids
+4. Setiap data memilih centroids yang terdekat
+5. Tentukan posisi centroids baru dengan cara
+menghitung nilai rata-rata dari data-data yang
+memilih pada centroid yang sama
+6. Kembali ke langkah 3 jika posisi centroids baru
+dengan centroids lama tidak sama.
+Algoritma K-means
+K-means Algorithm
+Karakteristik K-means
+• K-means sangat cepat dalam proses clustering
+• K-means sangat sensitif pada pembangkitan centroids
+awal secara random
+• Memungkinkan suatu cluster tidak mempunyai
+anggota
+• Hasil clustering dengan K-means bersifat tidak unik
+(selalu berubah-ubah) - terkadang baik, terkadang
+jelek.
+• K-means sangat sulit untuk mencapai global optimum
+Ilustasi kelemahan K-means
+Kelemahan K-means",5,4,4,2,edit,1,ES4,Soal menyebut kedua karakteristik yang ditanyakan sehingga jawaban tinggal mengulang.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-013,b4fd89f912,Algoritma K-means Clustering,pilihan ganda,"Bagaimanakah karakteristik dari hasil clustering yang dihasilkan oleh algoritma K-means?
+A. Bersifat unik dan tidak pernah berubah
+B. Selalu mencapai global optimum dengan mudah
+C. Bersifat tidak unik dan selalu berubah-ubah   [KUNCI]
+D. Setiap cluster dipastikan selalu mempunyai anggota",,Karakteristik K-means menyebutkan bahwa hasil clustering bersifat tidak unik (selalu berubah-ubah).,,"• Hasil clustering dengan K-means bersifat tidak unik (selalu berubah-ubah) - terkadang baik, terkadang jelek.","K-means
+• Termasuk partitioning clustering yang memisahkan data
+ke k daerah bagian yang terpisah
+• K-means algorithm sangat terkenal karena kemudahan
+dan kemampuannya untuk mengklaster data besar dan
+data outlier dengan sangat cepat
+• Setiap data harus termasuk ke cluster tertentu
+• Memungkinkan bagi setiap data yang termasuk cluster
+tertentu pada suatu tahapan proses, pada tahapan
+berikutnya berpindah ke cluster yang lain
+Algoritma K-means
+1. Tentukan k sebagai jumlah cluster yang ingin
+dibentuk
+2. Bangkitkan k centroids (titik pusat cluster) awal
+secara random
+3. Hitung jarak setiap data ke masing-masing centroids
+4. Setiap data memilih centroids yang terdekat
+5. Tentukan posisi centroids baru dengan cara
+menghitung nilai rata-rata dari data-data yang
+memilih pada centroid yang sama
+6. Kembali ke langkah 3 jika posisi centroids baru
+dengan centroids lama tidak sama.
+Algoritma K-means
+K-means Algorithm
+Karakteristik K-means
+• K-means sangat cepat dalam proses clustering
+• K-means sangat sensitif pada pembangkitan centroids
+awal secara random
+• Memungkinkan suatu cluster tidak mempunyai
+anggota
+• Hasil clustering dengan K-means bersifat tidak unik
+(selalu berubah-ubah) - terkadang baik, terkadang
+jelek.
+• K-means sangat sulit untuk mencapai global optimum
+Ilustasi kelemahan K-means
+Kelemahan K-means",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-014,ce590a2ef7,Pengukuran Jarak Antar Cluster,pilihan ganda,"Metode hierarchical clustering manakah yang mempunyai waktu komputasi paling tinggi dibandingkan metode hierarchical yang lain?
+A. Average Linkage   [KUNCI]
+B. Centroid Linkage
+C. Complete Linkage
+D. Single Linkage",,Average Linkage harus dibayar dengan waktu komputasi yang paling tinggi.,,"Namun, ini harus dibayar dengan waktu komputasi yang paling tinggi dibandingkan dengan metode-metode hierarchical yang lain.","Hierarchical Clustering & Dataset
+Single Linkage
+•
+Metode ini sangat cocok untuk dipakai pada kasus shape independent clustering,
+karena kemampuannya untuk membentuk pattern tertentu dari cluster. Untuk kasus
+condensed clustering, metode ini tidak bagus.
+Centroid Linkage
+•
+Metode ini baik untuk kasus clustering dengan normal data set distribution. Akan
+tetapi, metode ini tidak cocok untuk data yang mengandung outlier.
+Complete Linkage
+•
+Metode ini sangat ampuh untuk memperkecil variance within cluster karena
+melibatkan centroid pada saat penggabungan antar cluster. Metode ini juga baik untuk
+data yang mengandung outlier.
+Average Linkage
+•
+Metode ini relatif yang terbaik dari metode-metode hierarchical. Namun, ini harus
+dibayar dengan waktu komputasi yang paling tinggi dibandingkan dengan metode-
+metode hierarchical yang lain.",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-015,e5cbc0e10c,Representasi Bilangan Bulat,jawaban singkat,Jenis representasi bilangan bulat bertanda manakah yang secara umum digunakan oleh komputer?,komplemen 2,Komputer modern menggunakan representasi komplemen 2 dalam merepresentasikan bilangan bulat bertanda.,,Komputer menggunakan komplemen 2 dalam merepresentasikan bilangan bulat bertanda.,"Bit tanda adalah 1 negatif
+Nilai absolut adalah komplemen dari 000 0001B plus 1, yaitu, 111 1110B + 1B = 127D
+maka bilangan bulatnya adalah-127D
+Contoh 3 : Misalkan n=8 dan representasi biner 0000 0000B.
+Bit tandanya adalah 0
+positif
+Nilai absolutnya adalah 000 0000B = 0D
+⇒
+Oleh karena itu, bilangan bulatnya adalah +0D
+Contoh 4 : Misalkan n=8 dan representasi biner 1 111 1111B.
+Bit tanda adalah 1
+negatif
+Nilai absolut adalah komplemen dari 111 1111B plus 1, yaitu, 000 0000B + 1B = 1D
+maka bilangan bulatnya adalah -1D
+3.6 Komputer menggunakan Representasi Komplemen 2 untuk Integer Bertanda
+Kita telah membahas tiga representasi bilangan bulat bertanda: besaran bertanda, komplemen 1,
+dan komplemen 2. Komputer menggunakan komplemen 2 dalam merepresentasikan bilangan bulat
+bertanda. Hal ini dikarenakan:",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-016,41ba31734a,Describe the operation of a computer at the functional level,benar/salah,"Siklus instruksi terdiri dari tiga fungsi utama yaitu fetch, decode, dan execute.",true,"Proses pengolahan instruksi oleh mikroprosesor meliputi tahapan fetches, decodes, dan executes.",,Fetches (reads) the instruction from the memory ... Decodes the instruction ... Executes the instruction,"CPU Function – Instruction cycle
+The instruction cycle is the procedure of processing an instruction by the microprocessor:
+Fetches (reads) the instruction from the memory
+Decodes the instruction, determining which instruction is to be executed (what instruction has been fetched)
+Executes the instruction – performs the operations necessary to complete what the instruction is suppose to do (different from instruction to instruction, may read data from memory, may write data to memory or I/O device, perform only operations within CPU or combination of those)
+Each of the functions fetch -> decode -> execute consist of a sequence of one or more operations inside the CPU (and interaction with the subsystems)
+Fetch Cycle",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-017,3984344f56,Describe the operation of a computer at the functional level,pilihan ganda,"Bagian akhir dari fase eksekusi dalam contoh instruksi pemindahan nilai konstanta melibatkan penyesuaian instruction counter. Ke alamat berapakah instruction counter disesuaikan untuk menunjuk ke instruksi berikutnya?
+A. 0099
+B. 0100
+C. 0101
+D. 0102   [KUNCI]",,Bagian akhir dari fase eksekusi adalah menyesuaikan instruction counter ke alamat 0102 untuk instruksi berikutnya.,,"The final part of execute phase is to adjust the Instruction Counter to point to the next instruction to be executed, which is found at address 0102","Decode Cycle
+The processor transfers the instruction from the instruction register to the Decode Unit.
+It compares the instruction to an internal table, and when a match is found, the table contains the list of macro instructions (a number of steps) which are required to perform the instruction.
+In our case, the instruction means place the value 0 into the AX register. The decode unit now has all the details of how to do this.
+During this phase the processor (if required by the instruction) will get any operand's required by the instruction.
+The final effect of instruction MOV AX, 0 is to set the value of the AX register of the processor to the constant value 0. The processor has the instruction (MOV AX), but now needs the constant value 0 to complete the instruction before executing it. In this instance, the processor will fetch the constant value 0 from the next location in memory (it is found immediately after the instruction, in the next memory location 0101)
+Execute Cycle
+In the last phase, the processor executes the instruction. In the example above, this involves setting the contents of the internal register AX to the constant value 0
+The final part of execute phase is to adjust the Instruction Counter to point to the next instruction to be executed, which is found at address 0102
+Fetch/Decode/Execute
+Animated fetch decode execute",4,2,4,3,edit,1,PG12,"Merujuk 'contoh instruksi' tanpa menuliskan alamat awal (MOV AX,0 di 0100, operand di 0101); tidak dapat dijawab tanpa materi.",Claude Opus 5.5 (atas permintaan pengguna)
+R1-018,b4108907b7,Representasi Bilangan Bulat,benar/salah,Salah satu kelemahan representasi besaran bertanda adalah terdapat dua representasi untuk angka nol.,true,"Representasi besaran bertanda memiliki dua representasi angka nol, yaitu 0000 0000B dan 1000 0000B.",,"Ada dua representasi ( 0000 0000B dan 1000 0000B) untuk angka nol, yang dapat menyebabkan inefisiensi dan kebingungan.","Dalam representasi besaran tanda: • Most Significance Bit (MSB)adalah bit tanda , dengan nilai 0 mewakili bilangan bulat positif dan 1 mewakili bilangan bulat negatif.
+• Sisanya n -1 bit mewakili besarnya (nilai absolut) dari bilangan bulat. Nilai absolut
+bilangan bulat diartikan sebagai ""besarnya pola biner ( n -1)-bit"".
+Contoh 1 : Misalkan n=8 dan representasi binernya adalah 0 100 0001B.
+Bit tandanya adalah 0
+positif
+Nilai absolutnya adalah 100 0001B = 65D
+⇒
+Oleh karena itu, bilangan bulatnya adalah +65D
+Contoh 2 : Misalkan n=8 dan representasi binernya adalah 1 000 0001B.
+Bit tandanya adalah 1
+negatif
+Nilai absolutnya adalah 000 0001B = 1D
+⇒
+Oleh karena itu, bilangan bulatnya adalah -1D
+Contoh 3 : Misalkan n=8 dan representasi binernya adalah 0 000 0000B.
+Bit tandanya adalah 0
+positif
+Nilai absolutnya adalah 000 0000B = 0D
+⇒
+Oleh karena itu, bilangan bulatnya adalah +0D
+Contoh 4 : Misalkan n=8 dan representasi binernya adalah 1 000 0000B.
+Bit tandanya adalah 1
+negatif
+Nilai absolutnya adalah 000 0000B = 0D
+⇒
+Oleh karena itu, bilangan bulatnya adalah -0D
+Kelemahan representasi besaran bertanda adalah:
+1. Ada dua representasi ( 0000 0000B dan 1000 0000B) untuk angka nol, yang dapat
+menyebabkan inefisiensi dan kebingungan.
+2. Bilangan bulat positif dan negatif perlu diproses secara terpisah.
+3.4 n -bit Integer bertanda dalam Representasi Komplemen 1",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-019,0b40e6c533,Pengkodean Karakter,benar/salah,Benar atau Salah: Sistem operasi Windows dan DOS menggunakan kombinasi karakter 0D0AH (CR+LF atau '\r\n') sebagai pembatas garis atau end-of-line (EOL).,true,Pernyataan tersebut benar sesuai dengan spesifikasi format file teks bahwa Windows/DOS menggunakan 0D0AH (CR+LF) sebagai pembatas garis.,,"• Windows/DOS menggunakan OD0AH(CR+LF atau "" \r\n"") sebagai EOL.","5.9 Format File Teks
+Pembatas Garis atau End-Of-Line (EOL) : Terkadang, saat Anda menggunakan Windows
+NotePad untuk membuka file teks (dibuat di Unix atau Mac), semua baris digabungkan menjadi
+satu. Hal ini karena platform operasi yang berbeda menggunakan karakter yang berbeda
+sebagai pembatas garis (atau end-of-line atau EOL). Dua karakter kontrol yang tidak dapat dicetak
+terlibat: 0AH(Line-Feed atau LF) dan 0DH(Carriage-Return atau CR).
+• Windows/DOS menggunakan OD0AH(CR+LF atau "" \r\n"") sebagai EOL.
+• Unix dan Mac hanya menggunakan 0AH(LF atau "" "").\n
+Akhir File (EOF) : [TODO]
+5.10 Halaman Kode CMD Windows",5,4,5,2,edit,1,BS4,Awalan 'Benar atau Salah:' tidak perlu.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-020,1c872de398,Representasi Bilangan Bulat,pilihan ganda,"Dalam representasi komplemen 1, jika diketahui n=8 dan pola biner 8-bit adalah 1 000 0001B, berapakah nilai desimal dari bilangan bulat tersebut?
+A. -1D
+B. +126D
+C. -126D   [KUNCI]
+D. +1D",,"Bit tanda adalah 1 (negatif), dan nilai absolutnya adalah komplemen dari 000 0001B, yaitu 111 1110B yang bernilai 126D. Oleh karena itu, nilainya adalah -126D.",,"Contoh 2 : Misalkan n=8 dan representasi biner 1 000 0001B.
+Bit tanda adalah 1
+negatif
+Nilai absolut adalah komplemen dari 000 0001B, yaitu, 111 1110B = 126D,
+⇒
+maka bilangan bulatnya adalah-126D","3.4 n -bit Integer bertanda dalam Representasi Komplemen 1
+Dalam representasi komplemen 1:
+• Sekali lagi, Most Significance Bit (MSB) adalah bit tanda , dengan nilai 0 mewakili
+bilangan bulat positif dan 1 mewakili bilangan bulat negatif.
+• Sisanya n -1 bit mewakili besarnya bilangan bulat, sebagai berikut:
+o untuk bilangan bulat positif, nilai absolut dari bilangan bulat tersebut sama
+dengan ""besarnya pola biner ( n -1)-bit"".
+o untuk bilangan bulat negatif, nilai absolut bilangan bulat sama dengan
+""besarnya komplemen ( invers ) dari pola biner ( n -1)-bit"" (karenanya
+disebut komplemen 1).
+Contoh 1 : Misalkan n=8dan representasi biner 0 100 0001B.
+Bit tandanya adalah 0
+positif
+Nilai absolutnya adalah 100 0001B = 65D
+⇒
+Oleh karena itu, bilangan bulatnya adalah +65D
+Contoh 2 : Misalkan n=8 dan representasi biner 1 000 0001B.
+Bit tanda adalah 1
+negatif
+Nilai absolut adalah komplemen dari 000 0001B, yaitu, 111 1110B = 126D,
+⇒
+maka bilangan bulatnya adalah-126D
+Contoh 3 : Misalkan n=8 dan representasi biner 0 000 0000B.
+Bit tandanya adalah 0
+positif
+Nilai absolutnya adalah 000 0000B = 0D
+⇒
+Oleh karena itu, bilangan bulatnya adalah +0D
+Contoh 4 : Misalkan n=8dan representasi biner 1 111 1111B.
+Bit tanda adalah 1
+negatif
+Nilai absolut adalah komplemen dari 111 1111B, yaitu, 000 0000B = 0D
+maka bilangan bulatnya adalah -0D",5,5,5,3,edit,1,PG10,Hitungan benar (-126D); opsi angka tidak urut. Soal sama dengan Contoh 2 di materi.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-021,fba7a86137,Pengukuran Jarak Antar Cluster,esai (uraian),Uraikan formula perhitungan jarak antar cluster pada metode Average Linkage berdasarkan jumlah data pada masing-masing cluster serta jelaskan kelebihan utama sekaligus konsekuensi dari penggunaan metode ini.,"Average Linkage menghitung jarak antar cluster dengan menjumlahkan seluruh jarak antar data (Sum of Jarak antar data) dibagi dengan hasil perkalian jumlah data pada cluster 1 dan cluster 2 (n kali m). Metode ini dinilai relatif yang terbaik di antara metode hierarkis, namun harus dibayar dengan waktu komputasi yang paling tinggi.","Average linkage dihitung melalui total jarak dibagi perkalian jumlah data n dan m, dengan kelebihan sebagai yang terbaik namun memiliki komputasi tertinggi.",Aspek 1: Penjelasan formula rata-rata jarak antar data dibagi n kali m (bobot 40). Aspek 2: Kelebihan sebagai metode hierarkis yang relatif terbaik (bobot 30). Aspek 3: Konsekuensi waktu komputasi tertinggi (bobot 30). Total bobot 100.,"Average Linkage
+→ Average distance between cluster","Similarity between clusters?
+• Single Linkage
+→ Minimum distance between cluster
+• Centroid Linkage
+→ Centroid distance between cluster
+• Complete Linkage
+→ Maximum distance between cluster
+• Average Linkage
+→ Average distance between cluster
+Pengukuran jarak
+8 | 6 cluster 2
+7 | 5 | Berapa jarak
+6 | 4 | cluster 1 ke
+5 | cluster 2
+3
+1
+2
+cluster 1
+10
+9
+4
+3
+2
+1
+0 1 2 3 4 5 6 7 8 9 10
+Single Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 3 ke
+3 | 3 | data 4
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+Centroid Linkage
+10
+9
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1 ke
+6 | 4 | cluster 2
+5 centroid | =
+4 cluster 1 | Jarak centroid
+3 | 3 | cluster 1 ke
+2 | 1 2 | centroid cluster 2
+1 | cluster 1
+centroid
+cluster 2
+0 1 2 3 4 5 6 7 8 9 10
+Intelligent Knowledge Creation
+Intelligent Knowledge Creation
+(iKnow) Research Group
+(iKnow) Research Group
+Complete Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 1 ke
+3 | 3 | data 6
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+Average Linkage
+8 | 6 cluster 2 | Jarak cluster 1
+7 | 5 | ke cluster 2
+6 | 4 | ∑Jarak antar data
+5 | -------------------------
+3
+2 | 1 2 | m=jumlah data pada cluster 2
+1 | cluster 1
+n x m
+Dimana:
+n=jumlah data pada cluster 1
+10
+9
+4
+3
+0 1 2 3 4 5 6 7 8 9 10
+Hierarchical Clustering & Dataset",5,4,5,4,terima,1,,Agak panjang; tiga bagian dalam satu soal.,Claude Opus 5.5 (atas permintaan pengguna)
+R1-022,aa2ba53954,Representasi Angka Floating-Point,benar/salah,Bentuk floating-point yang didenormalisasi dirancang khusus untuk merepresentasikan bilangan yang sangat besar mendekati tak hingga yang tidak dapat ditampung dalam bentuk normalisasi.,false,"Pernyataan ini salah karena bentuk yang didenormalisasi dirancang untuk merepresentasikan angka nol dan bilangan positif serta negatif yang sangat kecil yang mendekati nol, bukan bilangan yang sangat besar.",,"Bentuk yang didenormalisasi dapat mewakili bilangan yang sangat kecil yang mendekati nol, dan nol, yang tidak dapat direpresentasikan dalam bentuk yang dinormalisasi, seperti yang ditunjukkan pada gambar di atas.","Dobel 0010 0000 0000 0000H | 7FEF FFFF FFFF FFFFH N(min) = 1,0B × 2^-1022 | N(maks) = 1,1...1B × 2^1023 = (2 - (≈2,2250738585072014 × 10^-308) 2^-52) × 2^1023 (≈1.7976931348623157 × 10^308)
+Bilangan Floating-Point yang Dinormalisasi
+Jika E = 0, tetapi pecahannya bukan nol, maka nilainya berada dalam bentuk denormalisasi, dan
+diasumsikan bit terdepan 0, sebagai berikut:
+• Untuk presisi tunggal, E = 0,
+N = (-1)^S × 0.F × 2^(-126)
+• Untuk presisi ganda, E = 0,
+N = (-1)^S × 0.F × 2^(-1022)
+Bentuk yang didenormalisasi dapat mewakili bilangan yang sangat kecil yang mendekati nol, dan
+nol, yang tidak dapat direpresentasikan dalam bentuk yang dinormalisasi, seperti yang ditunjukkan
+pada gambar di atas.
+Angka floating-point minimum dan maksimum yang didenormalisasi adalah:
+Presisi D terdenormalisasi (menit) | D yang dinormalisasi (maks)
+single 0000 0001H | 007F FFFFH
+0 00000000 | 0 00000000
+00000000000000000000001B
+11111111111111111111111B
+E = 0, F =
+E = 0, F =
+00000000000000000000001B
+11111111111111111111111B
+D(min) = 0,0...1 × 2^-126 = 1 ×
+D(maks) = 0,1...1 × 2^-126 = (1-2^-
+2^-23 × 2^-126 = 2^-1 49 ( | 23)×2^-126 (
+≈1,4 × 10^ -45) | ≈1,175 4942×10^-38)
+Dobel 0000 0000 0000 0001H | 001F FFFF FFFF FFFFH
+D(mnt) = 0,0...1 × 2^-1022 = 1 ×
+D(maks) = 0,1...1 × 2^-1022 = (1-",5,5,5,3,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-023,c7393484d3,Pengkodean Karakter,esai (uraian),"Jelaskan penyebab utama terjadinya masalah umum pada browser di mana tanda kutip dan apostrof sering ditampilkan sebagai tanda tanya atau kotak, dengan mengaitkannya pada perbedaan antara Latin-1 dan Codepage 1252 dalam 2 aspek.","1. Penyebabnya adalah halaman web menggunakan Codepage 1252 (Windows-1252) yang memberikan kode nomor 80H hingga 9FH pada huruf dan tanda baca seperti tanda kutip cerdas, padahal halaman tersebut salah diberi label sebagai ISO-8859-1 (Latin-1). 2. Pada ISO-8859-1, rentang kode 80H hingga 9FH tidak ditetapkan, sehingga browser gagal menampilkan karakter tersebut dengan benar.",Masalah tanda kutip dan apostrof muncul karena ketidaksesuaian antara pelabelan ISO-8859-1 dan isi aktual berformat Windows-1252 pada rentang 80H-9FH.,"1. Menjelaskan peran Codepage 1252 dalam penggunaan kode 80H hingga 9FH untuk tanda kutip (50)
+2. Menjelaskan kesalahan pelabelan ISO-8859-1 yang menyebabkan karakter tidak dikenal atau tampil sebagai kotak/tanda tanya (50)","Codepage 1252 (Windows-1252), tidak persis sama dengan Latin-1. Ini memberikan kode nomor 80H hingga 9FH pada huruf dan tanda baca, seperti tanda kutip tunggal dan tanda kutip ganda yang cerdas. Masalah umum pada browser yang menampilkan tanda kutip dan apostrof dalam tanda tanya atau kotak adalah karena halaman tersebut seharusnya Windows-1252, namun salah diberi label sebagai ISO-8859-1.","5.10 Halaman Kode CMD Windows
+Skema pengkodean karakter (charset) di Windows disebut codepage . Di shell CMD, Anda dapat
+mengeluarkan perintah ""chcp""untuk menampilkan halaman kode saat ini, atau ""chcp codepage-
+number""untuk mengubah halaman kode.
+Perhatikan bahwa:
+• Halaman kode default 437 (digunakan dalam DOS asli) adalah kumpulan karakter 8-bit
+yang disebut Extended ASCII , yang berbeda dari Latin-1 untuk nomor kode di atas 127.
+• Codepage 1252 (Windows-1252), tidak persis sama dengan Latin-1. Ini memberikan
+kode nomor 80H hingga 9FH pada huruf dan tanda baca, seperti tanda kutip tunggal dan
+tanda kutip ganda yang cerdas. Masalah umum pada browser yang menampilkan tanda
+kutip dan apostrof dalam tanda tanya atau kotak adalah karena halaman tersebut
+seharusnya Windows-1252, namun salah diberi label sebagai ISO-8859-1.
+• Untuk internasionalisasi dan kumpulan karakter Cina: halaman kode 65001 untuk
+UTF8, halaman kode 1201 untuk UCS-2BE, halaman kode 1200 untuk UCS-2LE,
+halaman kode 936 untuk karakter Cina di GB2312, halaman kode 950 untuk karakter
+Cina di Big5.
+5.11 Kumpulan Karakter Cina",5,4,5,4,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R1-024,233f09dcb8,Representasi Bilangan Bulat,esai (uraian),Sebutkan dua alternatif cara untuk menguraikan atau mendapatkan nilai desimal dari sebuah bilangan negatif yang direpresentasikan dalam format Komplemen 2!,"Alternatif pertama adalah dengan memindai sisa n-1 bit dari kanan (bit paling tidak signifikan), mencari kemunculan pertama angka 1, dan membalikkan semua bit di sebelah kiri kemunculan pertama 1 tersebut untuk mendapatkan pola nilai absolutnya. Alternatif kedua adalah dengan mencari komplemen dari sisa n-1 bit tersebut lalu menambahkan 1 (plus 1).",Penguraian bilangan komplemen 2 dapat dilakukan secara langsung dengan memindai bit dari kanan atau dengan mencari komplemen bit lalu menambahkan 1.,"Mahasiswa mendapat nilai penuh jika dapat menjelaskan kedua metode penguraian komplemen 2 (metode pemscanan dari kanan setelah angka 1 pertama, atau metode komplemen ditambah 1) dengan akurat.","Alternatifnya, Anda dapat memindai sisa n -1 bit dari kanan (bit paling tidak signifikan). Cari kemunculan pertama 1. Balikkan semua bit ke kiri kemunculan pertama 1. Pola yang dibalik memberikan nilai absolut.","Dengan kata lain, tidak ada bilangan bulat yang hilang dalam rentang yang didukung. N minimum maksimum
+-(2^7) (=-128)
++(2^7)-1 (=+127)
+16
+-(2^15) (=-32.768)
++(2^15)-1 (=+32.767)
+32
+-(2^31) (=-2.147.483.648)
++(2^31)-1 (=+2.147.483.647)(9+ digit)
+64
+-(2^63) (=-
++(2^63)-1 (=+9.223.372.036.854.775.807)(18+
+9.223.372.036.854.775.808)
+digit)
+3.8 Menguraikan Bilangan Komplemen 2
+1. Periksa bit penanda (dilambangkan dengan S).
+2. Jika S=0, bilangan tersebut positif dan nilai absolutnya adalah nilai biner dari n -1 bit
+yang tersisa.
+3. Jika S=1, bilangan tersebut negatif. Anda dapat ""membalikkan n -1 bit dan ditambah
+1""
+untuk
+mendapatkan
+nilai
+absolut
+bilangan
+negatif.
+Alternatifnya, Anda dapat memindai sisa n -1 bit dari kanan (bit paling tidak
+signifikan). Cari kemunculan pertama 1. Balikkan semua bit ke kiri kemunculan
+pertama 1. Pola yang dibalik memberikan nilai absolut. Misalnya,
+n = 8, pola bit = 1 100 0100B
+S = 1 → negatif
+Memindai dari kanan dan membalik semua bit ke kiri dari kemunculan pertama 1
+011 1 100B
+= 60D => komplemen 2 dari 60D
+Jadi, nilainya adalah -60D
+Atau dengan cara :
+1. Cari bit komplemennya
+2. Lalu tambahkan +1
+n = 8, pola bit = 1 100 0100B
+0011 1011 B (komplemen dari 1 100 0100B)
+1 B (+
+___________
+0011 1100 B => 60D
+Jadi, nilai 1 100 0100B (komplemen 2) adalah -60D. Tanda minus karena S=1
+3.9 Big Endian vs Little Endian",5,5,5,3,edit,1,"ES4, ES5",Kata 'Sebutkan' kurang menuntut uraian; rubrik tanpa bobot per poin.,Claude Opus 5.5 (atas permintaan pengguna)

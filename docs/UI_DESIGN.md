@@ -438,11 +438,11 @@ Beberapa route demonstrasi menggunakan query parameter seperti `?state=loading`,
 
 ### 10.1 Dosen: materi hingga bank soal
 
-1. Membuka mata kuliah → **Materi**: unggah file (PDF, DOCX, PPTX, TXT; batas ukuran), melihat status pemrosesan bertahap (menunggu → ekstraksi → segmentasi → chunking → embedding → siap / gagal + tombol Proses ulang).
-2. **Topik**: memeriksa topik hasil segmentasi otomatis dan mengoreksinya (ubah nama, tambah, hapus, gabung, pindah segmen).
+1. Membuka mata kuliah → **Materi**: unggah file (PDF, DOCX, PPTX, TXT; batas ukuran) dan memilih segmentasi **Otomatis** atau **Manual** (D-30). Manual: dosen mengisi daftar nama topik (tombol tambah/hapus baris), dengan pesan galat bila nama kosong atau kembar. Lalu melihat status pemrosesan bertahap (menunggu → ekstraksi → segmentasi → chunking → embedding → siap / gagal + tombol Proses ulang).
+2. **Topik**: memeriksa topik hasil segmentasi otomatis dan mengoreksinya (ubah nama, tambah, hapus, gabung, pindah segmen). Untuk mengubah batas topik, tombol **Atur ulang topik** di detail materi membuka form daftar nama topik yang sudah terisi; setelah modal konfirmasi (dampak: segmentasi dan chunking ulang, topik kosong tidak terhapus), materi diproses ulang. Selama ada generasi berjalan dari topik materi itu, tombol (dan tombol hapus materi) dinonaktifkan dengan keterangan alasannya. Modal konfirmasi menyebut jumlah soal di bank soal yang tetap ada dan akan diberi tanda.
 3. **Generasi Soal**: memilih topik (dan opsional materi), satu tipe, satu tingkat kesulitan, jumlah (1–20), level Bloom opsional, instruksi tambahan, mode retrieval; mengirim permintaan; melihat status.
 4. **Review**: tiap kandidat dapat diedit, ditolak, atau diterima; "Terima semua yang valid" tersedia. AI ditampilkan sebagai bantuan; dosen pengambil keputusan akhir.
-5. **Bank Soal**: melihat/menyaring (topik, tipe, kesulitan, sumber, kata kunci), menambah soal manual, mengubah, menghapus.
+5. **Bank Soal**: melihat/menyaring (topik, tipe, kesulitan, sumber, kata kunci), menambah soal manual, mengubah, menghapus. Soal yang materi/topiknya sudah dihapus tetap menampilkan namanya dengan badge "materi dihapus"/"topik dihapus", dan topik tanpa segmen diberi badge "tidak ada di materi" (D-31); materi dan topik soal dapat diganti di form edit soal.
 
 Penyusunan paket ujian, penilaian, dan statistik tidak ada pada MVP (Ditunda).
 

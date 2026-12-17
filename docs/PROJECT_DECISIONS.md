@@ -39,6 +39,9 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-27 | Isi materi disimpan dalam bahasa asli; nama topik dan soal berbahasa Indonesia; sampul, latihan, referensi, penutup, dan ringkasan bukan topik |
 | D-28 | PoC-2 (generasi soal) langsung setelah PoC-1, sebelum M3 |
 | D-29 | Hasil PoC-1: PDF memakai `pdfminer.six` + `pypdf`; aturan judul slide, pre-processing, tabel, dan prompt segmentasi; segmentasi hanya dari teks; overlap chunk kalimat utuh |
+| D-30 | Dosen memilih segmentasi otomatis atau manual (dosen mengisi daftar nama topik; LLM memetakan seperti `overview`) saat unggah materi; "Atur ulang topik" memproses ulang materi dengan daftar baru (segmentasi + chunking ulang) |
+| D-31 | Hapus materi / atur ulang topik tidak menghapus soal; nama materi/topik disalin ke soal dan diberi tanda; dosen dapat mengganti materi/topik soal |
+| D-32 | Hasil PoC-2: chunk 350 token, deskripsi gambar dipakai, retrieval bawaan `topic`, prompt `gen-C-v1`, 5 soal per panggilan (`k` = 5), `source_quote`, timeout/retry, peringatan validasi |
 
 ## 2. Keputusan
 
@@ -255,6 +258,67 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alternatif:** tetap PyMuPDF (AGPL, terblokir di lingkungan pengembang); mengejar F1 `full_llm` dengan model yang lebih kuat (ditunda, lihat konsekuensi).
 - **Konsekuensi:** Model yang lebih kuat untuk `full_llm` hanya sebagai pembanding: kuotanya 20 RPD (D-26) tidak memadai untuk pemakaian banyak dosen pada paket gratis, sehingga baru layak bila memakai paket berbayar. Pemakaian deskripsi gambar di aplikasi (A-08) dan ukuran chunk (A-13) diputuskan di PoC-2. Jalur jendela 300 elemen untuk `full_llm` belum teruji pada dokumen sangat panjang.
 
+### D-30 — Segmentasi topik otomatis atau berdasarkan daftar topik dosen
+
+- **Keputusan (2026-12-17, keputusan pengguna):**
+  1. Saat mengunggah materi, dosen memilih **Otomatis** atau **Manual**.
+  2. **Otomatis:** sama dengan D-29 (`numbering` → `overview` → `full_llm`).
+  3. **Manual:** dosen hanya mengisi **daftar nama topik**, tanpa halaman. Sistem bekerja seperti mode `overview`, tetapi daftarnya berasal dari dosen, bukan dari daftar isi materi: LLM menetapkan rentang elemen untuk setiap nama. Mode dicatat sebagai `manual` di `materials.segmentation_mode`.
+  4. Daftar nama disimpan di `materials.manual_topics` (JSONB, larik nama) agar dapat dipakai lagi saat proses ulang.
+  5. **Atur ulang topik** (per materi): tombol di halaman materi yang membuka form Manual, sudah terisi nama topik materi itu saat ini (urut sesuai posisi segmen). Dosen mengubah daftarnya, lalu materi diproses ulang: segmen dan chunk lama materi itu dihapus, kemudian segmentasi mode `manual` dan chunking dijalankan ulang untuk seluruh materi. Dipakai bila dosen ingin mengubah **batas** topik (memecah atau menggeser); ganti nama, gabung, dan pindah segmen tetap lewat koreksi di halaman Topik (TOP-2, TOP-3) tanpa chunking ulang.
+- **Rincian (diusulkan, mengikuti aturan `overview`):**
+  - Berlaku untuk semua format (PDF, DOCX, PPTX, TXT), karena tidak bergantung pada nomor halaman.
+  - Validasi saat unggah: minimal satu nama; nama tidak kosong dan tidak kembar (tanpa membedakan huruf besar/kecil); 422 bila salah.
+  - Daftar dosen bersifat tetap: satu nama = satu topik, tidak dipecah dan tidak ditambah. Urutan topik mengikuti urutan di materi. Nama yang tidak ditemukan di materi dilewati (tidak dibuat sebagai topik).
+  - Pre-processing (termasuk pembuangan sampul, latihan, referensi, penutup, ringkasan; D-27), validasi rentang, satu kali ulang bila keluaran LLM tidak valid, pencocokan nama dengan topik dosen yang sudah ada, chunking, dan deskripsi gambar sama dengan mode otomatis.
+  - Hasilnya tetap dapat dikoreksi dosen di halaman Topik (TOP-2).
+  - Saat proses ulang (MAT-5), dosen boleh mengganti mode atau mengubah daftar nama.
+  - Atur ulang topik: modal konfirmasi menjelaskan dampaknya: segmentasi dan chunking ulang seluruh materi; `used_count` chunk materi itu kembali 0; topik lama yang tidak lagi punya segmen tetap ada (kosong) dan dapat dihapus dosen; soal di bank soal tetap ada dan diperlakukan sesuai D-31. Selama diproses, materi berstatus seperti pemrosesan biasa.
+- **Alasan:** Dosen lebih mengenal pembagian materinya sendiri, dan mengetik nama topik jauh lebih mudah daripada mencari halaman awal dan akhir. Mode `overview` (LLM memetakan daftar nama ke materi) adalah cara paling akurat di PoC-1 (F1 1,0 pada 3 dari 3 dokumen), sedangkan `full_llm` hanya 0,69 dan berubah-ubah (D-29). Daftar dari dosen menggantikan bagian yang paling rawan pada `full_llm`, yaitu menentukan topik apa saja yang ada.
+- **Alternatif:** dosen mengisi nama + halaman awal/akhir (tanpa LLM, hasil pasti): lebih merepotkan dosen dan hanya bisa untuk PDF/PPTX. Hanya otomatis + koreksi (TOP-2): dosen harus memindahkan segmen satu per satu bila hasilnya meleset.
+- **Konsekuensi:**
+  - Tambah nilai `manual` pada CHECK `segmentation_mode` dan kolom `materials.manual_topics` (migration M5).
+  - Form unggah bertambah pilihan mode dan isian daftar nama topik; halaman materi bertambah tombol "Atur ulang topik" yang memakai form dan endpoint proses ulang yang sama.
+  - Mode manual tetap memakai satu panggilan LLM per materi.
+  - Pemetaan nama buatan dosen belum diuji di PoC-1 (daftar uji selalu diambil dari materi); nama yang berbeda dari istilah di materi dapat salah dipetakan. Diuji pada tes M5 dan evaluasi M9.
+  - Segmentasi otomatis tetap menjadi inti penelitian; materi bermode `manual` dipisahkan pada data evaluasi segmentasi.
+
+### D-31 — Soal tetap ada bila materi dihapus atau topik diatur ulang
+
+- **Keputusan (2026-12-17, keputusan pengguna):**
+  1. **Hapus materi** dan **atur ulang topik** (D-30) tidak menghapus dan tidak mengunci soal di bank soal. Sebelumnya diusulkan penguncian atur ulang bila topik sudah punya soal; usulan itu dibatalkan.
+  2. **Nama sumber tetap tercatat dengan tanda.** Soal menyimpan salinan nama di `questions.material_title_snapshot` dan `questions.topic_name_snapshot`. Salinan diisi dalam transaksi yang sama sesaat sebelum materi atau topik dihapus; selama FK masih ada, nama dibaca dari FK.
+  3. **Tanda di bank soal dan detail soal:**
+     - materi: `material_id` NULL dan salinan terisi → "*nama materi* (materi dihapus)";
+     - topik: `topic_id` NULL dan salinan terisi → "*nama topik* (topik dihapus)";
+     - topik yang masih ada tetapi tidak lagi punya segmen (mis. setelah atur ulang) → "*nama topik* (tidak ada di materi mana pun)", dihitung lewat query.
+  4. **Dosen dapat mengedit materi dan topik soal** di form edit soal (pilihan dari materi/topik miliknya di mata kuliah itu). Memilih yang baru mengosongkan salinan.
+  5. **Satu-satunya penguncian:** hapus materi dan atur ulang topik ditolak (409) selama ada generasi `pending`/`processing` yang memakai topik dari materi itu, karena generasi sedang membaca chunk yang akan dihapus. Kandidat yang belum direview tidak mengunci; bila diterima kemudian, soal memakai topik kandidat (dengan tanda bila perlu) dan penambahan `used_count` melewati chunk yang sudah tidak ada.
+- **Alasan:** Soal di bank soal sudah diperiksa dosen dan menyimpan teks, opsi, dan kuncinya sendiri, sehingga tetap utuh tanpa materi atau chunk. Alasan paling umum menghapus materi atau mengatur ulang topik adalah memperbaiki atau mengganti materi, bukan membuang soal. Perlakuan yang sama untuk kedua aksi lebih mudah dipahami dosen. Database memakai hard delete (D-04), sehingga nama harus disalin agar tetap terlihat.
+- **Alternatif:** soal ikut terhapus (kerja dosen hilang); hanya mengosongkan referensi (asal soal tidak terlihat lagi); mengunci atur ulang selama topik punya soal (dosen harus menghapus soal yang sudah baik); soft delete materi/topik (bertentangan dengan D-04).
+- **Konsekuensi:** Dua kolom baru di `questions` (migration M6). Hapus materi dan hapus topik mengisi salinan sebelum `DELETE`. Modal konfirmasi hapus materi dan atur ulang topik menyebut jumlah soal yang tetap ada dan akan diberi tanda. Filter bank soal per topik tidak menampilkan soal di topik lama sampai dosen memindahkannya.
+
+### D-32 — Hasil PoC-2: generasi soal, chunk, dan deskripsi gambar
+
+- **Keputusan (2026-12-17, disetujui pengguna):**
+  1. **Ukuran chunk 350 token** (menutup A-13).
+  2. **Deskripsi gambar dipakai** (prompt `fig-v4`): dibuat setelah segmentasi dan disisipkan saat chunking, sebagai tahap pipeline (PROC-7).
+  3. **Mode retrieval bawaan `topic`**; `topic_vector` (M8) tetap ada sebagai pembanding untuk evaluasi Bab 4, bukan bawaan.
+  4. **Prompt generasi `gen-C-v1`:** kaidah Puspendik per tipe, larangan pengetahuan luar, definisi tingkat kesulitan, level Bloom, satu contoh per tipe, konteks chunk bernomor; temperature 0,2; keluaran terstruktur.
+  5. **5 soal per panggilan LLM, `k` = 5 chunk**; permintaan lebih besar dibagi per 5 soal.
+  6. **`generated_questions.source_quote` dan `source_chunk_id`** disimpan dan ditampilkan di layar review.
+  7. **Timeout 90 detik, retry hingga 5 kali** dengan jeda bertambah untuk 429/5xx dan galat koneksi.
+  8. **Peringatan validasi tambahan:** kunci PG satu-satunya pilihan terpanjang, kemiripan antar kandidat ≥ 85 %, kutipan sumber tidak ditemukan, dan pemeriksaan kaidah otomatis lain (SYSTEM_ARCHITECTURE §9.2).
+  9. **Kalibrasi tingkat kesulitan** di prompt menjadi tugas M7, diuji ulang dengan penilaian dosen.
+  10. **Kriteria esai ES1–ES9** dicocokkan dengan redaksi asli panduan Puspendik (M7, sebelum evaluasi M9).
+- **Alasan:** Konfigurasi akhir memenuhi semua kriteria PoC-2: valid 100 %, bersumber dari konteks 99,3 %, duplikat 0,4 %, penilaian manual relevansi/kejelasan/ketepatan 5,0/4,8/5,0, layak pakai 100 % (85 % tanpa edit). Chunk 350 memberi grounding tertinggi; deskripsi gambar menaikkan grounding (97,8 % → 99,3 %) dan dipakai 15 % soal; `topic` dan `topic_vector` berskor sama, sedangkan `topic` tidak butuh embedding; 10 soal per panggilan menggandakan pelanggaran kaidah (5,7 % → 11,8 %). Rincian: `docs/POC_FINDINGS.md` §11–§19 dan `docs/POC_EVALUATION.md`.
+- **Alternatif:** prompt B (lebih hemat ±370 token, selisih dengan C tidak signifikan pada 8 soal); chunk 200/500; tanpa deskripsi gambar (hemat 1–3 panggilan per materi); `topic_vector` sebagai bawaan; 10 soal per panggilan.
+- **Konsekuensi:**
+  - Unggah materi memakai 1–3 panggilan LLM tambahan untuk deskripsi gambar.
+  - Kolom baru `generated_questions.source_quote`, `source_chunk_id` (migration M7); bawaan `question_generations.retrieval_mode` menjadi `topic`.
+  - Penilaian manual PoC-2 dilakukan oleh Claude, bukan dosen; data 3 dokumen/7 topik; materi berisi kode program belum diuji. Penilaian dosen pada sampel konfigurasi akhir disarankan untuk Bab 4.
+  - Soal cenderung lebih mudah dari tingkat yang diminta; label Bloom dari model tidak dapat dipercaya.
+
 ## 3. Asumsi yang belum dikonfirmasi
 
 Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cukup mengubah entri ini dan dokumen yang disebut.
@@ -264,15 +328,15 @@ Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cu
 | A-01 | Tenggat PA belum diketahui; rencana memakai milestone tanpa tanggal | Atur ulang urutan/pemotongan | DEVELOPMENT_PLAN |
 | A-02 | **Dikonfirmasi (D-26):** provider LLM Google Gemini (ada API embedding, JSON terstruktur, free tier) | Ganti isi `llm.py`, variabel env; periksa A-04 | D-10, SYSTEM_ARCHITECTURE |
 | A-03 | Nama model LLM dan embedding hanya di environment, tidak ditulis di dokumen | — | — |
-| A-04 | Dimensi embedding **768** (`vector(768)`) | Ubah sebelum migration M8; setelah ada data = embed ulang | DATABASE_DESIGN §10.2, DBML |
+| A-04 | **Dikonfirmasi (PoC-2):** dimensi embedding **768** (`vector(768)`, `gemini-embedding-001`) | Ubah sebelum migration M8; setelah ada data = embed ulang | DATABASE_DESIGN §10.2, DBML |
 | A-06 | Satu permintaan generasi = satu tipe + satu kesulitan; 1–20 soal | Pindahkan tipe/kesulitan ke `generated_questions`; ubah CHECK | DATABASE_DESIGN §5.10 |
 | A-07 | Masa berlaku token 8 jam cukup | Ubah `JWT_EXPIRE_MINUTES` | D-05 |
-| A-08 | Hanya dokumen berbasis teks; tanpa OCR, gambar, tabel kompleks | Tambah OCR sebagai fitur baru | FEATURE_SCOPE §4 |
+| A-08 | Hanya dokumen berbasis teks; tanpa OCR dan tabel kompleks. Gambar dideskripsikan LLM (D-32) | Tambah OCR sebagai fitur baru | FEATURE_SCOPE §4 |
 | A-09 | Batas unggah 20 MB per file | Ubah konfigurasi | FEATURE_SCOPE |
 | A-10 | Dosen pembimbing menerima revisi proposal (stack lebih sederhana, ujian ditunda) | Diskusikan sebelum M4; lihat §4 | PROJECT_AUDIT |
 | A-11 | Satu proses uvicorn cukup untuk demo/sidang | Naik ke poller DB (D-06) | SYSTEM_ARCHITECTURE |
 | A-12 | Demo dijalankan di satu mesin dengan Docker Compose, tanpa HTTPS | Tambahkan reverse proxy/TLS | D-20 |
-| A-13 | Chunk ± 300–500 token, overlap kecil, tidak melewati batas segmen; nilai pastinya ditentukan di PoC-1 (notebook 01) | Ubah parameter | SYSTEM_ARCHITECTURE |
+| A-13 | **Digantikan oleh D-32:** chunk 350 token, overlap kalimat utuh ≤ 50 token (D-29), tidak melewati batas segmen | Ubah parameter | SYSTEM_ARCHITECTURE |
 | A-14 | `used_count` bertambah per soal yang diterima (bukan per generasi) | Ubah sekali per generasi | DATABASE_DESIGN §12.3 |
 | A-15 | Akun admin dibuat lewat seed/skrip, bukan API | Tambah endpoint terbatas | FEATURE_SCOPE §1.1 |
 | A-16 | **Digantikan oleh D-27:** dokumen materi berbahasa Indonesia (dan istilah Inggris teknis); prompt berbahasa Indonesia | Sesuaikan prompt | SYSTEM_ARCHITECTURE |

@@ -5,6 +5,7 @@ Eksperimen PoC sesuai `docs/DEVELOPMENT_PLAN.md` §3. Folder ini tidak diimpor o
 | Notebook | Isi |
 |---|---|
 | `01_topic_segmentation.ipynb` | PoC-1: ekstraksi, pre-processing, segmentasi topik, chunking, evaluasi. Cara kerjanya: [`POC1_GUIDE.md`](POC1_GUIDE.md) |
+| `02_question_generation.ipynb` | PoC-2: generasi soal dari topik dan chunk keluaran notebook 01, perbandingan prompt dan parameter, evaluasi otomatis dan manual. Cara kerjanya: [`POC2_GUIDE.md`](POC2_GUIDE.md). Jalankan setelah notebook 01 |
 
 ## Persiapan (sekali)
 
@@ -16,7 +17,7 @@ Eksperimen PoC sesuai `docs/DEVELOPMENT_PLAN.md` §3. Folder ini tidak diimpor o
    .venv\Scripts\python -m pip install -r requirements.txt
    ```
 
-3. Salin `.env.example` menjadi `.env`, lalu isi `LLM_API_KEY` dan `LLM_MODEL` (nama model Gemini, D-26). `LLM_MODEL_STRONG` opsional untuk pembanding. Jangan commit `.env`.
+3. Salin `.env.example` menjadi `.env`, lalu isi `LLM_API_KEY` dan `LLM_MODEL` (nama model Gemini, D-26). `LLM_MODEL_STRONG` opsional untuk pembanding. `EMBEDDING_MODEL` opsional (bawaan `gemini-embedding-001`, 768 dimensi) untuk mode `topic_vector` di notebook 02. Jangan commit `.env`.
 4. Buka notebook, pilih kernel `.venv`, lalu **Restart & Run All**.
 
 Tanpa API key notebook tetap berjalan: metode `numbering` dan `baseline` tetap dihitung, sedangkan `overview` dan `full_llm` ditandai `skipped`.
@@ -29,6 +30,7 @@ Tanpa API key notebook tetap berjalan: metode `numbering` dan `baseline` tetap d
 | `data/gold/{doc}.json` | Label emas topik, dibuat manual sebelum melihat hasil | Ya |
 | `data/review/manual_review.csv` | Penilaian manual (salinan `manual_review_template.csv` yang sudah diisi) | Ya |
 | `data/review/figure_review_{versi}.csv` | Penilaian deskripsi gambar per versi prompt (salinan `figure_review_template.csv`, kolom `correct` 0/1/2), mis. `figure_review_fig-v3.csv` | Ya |
+| `data/review/generation_review_r{n}.csv` | Penilaian manual soal PoC-2 putaran 1 (prompt) dan 2 (konfigurasi akhir), salinan `generation_review_template_r{n}.csv` yang sudah diisi | Ya |
 | `data/MANIFEST.md` | Daftar dokumen uji dan karakteristiknya | Ya |
 
 `doc` adalah nama berkas tanpa ekstensi, huruf kecil, dengan karakter selain huruf/angka diganti `_`. Contoh: `Dasar Pemrograman C.pdf` → `dasar_pemrograman_c`.
@@ -50,6 +52,8 @@ Untuk DOCX/TXT yang tidak punya halaman, pakai `start_index`/`end_index` (indeks
 ## Keluaran
 
 `outputs/segmentation/{doc}/`: `01_elements_raw.json`, `02_elements_clean.json`, `02_removed.json`, `03_structure.json`, `04_llm/` (cache jawaban LLM), `04_segments.{metode}.json`, `05_chunks.{metode}.json`, `06_evaluation.json`. Folder `{doc}__gambar/` berisi tahap yang sama untuk varian dengan deskripsi gambar, ditambah `01_figures.json` (halaman/slide/gambar kandidat dan deskripsinya) dan `01_figures_llm/` (cache jawaban Gemini). Ringkasan lintas dokumen: `summary.csv`, `comparison_variants.csv` (varian `teks` vs `gambar`), `manual_review_template.csv`, dan `figure_review_template.csv` (hanya untuk dokumen di `MANUAL_REVIEW_DOCS` dan `FIGURE_REVIEW_DOCS`, diatur di sel konfigurasi). Folder `outputs/` tidak di-commit. Hapus `04_llm/` untuk memaksa panggilan ulang LLM.
+
+`outputs/generation/` (notebook 02): `runs/{run}/{topik}__{tipe}.json` (konteks, soal, validasi, grounding per panggilan), `stage_summary.csv`, `questions.csv`, template penilaian `generation_review_template_r{n}.csv`, serta cache `_llm/` dan `_embeddings.json`.
 
 ## Catatan
 

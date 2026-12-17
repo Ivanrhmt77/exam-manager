@@ -106,7 +106,9 @@ sequenceDiagram
     U->>A: GET /courses/{id}/materials
     A-->>U: Daftar + status
     U->>A: DELETE /materials/{id}
-    A->>D: DELETE materials (cascade segmen dan chunk)
+    A->>D: 409 bila ada generasi berjalan dari topik materi ini
+    A->>D: UPDATE questions SET material_title_snapshot = judul materi
+    A->>D: DELETE materials (cascade segmen dan chunk; questions.material_id → NULL)
     A->>S: Hapus folder materi
 ```
 
@@ -139,9 +141,14 @@ Frontend melakukan polling `GET /materials/{id}` hingga status `ready` atau `fai
 
 ## 6. Segmentasi topik (TOP-1..2)
 
+Saat unggah, dosen memilih **Otomatis** atau **Manual** (D-30). Pada mode manual, dosen hanya mengisi daftar nama topik. Server memvalidasinya saat unggah (minimal satu nama, tidak kosong, tidak kembar; 422 bila salah) dan menyimpannya di `materials.manual_topics`.
+
 ```mermaid
 flowchart TD
-    A[elements.json] --> B{"Penomoran judul konsisten? (≥3 judul, ≥60% cocok)"}
+    A0[elements.json] --> M{"Mode materi manual?"}
+    M -->|ya| N["mode manual: LLM memetakan daftar nama dari dosen ke rentang elemen (seperti overview)"]
+    N --> G
+    M -->|tidak| B{"Penomoran judul konsisten? (≥3 judul, ≥60% cocok)"}
     B -->|ya| C["mode numbering: batas topik dari penomoran"]
     B -->|tidak| D{Ada daftar topik / outline di awal?}
     D -->|ya| E["mode overview: LLM memetakan topik ke rentang elemen"]
@@ -156,13 +163,16 @@ flowchart TD
     I --> J["INSERT material_segments per rentang, catat segmentation_mode"]
 ```
 
-Dosen kemudian dapat mengoreksi: ubah nama topik, tambah, hapus, gabung, atau pindahkan segmen ke topik lain (TOP-2).
+Dosen kemudian dapat mengoreksi: ubah nama topik, tambah, hapus, gabung, atau pindahkan segmen ke topik lain (TOP-2). Koreksi ini hanya mengubah `topic_id` segmen atau nama topik, sehingga chunk tidak dibuat ulang.
+
+Untuk mengubah **batas** topik, dosen memakai **Atur ulang topik** di halaman materi (D-30, PROC-6): form Manual terisi nama topik materi itu (urut posisi segmen) → dosen mengubah daftar → konfirmasi → alur proses ulang (Alur 5): segmen dan chunk materi itu dihapus, `segmentation_mode='manual'`, `manual_topics` diganti, status `pending`, lalu segmentasi dan chunking dijalankan ulang untuk seluruh materi. Atur ulang (dan proses ulang materi `ready`) ditolak 409 hanya selama ada generasi `pending`/`processing` yang memakai topik dari materi itu. Soal di bank soal tetap ada; soal pada topik yang tidak lagi punya segmen diberi tanda (D-31). Topik yang menjadi kosong tidak dihapus otomatis.
 
 ## 7. Chunking dan embedding
 
 ```mermaid
 flowchart TD
-    A[Segmen] --> B["Gabungkan elemen text menjadi chunk ±300-500 token, tanpa melintasi segmen"]
+    A0["Deskripsi gambar (fig-v4) disisipkan ke halaman terkait"] --> A
+    A[Segmen] --> B["Gabungkan elemen text menjadi chunk ±350 token, tanpa melintasi segmen"]
     B --> C["INSERT material_chunks (chunk_index, content, page_number, token_count)"]
     C --> D[Batch teks chunk]
     D --> E["llm.embed (dibatasi semaphore)"]
@@ -191,7 +201,7 @@ sequenceDiagram
     T->>D: status=processing
     T->>T: Retrieval (Alur 9)
     T->>D: Simpan context (chunk terpilih)
-    loop per batch maks 10 soal
+    loop per batch 5 soal (k = 5 chunk)
         T->>L: Prompt + konteks
         L-->>T: JSON soal
         T->>T: Parse dan validasi per tipe
@@ -204,7 +214,7 @@ sequenceDiagram
     end
 ```
 
-Jika tidak ada chunk pada topik terpilih, permintaan ditolak 422 sebelum membuat generasi. Kandidat yang gagal validasi dibuang; jumlah kurang dari diminta tetap `completed` dengan catatan.
+Jika tidak ada chunk pada topik terpilih, permintaan ditolak 422 sebelum membuat generasi. Kandidat yang gagal validasi dibuang; jumlah kurang dari diminta tetap `completed` dengan catatan. Kandidat yang lolos tetapi melanggar pemeriksaan tambahan (SYSTEM_ARCHITECTURE §9.2) disimpan dengan peringatan untuk layar review.
 
 ## 9. Retrieval RAG
 

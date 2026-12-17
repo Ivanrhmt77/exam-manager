@@ -1,0 +1,504 @@
+﻿review_id,uid,topik,tipe,soal,kunci,pembahasan,rubrik,kutipan_sumber,konteks_sumber,relevansi,kejelasan,ketepatan,kesulitan,kelayakan,kunci_benar,kaidah_gagal,catatan,penilai
+R2-001,3dbbc08745,Describe the operation of a computer at the functional level,pilihan ganda,"Komponen internal manakah di dalam prosesor yang menerima instruksi yang baru saja ditransfer dari memori melalui data bus selama fase fetch?
+A. Decode Unit
+B. AX register
+C. Instruction Register   [KUNCI]
+D. Program Counter",,"Selama fase fetch, prosesor menyalin instruksi dari data bus ke dalam Instruction Register.",,The instruction is transferred from memory to an internal location inside the processor (the instruction register),"Fetch Cycle
+In the first phase, the processor generates the necessary timing signals to fetch the next instruction from the memory system.
+The instruction is transferred from memory to an internal location inside the processor (the instruction register)
+In the above image, the processor is ready to begin the Fetch cycle. The current contents of the instruction counter (program counter) is address 0100. This value is placed on the address bus, and a READ signal is activated on the control bus. The memory receives this and finds the contents of the memory location 0100, which happens to be the instruction MOV AX, 0.
+The memory places the instruction on the Data Bus, and the processor then copies the instruction from the Data Bus to the Instruction Register.",5,5,5,3,terima,1,,"Pengecoh setara dan masuk akal (Decode Unit, AX, Program Counter).",Claude Opus 5.5 (atas permintaan pengguna)
+R2-002,bdb16e8bcf,Pengkodean Karakter,benar/salah,Bit ke-8 pada kode ASCII awal digunakan untuk pemeriksaan paritas di komputer awal.,true,Pernyataan tersebut sesuai dengan teks yang menyatakan bahwa bit ke-8 awalnya digunakan untuk pemeriksaan paritas.,,Bit ke-8 awalnya digunakan untuk pemeriksaan paritas di komputer awal.,"5.1 Kode ASCII 7-bit (alias US-ASCII, ISO/IEC 646, ITU-T T.50)
+• ASCII (American Standard Code for Information Interchange) adalah salah satu skema
+pengkodean karakter sebelumnya.
+• ASCII awalnya merupakan kode 7-bit. Ini telah diperluas menjadi 8-bit untuk
+memanfaatkan organisasi memori komputer 8-bit dengan lebih baik. (Bit ke-8 awalnya
+digunakan untuk pemeriksaan paritas di komputer awal.)
+Decimal 0 | 1 | 2 | 3 | 4 5 6 7 | 8 | 9
+3 | SP | ! | "" # $ % | & | '
+4 | ( | ) | * | + | , | - | . | / | 0 | 1
+5 | 2 | 3 | 4 | 5 | 6 7 8 9 | : | ;
+6 | < | = | > | ? | @ A B C | D | E
+7 | F | G | H | SAYA | J | K L M | N HAI
+8 | P | Q | R | S | T kamu V W | X | Y
+9 | Z | [ | \ | ] | ^ _ | ` | A | B | C
+10 | D | e | F | G | H Saya J | k aku M
+11 | N | Hai | P | Q | R S T kamu ay w
+12 | X | kamu | z | { | | | } | ~
+Kode nomor 32D (20H)menjadi 126D (7EH)karakter yang dapat dicetak (displayable)
+yang ditabulasikan (diurutkan dalam heksadesimal dan desimal) sebagai berikut:",5,5,5,2,terima,1,,Fakta sejarah; lebih cocok easy.,Claude Opus 5.5 (atas permintaan pengguna)
+R2-003,15f8bd39f0,Representasi Bilangan Bulat,esai (uraian),"Lakukan operasi pengurangan 65D dikurangi 5D dengan asumsi n=8 menggunakan representasi komplemen 2, lalu tunjukkan hasil biner akhirnya beserta nilai desimalnya.","Operasi 65D - 5D diubah menjadi penjumlahan 65D + (-5D). Nilai 65D dalam biner 8-bit adalah 0100 0001B dan -5D adalah 1111 1011B. Jika dijumlahkan, 0100 0001B + 1111 1011B menghasilkan 0011 1100B dengan carry yang diabaikan. Hasil biner akhirnya adalah 0011 1100B yang bernilai 60D.",65D direpresentasikan sebagai 0100 0001B dan -5D sebagai 1111 1011B. Penjumlahan keduanya menghasilkan 0011 1100B (diabaikan carry-nya) yang bernilai 60D.,"1. Mengubah bentuk pengurangan menjadi penjumlahan dengan representasi biner -5D yang tepat (30)
+2. Menunjukkan proses penjumlahan biner 8-bit secara akurat (40)
+3. Menyebutkan hasil akhir biner beserta nilai desimalnya yaitu 60D (30)","Misalkan n=8, 65D - 5D = 65D + (-5D) = 60D 65D → 0100 0001B -5D → 1111 1011B(+ 0011 1100B → 60D (discard carry - OK)","1. Hanya ada satu representasi angka nol pada komplemen 2, bukan dua representasi
+pada besaran tanda dan komplemen 1.
+2. Bilangan bulat positif dan negatif dapat dikerjakan bersama-sama dalam
+penjumlahan dan pengurangan. Pengurangan dapat dilakukan dengan menggunakan
+“logika penjumlahan”.
+Contoh 1: Penjumlahan Dua Bilangan Bulat Positif:
+Misalkan n=8, 65D + 5D = 70D
+65D → 0100 0001B
+5D → 0000 0101B(+
+0100 0110B → 70D (Oke)
+Contoh 2: Pengurangan dianggap sebagai Penjumlahan Bilangan Bulat Positif
+dan Negatif:
+Misalkan n=8, 65D - 5D = 65D + (-5D) = 60D
+65D → 0100 0001B
+-5D → 1111 1011B(+
+0011 1100B → 60D (discard carry - OK)
+Contoh 3: Penjumlahan Dua Bilangan Bulat Negatif:
+Misalkan n=8, -65D - 5D = (-65D) + (-5D) = -70D
+-65D → 1011 1111B
+-5D → 1111 1011B(+
+1011 1010B → -70D (discard carry - OK)
+Karena presisi yang tetap / fixed precision (yaitu, jumlah bit yang tetap ), bilangan bulat bertanda
+komplemen n -bit 2 memiliki rentang tertentu. Misalnya, untuk n=8, rentang bilangan bulat
+bertanda komplemen 2 adalah -128 hingga +127. Selama penjumlahan (dan pengurangan), penting
+untuk memeriksa apakah hasilnya melebihi kisaran ini, dengan kata lain, apakah telah
+terjadi overflow atau underflow .
+Contoh 4: Meluap:
+Misalkan n=8, 127D + 2D = 129D (over-flow - di luar jangkauan)
+127D → 0111 1111B",5,5,5,4,terima,1,,Hitungan diperiksa ulang: 0100 0001B + 1111 1011B = 0011 1100B = 60D. Sama dengan Contoh 2 di materi.,Claude Opus 5.5 (atas permintaan pengguna)
+R2-004,0f9cc2da21,Algoritma K-means Clustering,esai (uraian),Jelaskan dua alasan mengapa Algoritma K-means sangat terkenal dan sebutkan dua karakteristik terkait kecepatan serta sensitivitasnya dalam proses clustering.,K-means sangat terkenal karena kemudahan dan kemampuannya untuk mengklaster data besar dan data outlier dengan sangat cepat. Karakteristiknya meliputi proses clustering yang sangat cepat serta sifatnya yang sangat sensitif pada pembangkitan centroids awal secara random.,Jawaban diambil langsung dari sifat dan karakteristik K-means yang dijelaskan pada konteks.,"1. Menyebutkan kemudahan dan kemampuan mengklaster data besar serta outlier dengan cepat (40)
+2. Menjelaskan karakteristik kecepatan proses clustering (30)
+3. Menjelaskan sensitivitas terhadap pembangkitan centroids awal secara random (30)",K-means algorithm sangat terkenal karena kemudahan dan kemampuannya untuk mengklaster data besar dan data outlier dengan sangat cepat,"K-means
+• Termasuk partitioning clustering yang memisahkan data
+ke k daerah bagian yang terpisah
+• K-means algorithm sangat terkenal karena kemudahan
+dan kemampuannya untuk mengklaster data besar dan
+data outlier dengan sangat cepat
+• Setiap data harus termasuk ke cluster tertentu
+• Memungkinkan bagi setiap data yang termasuk cluster
+tertentu pada suatu tahapan proses, pada tahapan
+berikutnya berpindah ke cluster yang lain
+Algoritma K-means
+1. Tentukan k sebagai jumlah cluster yang ingin
+dibentuk
+2. Bangkitkan k centroids (titik pusat cluster) awal
+secara random
+3. Hitung jarak setiap data ke masing-masing centroids
+4. Setiap data memilih centroids yang terdekat
+5. Tentukan posisi centroids baru dengan cara
+menghitung nilai rata-rata dari data-data yang
+memilih pada centroid yang sama
+6. Kembali ke langkah 3 jika posisi centroids baru
+dengan centroids lama tidak sama.
+Algoritma K-means",5,4,5,2,edit,1,ES4,Soal menyebut karakteristik yang ditanyakan; jawaban tinggal menyalin daftar.,Claude Opus 5.5 (atas permintaan pengguna)
+R2-005,9b0b5f7e03,Pengkodean Karakter,jawaban singkat,Operasi bit apa yang digunakan untuk mengkonversi antara huruf besar dan huruf kecil pada skema ASCII?,balikkan nilai bit-5,"Untuk mengkonversi antara huruf besar dan kecil dalam ASCII, nilai bit-5 harus dibalikkan.",,"Untuk mengkonversi antara huruf besar dan kecil, balikkan nilai bit-5.","Kode nomor 32D (20H)menjadi 126D (7EH)karakter yang dapat dicetak (displayable) yang ditabulasikan (diurutkan dalam heksadesimal dan desimal) sebagai berikut:
+Hex
+0
+1
+2
+3
+4
+5
+SP
+0
+1
+2
+3
+4
+@ A B C D
+5
+E
+6
+6
+F
+7
+7
+8
+8
+9
+9
+G H SAYA
+P Q R
+S T
+kamu V W X
+Y
+A B C D
+e
+F
+G H
+Saya
+P Q R
+S T
+kamu ay w X
+kamu
+A B
+C
+D E
+F
+K
+J
+Z
+J
+z
+L M N HAI
+_
+k
+aku M N Hai
+2
+3
+4
+5
+6
+7
+o Kode nomor 32D (20H)adalah karakter kosong atau spasi .
+(0011 0001B
+o
+'0'to '9': 30H-39H
+to 0011 1001B)atau (0011 xxxxBdi
+mana xxxxnilai integer yang setara)
+o
+o
+'A'ke 'Z': 41H-5AH
+(0101
+0001B
+to
+0101
+1010B)atau (010x
+xxxxB). 'A'menjadi 'Z'kontinu tanpa celah.
+'a'ke 'z': 61H-7AH
+(0110
+0001B
+to
+0111
+1010B)atau (011x
+xxxxB). 'A'untuk 'Z'juga terus menerus tanpa celah. Namun terdapat
+kesenjangan antara huruf besar dan huruf kecil. Untuk mengkonversi
+antara huruf besar dan kecil, balikkan nilai bit-5.
+• Kode nomor 0D (00H)ke 31D (1FH), dan 127D (7FH)merupakan karakter kontrol khusus,",5,5,5,3,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R2-006,2f569a6065,Pengukuran Jarak Antar Cluster,benar/salah,Average Linkage memiliki waktu komputasi yang paling tinggi dibandingkan metode hierarchical lainnya.,true,Average Linkage merupakan metode yang relatif terbaik namun harus dibayar dengan waktu komputasi yang paling tinggi.,,"Namun, ini harus dibayar dengan waktu komputasi yang paling tinggi dibandingkan dengan metode-metode hierarchical yang lain.","Average Linkage
+8 | 6 cluster 2 | Jarak cluster 1
+7 | 5 | ke cluster 2
+6 | 4 | ∑Jarak antar data
+5 | -------------------------
+3
+2 | 1 2 | m=jumlah data pada cluster 2
+1 | cluster 1
+n x m
+Dimana:
+n=jumlah data pada cluster 1
+10
+9
+4
+3
+0 1 2 3 4 5 6 7 8 9 10
+[Deskripsi gambar] Grafik scatter plot yang menunjukkan pengukuran Jarak cluster 1 ke cluster 2 menggunakan metode Average Linkage, dihitung dari total jarak antar data dibagi jumlah data pada cluster 1 dikali jumlah data pada cluster 2 (n x m). Average Linkage mengukur jarak antar cluster berdasarkan rerata jarak dari semua pasangan data antara cluster 1 dan cluster 2.
+Hierarchical Clustering & Dataset
+Single Linkage
+•
+Metode ini sangat cocok untuk dipakai pada kasus shape independent clustering,
+karena kemampuannya untuk membentuk pattern tertentu dari cluster. Untuk kasus
+condensed clustering, metode ini tidak bagus.
+Centroid Linkage
+•
+Metode ini baik untuk kasus clustering dengan normal data set distribution. Akan
+tetapi, metode ini tidak cocok untuk data yang mengandung outlier.
+Complete Linkage
+•
+Metode ini sangat ampuh untuk memperkecil variance within cluster karena
+melibatkan centroid pada saat penggabungan antar cluster. Metode ini juga baik untuk
+data yang mengandung outlier.
+Average Linkage
+•
+Metode ini relatif yang terbaik dari metode-metode hierarchical. Namun, ini harus
+dibayar dengan waktu komputasi yang paling tinggi dibandingkan dengan metode-
+metode hierarchical yang lain.",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R2-007,1555be84c0,Describe the operation of a computer at the functional level,esai (uraian),Jelaskan tiga tahapan utama yang membentuk siklus instruksi (instruction cycle) pada pemrosesan instruksi oleh mikroprosesor beserta fungsi dasar dari masing-masing tahapan tersebut.,"Tiga tahapan utama siklus instruksi adalah: 1. Fetch, yaitu membaca atau mengambil instruksi dari memori. 2. Decode, yaitu mendekode instruksi untuk menentukan instruksi apa yang akan dieksekusi. 3. Execute, yaitu mengeksekusi instruksi dengan melakukan operasi yang diperlukan untuk menyelesaikannya.",Jawaban menjelaskan tiga fungsi dasar siklus instruksi berdasarkan definisi yang ada di dalam teks.,"1. Menyebutkan dan menjelaskan tahapan Fetch dengan benar (33)
+2. Menyebutkan dan menjelaskan tahapan Decode dengan benar (33)
+3. Menyebutkan dan menjelaskan tahapan Execute dengan benar (34)","Fetches (reads) the instruction from the memory
+Decodes the instruction, determining which instruction is to be executed (what instruction has been fetched)
+Executes the instruction – performs the operations necessary to complete what the instruction is suppose to do","CPU Function – Instruction cycle
+The instruction cycle is the procedure of processing an instruction by the microprocessor:
+Fetches (reads) the instruction from the memory
+Decodes the instruction, determining which instruction is to be executed (what instruction has been fetched)
+Executes the instruction – performs the operations necessary to complete what the instruction is suppose to do (different from instruction to instruction, may read data from memory, may write data to memory or I/O device, perform only operations within CPU or combination of those)
+Each of the functions fetch -> decode -> execute consist of a sequence of one or more operations inside the CPU (and interaction with the subsystems)
+Fetch Cycle",5,5,5,3,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R2-008,ad714d5bbc,Describe the operation of a computer at the functional level,jawaban singkat,Ke lokasi internal manakah instruksi ditransfer dari memori pada fase Fetch Cycle?,Instruction Register,The instruction is transferred from memory to the instruction register inside the processor.,,The instruction is transferred from memory to an internal location inside the processor (the instruction register),"Fetch Cycle
+In the first phase, the processor generates the necessary timing signals to fetch the next instruction from the memory system.
+The instruction is transferred from memory to an internal location inside the processor (the instruction register)
+In the above image, the processor is ready to begin the Fetch cycle. The current contents of the instruction counter (program counter) is address 0100. This value is placed on the address bus, and a READ signal is activated on the control bus. The memory receives this and finds the contents of the memory location 0100, which happens to be the instruction MOV AX, 0.
+The memory places the instruction on the Data Bus, and the processor then copies the instruction from the Data Bus to the Instruction Register.",5,5,5,2,terima,1,X5,Menanyakan hal yang sama dengan R2-001 (instruction register).,Claude Opus 5.5 (atas permintaan pengguna)
+R2-009,86c3589e4f,Explain the function of the main components of a computer system,benar/salah,"Pada isolated I/O, prosesor menggunakan seperangkat sinyal kontrol kedua untuk membedakan antara akses memori dan akses I/O.",true,Isolated I/O menggunakan seperangkat sinyal kontrol kedua agar dapat dibedakan antara akses memori dan akses I/O.,,"isolated I/O – the process is similar, but the processor has a second set of control signals to make the distinction between a memory access and an I/O access","I/O read/write operations
+The I/O read and write operations are similar to the memory read and write operations.
+A processor may use:
+memory mapped I/O (when the address of the I/O device is in the direct memory space, and the sequence to read/write data in the device are the same with the memory read/write sequence)
+isolated I/O – the process is similar, but the processor has a second set of control signals to make the distinction between a memory access and an I/O access (memory locations and I/O devices can be located at the same address, which makes this extra control signal necessary); for I/O operations, the processor holds IO/M’ (or similar) signal high for the duration of the I/O operation",5,5,5,3,terima,1,,Materi berbahasa Inggris; soal berbahasa Indonesia (D-27).,Claude Opus 5.5 (atas permintaan pengguna)
+R2-010,cb538b4b28,Representasi Angka Floating-Point,esai (uraian),"Jelaskan bagaimana bentuk dinormalisasi didefinisikan pada format presisi tunggal 32-bit, dan tunjukkan cara mengevaluasi nilai bilangan (N) untuk rentang eksponen 1 hingga 254.","Dalam bentuk normalisasi untuk 1 ≤ E ≤ 254, bagian pecahan dinormalisasi dengan awalan implisit 1 dalam bentuk 1.F. Nilai N dihitung menggunakan rumus N = (-1)^S × 1.F × 2^(E-127). Eksponennya menggunakan bias atau berlebih dari 127 untuk mewakili eksponen positif dan negatif dengan kisaran -126 hingga +127.","Penjelasan mencakup aturan bentuk normalisasi, rumus N, dan penggunaan bias eksponen 127.","1. Menjelaskan awalan implisit 1 pada bentuk pecahan 1.F (35)
+2. Menuliskan rumus perhitungan nilai N secara lengkap (35)
+3. Menjelaskan penerapan bias 127 dan kisaran eksponen (30)","• Untuk 1 ≤ E ≤ 254, N = (-1)^S × 1.F × 2^(E-127). Angka-angka ini disebut bentuk normalisasi . Bit tanda melambangkan tanda suatu bilangan. Bagian pecahan ( 1.F) dinormalisasi dengan awalan implisit 1. Eksponennya bias (atau berlebih) dari 127, sehingga mewakili eksponen positif dan negatif. Kisaran eksponennya adalah -126hingga +127.","Oleh karena itu bilangan tersebut adalah - 0.375×2^-126 = -4.4×10^-39, yang merupakan bilangan negatif yang sangat kecil (mendekati nol). Ringkasan Singkatnya, nilai ( N) dihitung sebagai berikut:
+• Untuk 1 ≤ E ≤ 254, N = (-1)^S × 1.F × 2^(E-127). Angka-angka ini disebut
+bentuk normalisasi . Bit tanda melambangkan tanda suatu bilangan. Bagian pecahan
+( 1.F) dinormalisasi dengan awalan implisit 1. Eksponennya bias (atau berlebih) dari 127,
+sehingga mewakili eksponen positif dan negatif. Kisaran eksponennya adalah -
+126hingga +127.
+• Untuk E = 0, N =
+(-1)^S × 0.F × 2^(-126). Angka-angka
+ini disebut
+bentuk denormalisasi . Eksponen 2^-126evaluasi ke jumlah yang sangat kecil. Bentuk
+yang
+didenormalisasi
+diperlukan
+untuk
+merepresentasikan
+nol
+(dengan F=0dan E=0). Ini juga bisa mewakili angka positif dan negatif yang sangat kecil
+mendekati nol.
+• Untuk E = 255, ini mewakili nilai-nilai khusus, seperti ±INF(tak terhingga positif dan",5,4,5,3,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R2-011,06d373c401,Pengukuran Jarak Antar Cluster,jawaban singkat,Metode hierarchical clustering apa yang mengukur jarak antar cluster berdasarkan jarak terjauh antara dua data dari cluster yang berbeda?,Complete Linkage,Complete Linkage mendefinisikan jarak antar cluster sebagai jarak maksimum atau jarak terjauh antara dua data dari cluster yang berbeda.,,"Complete Linkage
+→ Maximum distance between cluster","Similarity between clusters?
+• Single Linkage
+→ Minimum distance between cluster
+• Centroid Linkage
+→ Centroid distance between cluster
+• Complete Linkage
+→ Maximum distance between cluster
+• Average Linkage
+→ Average distance between cluster
+Pengukuran jarak
+8 | 6 cluster 2
+7 | 5 | Berapa jarak
+6 | 4 | cluster 1 ke
+5 | cluster 2
+3
+1
+2
+cluster 1
+10
+9
+4
+3
+2
+1
+0 1 2 3 4 5 6 7 8 9 10
+[Deskripsi gambar] Grafik scatter plot dua dimensi dari titik 1 sampai 6 yang dikelompokkan menjadi cluster 1 (berisi titik 1, 2, dan 3) dan cluster 2 (berisi titik 4, 5, dan 6). Sumbu X dan Y memiliki rentang nilai dari 0 sampai 10. Ilustrasi awal untuk menunjukkan permasalahan pengukuran jarak antara cluster 1 dan cluster 2.
+Single Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 3 ke
+3 | 3 | data 4
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+[Deskripsi gambar] Grafik scatter plot yang menunjukkan pengukuran Jarak cluster 1 ke cluster 2 menggunakan metode Single Linkage, yang dihitung sebagai jarak dari data 3 ke data 4. Single Linkage mengukur jarak antar cluster berdasarkan jarak terdekat antara dua data dari cluster yang berbeda, yaitu data 3 dan data 4.
+Centroid Linkage",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R2-012,523a0715f6,Pengkodean Karakter,pilihan ganda,"Apa kelemahan utama dari penggunaan skema pengkodean UTF-8?
+A. Memerlukan lebih banyak daya pemrosesan untuk membongkar kode karena panjangnya yang bervariasi   [KUNCI]
+B. Tidak kompatibel dengan perangkat lunak yang menggunakan standar ASCII
+C. Membutuhkan penyimpanan yang lebih besar untuk dokumen yang berisi teks US-ASCII
+D. Hanya mampu menampung maksimal 128 karakter yang umum digunakan",,Kelemahan dari UTF-8 adalah diperlukan lebih banyak daya pemrosesan untuk membongkar kode karena panjangnya yang bervariasi.,,Kelemahan UTF-8 adalah diperlukan lebih banyak daya pemrosesan untuk membongkar kode karena panjangnya yang bervariasi.,"16 | zzzzyyyy yyxxxxxx 1110zzzz 10yyyyy 10xxxxxx 3
+21 | 000uuuuu zzzzyyyy | 11110uuu 10uuzzzz 4
+yyxxxxxx | 10yyyyyy 10xxxxxx
+00000yyy yyxxxxxx
+110yyyy 10xxxxxx 2
+Dalam UTF-8, nomor Unicode yang sesuai dengan karakter ASCII 7-bit diisi dengan nol di
+depannya; sehingga memiliki nilai yang sama dengan ASCII. Oleh karena itu, UTF-8 dapat
+digunakan dengan semua perangkat lunak yang menggunakan ASCII. Nomor Unicode 128 ke atas,
+yang lebih jarang digunakan, dikodekan menggunakan lebih banyak byte (2-4 byte). UTF-8
+umumnya memerlukan lebih sedikit penyimpanan dan kompatibel dengan ASCII. Kelemahan UTF-
+8 adalah diperlukan lebih banyak daya pemrosesan untuk membongkar kode karena panjangnya
+yang bervariasi. UTF-8 adalah format paling populer untuk Unicode.
+Catatan:",5,5,5,3,edit,1,PG8,Kunci adalah pilihan paling panjang.,Claude Opus 5.5 (atas permintaan pengguna)
+R2-013,e09fe91e03,Pengukuran Jarak Antar Cluster,pilihan ganda,"Metode hierarchical clustering apa yang memiliki waktu komputasi paling tinggi dibandingkan metode lainnya?
+A. Average Linkage   [KUNCI]
+B. Centroid Linkage
+C. Complete Linkage
+D. Single Linkage",,Average Linkage merupakan metode yang relatif terbaik tetapi harus dibayar dengan waktu komputasi yang paling tinggi.,,"Namun, ini harus dibayar dengan waktu komputasi yang paling tinggi dibandingkan dengan metode-metode hierarchical yang lain.","Average Linkage
+8 | 6 cluster 2 | Jarak cluster 1
+7 | 5 | ke cluster 2
+6 | 4 | ∑Jarak antar data
+5 | -------------------------
+3
+2 | 1 2 | m=jumlah data pada cluster 2
+1 | cluster 1
+n x m
+Dimana:
+n=jumlah data pada cluster 1
+10
+9
+4
+3
+0 1 2 3 4 5 6 7 8 9 10
+[Deskripsi gambar] Grafik scatter plot yang menunjukkan pengukuran Jarak cluster 1 ke cluster 2 menggunakan metode Average Linkage, dihitung dari total jarak antar data dibagi jumlah data pada cluster 1 dikali jumlah data pada cluster 2 (n x m). Average Linkage mengukur jarak antar cluster berdasarkan rerata jarak dari semua pasangan data antara cluster 1 dan cluster 2.
+Hierarchical Clustering & Dataset
+Single Linkage
+•
+Metode ini sangat cocok untuk dipakai pada kasus shape independent clustering,
+karena kemampuannya untuk membentuk pattern tertentu dari cluster. Untuk kasus
+condensed clustering, metode ini tidak bagus.
+Centroid Linkage
+•
+Metode ini baik untuk kasus clustering dengan normal data set distribution. Akan
+tetapi, metode ini tidak cocok untuk data yang mengandung outlier.
+Complete Linkage
+•
+Metode ini sangat ampuh untuk memperkecil variance within cluster karena
+melibatkan centroid pada saat penggabungan antar cluster. Metode ini juga baik untuk
+data yang mengandung outlier.
+Average Linkage
+•
+Metode ini relatif yang terbaik dari metode-metode hierarchical. Namun, ini harus
+dibayar dengan waktu komputasi yang paling tinggi dibandingkan dengan metode-
+metode hierarchical yang lain.",5,5,5,2,terima,1,X5,Menanyakan hal yang sama dengan R2-006 (waktu komputasi Average Linkage).,Claude Opus 5.5 (atas permintaan pengguna)
+R2-014,2b6586e3f1,Representasi Angka Floating-Point,jawaban singkat,Berapa banyak bit yang digunakan untuk merepresentasikan bagian eksponen (E) pada representasi floating-point presisi tunggal IEEE-754 32-bit?,8 bit,"Berdasarkan standar IEEE-754 32-bit, terdapat 8 bit yang mewakili eksponen (E).",,8 bit berikut mewakili eksponen ( E).,"4.1 Nomor Titik Mengambang Presisi Tunggal IEEE-754 32-bit
+Dalam representasi floating-point presisi tunggal 32-bit:
+• Bit paling penting adalah bit tanda ( S), dengan 0 untuk bilangan positif dan 1 untuk
+bilangan negatif.
+• 8 bit berikut mewakili eksponen ( E).
+• 23 bit sisanya mewakili pecahan ( F).
+Bentuk Normalisasi
+Mari kita ilustrasikan dengan sebuah contoh, misalkan pola 32-bit adalah , dengan:1 1000 0001 011
+0000 0000 0000 0000 0000
+• S = 1
+• E = 1000 0001
+• F = 011 0000 0000 0000 0000 0000
+Dalam bentuk yang dinormalisasi , pecahan sebenarnya dinormalisasi dengan awalan implisit 1
+dalam bentuk 1.F. Dalam contoh ini, pecahan sebenarnya adalah 1.011 0000 0000 0000 0000 0000
+= 1 + 1×2^-2 + 1×2^-3 = 1.375D.
+Bit
+tanda mewakili
+tanda suatu bilangan, dengan S=0bilangan positif dan S=1bilangan",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R2-015,8a6699646f,Algoritma K-means Clustering,pilihan ganda,"Faktor apa yang membuat proses K-means menjadi sangat sensitif?
+A. Pembangkitan centroids awal secara random   [KUNCI]
+B. Perhitungan jarak rata-rata data
+C. Jumlah total cluster yang ingin dibentuk
+D. Perpindahan data ke cluster lain pada tahapan berikutnya",,K-means sangat sensitif pada pembangkitan centroids awal secara random.,,• K-means sangat sensitif pada pembangkitan centroids awal secara random,"Algoritma K-means
+[Deskripsi gambar] Ilustrasi proses Algoritma K-means yang terdiri dari inisialisasi titik pusat (centroid), pembentukan partisi atau kluster berdasarkan jarak terdekat, dan pengelompokan ulang data ke dalam masing-masing kluster. (1) Inisialisasi titik pusat kluster awal pada data (2) Pembentukan batasan wilayah kluster berdasarkan titik pusat (3) Pengelompokan data ke dalam kluster masing-masing Ilustrasi ini menunjukkan tahapan utama dalam Algoritma K-means mulai dari penentuan titik awal, pembagian wilayah, hingga terbentuknya kluster akhir.
+K-means Algorithm
+[Deskripsi gambar] Diagram K-means Algorithm yang menunjukkan pembagian ruang data menjadi beberapa area partisi dengan titik pusat yang mewakili kelompok data merah dan hitam. Gambar ini memperlihatkan contoh hasil pembagian wilayah kluster pada K-means Algorithm berdasarkan titik pusat masing-masing kelompok data.
+Karakteristik K-means
+• K-means sangat cepat dalam proses clustering
+• K-means sangat sensitif pada pembangkitan centroids
+awal secara random
+• Memungkinkan suatu cluster tidak mempunyai
+anggota
+• Hasil clustering dengan K-means bersifat tidak unik
+(selalu berubah-ubah) - terkadang baik, terkadang
+jelek.
+• K-means sangat sulit untuk mencapai global optimum
+Ilustasi kelemahan K-means",5,4,5,2,terima,1,,Redaksi 'faktor yang membuat sensitif' agak janggal.,Claude Opus 5.5 (atas permintaan pengguna)
+R2-016,342e929787,Pengukuran Jarak Antar Cluster,esai (uraian),Jelaskan definisi dari metode Single Linkage dan sebutkan jenis kasus clustering apa yang sangat cocok serta yang tidak cocok untuk menggunakan metode ini!,"Single Linkage mengukur jarak antar cluster berdasarkan jarak terdekat antara dua data dari cluster yang berbeda. Metode ini sangat cocok dipakai pada kasus shape independent clustering karena kemampuannya membentuk pattern tertentu dari cluster, tetapi tidak bagus untuk kasus condensed clustering.",Jawaban diambil langsung dari penjelasan dan karakteristik metode Single Linkage pada konteks.,"1. Menjelaskan definisi Single Linkage sebagai jarak terdekat antar data dari dua cluster (40)
+2. Menyebutkan kesesuaian untuk kasus shape independent clustering (30)
+3. Menyebutkan ketidakcocokan untuk kasus condensed clustering (30)","Single Linkage
+→ Minimum distance between cluster","Similarity between clusters?
+• Single Linkage
+→ Minimum distance between cluster
+• Centroid Linkage
+→ Centroid distance between cluster
+• Complete Linkage
+→ Maximum distance between cluster
+• Average Linkage
+→ Average distance between cluster
+Pengukuran jarak
+8 | 6 cluster 2
+7 | 5 | Berapa jarak
+6 | 4 | cluster 1 ke
+5 | cluster 2
+3
+1
+2
+cluster 1
+10
+9
+4
+3
+2
+1
+0 1 2 3 4 5 6 7 8 9 10
+[Deskripsi gambar] Grafik scatter plot dua dimensi dari titik 1 sampai 6 yang dikelompokkan menjadi cluster 1 (berisi titik 1, 2, dan 3) dan cluster 2 (berisi titik 4, 5, dan 6). Sumbu X dan Y memiliki rentang nilai dari 0 sampai 10. Ilustrasi awal untuk menunjukkan permasalahan pengukuran jarak antara cluster 1 dan cluster 2.
+Single Linkage
+8 | 6 cluster 2
+7 | 5 | Jarak cluster 1
+6 | 4 | ke cluster 2
+5 | =
+4 | Jarak data 3 ke
+3 | 3 | data 4
+2 | 1 2
+1 | cluster 1
+10
+9
+0 1 2 3 4 5 6 7 8 9 10
+[Deskripsi gambar] Grafik scatter plot yang menunjukkan pengukuran Jarak cluster 1 ke cluster 2 menggunakan metode Single Linkage, yang dihitung sebagai jarak dari data 3 ke data 4. Single Linkage mengukur jarak antar cluster berdasarkan jarak terdekat antara dua data dari cluster yang berbeda, yaitu data 3 dan data 4.
+Centroid Linkage",5,5,5,3,terima,1,,Definisi diambil dari deskripsi gambar Single Linkage.,Claude Opus 5.5 (atas permintaan pengguna)
+R2-017,7c0fe469a6,Representasi Bilangan Bulat,benar/salah,Komputer menggunakan representasi komplemen 1 untuk integer bertanda karena hanya memiliki satu representasi angka nol.,false,"Komputer menggunakan komplemen 2, bukan komplemen 1, karena pada komplemen 2 hanya ada satu representasi angka nol.",,"1. Hanya ada satu representasi angka nol pada komplemen 2, bukan dua representasi pada besaran tanda dan komplemen 1.","1. Hanya ada satu representasi angka nol pada komplemen 2, bukan dua representasi
+pada besaran tanda dan komplemen 1.
+2. Bilangan bulat positif dan negatif dapat dikerjakan bersama-sama dalam
+penjumlahan dan pengurangan. Pengurangan dapat dilakukan dengan menggunakan
+“logika penjumlahan”.
+Contoh 1: Penjumlahan Dua Bilangan Bulat Positif:
+Misalkan n=8, 65D + 5D = 70D
+65D → 0100 0001B
+5D → 0000 0101B(+
+0100 0110B → 70D (Oke)
+Contoh 2: Pengurangan dianggap sebagai Penjumlahan Bilangan Bulat Positif
+dan Negatif:
+Misalkan n=8, 65D - 5D = 65D + (-5D) = 60D
+65D → 0100 0001B
+-5D → 1111 1011B(+
+0011 1100B → 60D (discard carry - OK)
+Contoh 3: Penjumlahan Dua Bilangan Bulat Negatif:
+Misalkan n=8, -65D - 5D = (-65D) + (-5D) = -70D
+-65D → 1011 1111B
+-5D → 1111 1011B(+
+1011 1010B → -70D (discard carry - OK)
+Karena presisi yang tetap / fixed precision (yaitu, jumlah bit yang tetap ), bilangan bulat bertanda
+komplemen n -bit 2 memiliki rentang tertentu. Misalnya, untuk n=8, rentang bilangan bulat
+bertanda komplemen 2 adalah -128 hingga +127. Selama penjumlahan (dan pengurangan), penting
+untuk memeriksa apakah hasilnya melebihi kisaran ini, dengan kata lain, apakah telah
+terjadi overflow atau underflow .
+Contoh 4: Meluap:
+Misalkan n=8, 127D + 2D = 129D (over-flow - di luar jangkauan)
+127D → 0111 1111B",5,5,5,3,terima,1,,Pernyataan salah yang menguji miskonsepsi; baik.,Claude Opus 5.5 (atas permintaan pengguna)
+R2-018,c810804a1e,Representasi Bilangan Bulat,jawaban singkat,Berapakah jumlah maksimum bilangan bulat yang berbeda yang dapat diwakili oleh pola n-bit?,2^n,Pola n-bit dapat mewakili 2^n bilangan bulat yang berbeda berdasarkan penjelasan pada teks.,,Pola n -bit dapat mewakili 2^n bilangan bulat yang berbeda.,"Nilai bilangan bulat tak bertanda diartikan sebagai "" besarnya pola biner yang mendasarinya "".
+Contoh 1: Misalkan n=8 pola binernya adalah 0100 0001B, nilai bilangan bulat tak bertanda ini
+adalah 1×2^0 + 1×2^6 = 65D.
+Contoh 2: Misalkan n=16 pola binernya adalah 0001 0000 0000 1000B, nilai bilangan bulat tak
+bertanda ini adalah 1×2^3 + 1×2^12 = 4104D.
+Contoh 3: Misalkan n=16 pola binernya adalah 0000 0000 0000 0000B, nilai bilangan bulat tak
+bertanda ini adalah 0.
+Pola n -bit dapat mewakili 2^n bilangan bulat yang berbeda. Integer n -bit unsigned dapat mewakili
+bilangan bulat dari 0 hingga (2^n)-1 , seperti yang ditabulasikan di bawah ini:
+N | Minimum | Maksimum
+8 | 0 | (2^8)-1 (=255)
+16 | 0 | (2^16)-1 (=65.535)
+32 | 0 | (2^32)-1 (=4.294.967.295) (9+ digit)
+64 | 0 | (2^64)-1 (=18.446.744.073.709.551.615) (19+ digit)
+3.2 Bilangan Bulat yang Ditandai",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)
+R2-019,f64576867a,Explain the function of the main components of a computer system,pilihan ganda,"Berapa jumlah total lokasi alamat fisik yang dapat diakses oleh prosesor yang menggunakan bus alamat berukuran 20 bits?
+A. 65536 lokasi
+B. 1MB   [KUNCI]
+C. 4GB
+D. 64MB",,"Berdasarkan materi, bus alamat 20 bits menghasilkan ruang alamat fisik sebesar 1MB (seperti pada IBM PC).",,20 bits address bus = 1MB (IBM PC),"Computer Memory
+The total number of address locations which can be accessed by the processor is known as its physical address space. How large this is determined by the size of the address bus, and is often expressed in terms of Kilobytes (x1024), Megabytes or Gigabytes.
+16 bits address bus = 64K (65536 locations)
+20 bits address bus = 1MB (IBM PC)
+32 bits address bus = 4GB (486DX)
+Access Times - Access time refers to how long it takes the processor to read or write to a specific memory location within a chip. The limiting factor is the type of technology used to implement the memory cells inside the chip.
+Volatility - This refers to whether or not the contents of the memory is lost when power is turned off. If the contents are lost, the memory is volatile. If the contents are retained, then the memory is non-volatile.
+Memory read/write operations
+a) Memory read operation
+b) Memory write operation",5,4,5,3,edit,1,PG2,Satuan pilihan tidak setara (lokasi vs MB/GB).,Claude Opus 5.5 (atas permintaan pengguna)
+R2-020,18468124d1,Representasi Angka Floating-Point,benar/salah,"Dalam representasi floating-point presisi tunggal IEEE-754 32-bit, 23 bit pertama digunakan untuk mewakili eksponen.",false,"Pernyataan tersebut salah karena 8 bit berikut yang mewakili eksponen, sedangkan 23 bit sisanya mewakili pecahan.",,"• 8 bit berikut mewakili eksponen ( E).
+• 23 bit sisanya mewakili pecahan ( F).","4.1 Nomor Titik Mengambang Presisi Tunggal IEEE-754 32-bit
+Dalam representasi floating-point presisi tunggal 32-bit:
+• Bit paling penting adalah bit tanda ( S), dengan 0 untuk bilangan positif dan 1 untuk
+bilangan negatif.
+• 8 bit berikut mewakili eksponen ( E).
+• 23 bit sisanya mewakili pecahan ( F).
+Bentuk Normalisasi
+Mari kita ilustrasikan dengan sebuah contoh, misalkan pola 32-bit adalah , dengan:1 1000 0001 011
+0000 0000 0000 0000 0000
+• S = 1
+• E = 1000 0001
+• F = 011 0000 0000 0000 0000 0000
+Dalam bentuk yang dinormalisasi , pecahan sebenarnya dinormalisasi dengan awalan implisit 1
+dalam bentuk 1.F. Dalam contoh ini, pecahan sebenarnya adalah 1.011 0000 0000 0000 0000 0000
+= 1 + 1×2^-2 + 1×2^-3 = 1.375D.
+Bit
+tanda mewakili
+tanda suatu bilangan, dengan S=0bilangan positif dan S=1bilangan",5,5,5,2,terima,1,,,Claude Opus 5.5 (atas permintaan pengguna)

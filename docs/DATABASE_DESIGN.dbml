@@ -84,6 +84,7 @@ Enum segmentation_mode {
   numbering
   overview
   full_llm
+  manual
 }
 
 Enum question_type {
@@ -229,6 +230,7 @@ Table materials {
   file_size_bytes bigint [not null, note: 'CHECK > 0']
   status varchar(20) [not null, default: 'pending', note: 'material_status']
   segmentation_mode varchar(20) [note: 'segmentation_mode. Mode yang dipakai (data evaluasi)']
+  manual_topics jsonb [note: 'D-30: larik nama topik isian dosen untuk mode manual; NULL = otomatis']
   error_message text [note: 'terisi jika status = failed']
   processed_at timestamptz [note: 'saat status menjadi ready']
   created_at timestamptz [not null, default: `now()`]
@@ -308,7 +310,7 @@ Table question_generations {
   difficulty varchar(10) [not null, note: 'difficulty_level']
   bloom_level varchar(20) [note: 'bloom_level, opsional']
   question_count smallint [not null, note: 'CHECK 1..20']
-  retrieval_mode varchar(20) [not null, default: 'topic_vector', note: 'retrieval_mode']
+  retrieval_mode varchar(20) [not null, default: 'topic', note: 'retrieval_mode']
   params jsonb [not null, note: '{"topic_ids":[uuid,...],"material_ids":[uuid,...]|null,"extra_instruction":string|null}']
   context jsonb [note: '[{"chunk_id":uuid,"position":1,"score":0.83|null}, ...] chunk yang masuk prompt (jejak RAG)']
   status varchar(20) [not null, default: 'pending', note: 'generation_status']
@@ -341,6 +343,8 @@ Table generated_questions {
   answer_key text
   explanation text
   rubric text
+  source_quote text [note: 'D-32: kutipan materi pendukung kunci']
+  source_chunk_id uuid [ref: > material_chunks.id]                       // ON DELETE SET NULL
   review_status varchar(20) [not null, default: 'pending', note: 'review_status']
   is_edited boolean [not null, default: false]
   reviewed_at timestamptz
@@ -362,6 +366,8 @@ Table questions {
   course_id uuid [not null, ref: > courses.id]          // ON DELETE RESTRICT
   topic_id uuid [ref: > topics.id]                      // ON DELETE SET NULL
   material_id uuid [ref: > materials.id]                // ON DELETE SET NULL
+  topic_name_snapshot varchar(255) [note: 'D-31: diisi sesaat sebelum topik dihapus']
+  material_title_snapshot varchar(255) [note: 'D-31: diisi sesaat sebelum materi dihapus']
   created_by_user_id uuid [not null, ref: > users.id]   // ON DELETE RESTRICT. Pemilik
   question_type varchar(20) [not null, note: 'question_type']
   difficulty varchar(10) [not null, note: 'difficulty_level']
