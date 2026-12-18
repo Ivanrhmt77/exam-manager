@@ -2,11 +2,10 @@ import argparse
 import json
 from pathlib import Path
 
-from app import llm
 from app.materials.chunk import CHUNK_SIZE, chunk_segments
 from app.materials.extract import extract, preprocess
-from app.materials.figures import describe_figures, figure_candidates, with_figures
-from app.materials.segment import SegmentationError, align_segments, segment
+from app.materials.figures import add_figures
+from app.materials.segment import segment
 
 
 def process(path, manual_topics=None, figures=True, chunk_size=CHUNK_SIZE):
@@ -15,18 +14,8 @@ def process(path, manual_topics=None, figures=True, chunk_size=CHUNK_SIZE):
     result = segment(clean, manual_topics)
     elements, segments, warnings = clean["elements"], result["segments"], []
     figure_info = {"candidates": [], "described": [], "llm_calls": 0}
-    if figures and raw["format"] != "txt":
-        figure_info["candidates"] = figure_candidates(raw, clean, removed)
-    if figure_info["candidates"]:
-        try:
-            descriptions, stats = describe_figures(path, raw, figure_info["candidates"])
-            figure_info.update(described=sorted(descriptions), llm_calls=stats["llm_calls"])
-            if descriptions:
-                described, _ = preprocess(with_figures(raw, descriptions))
-                segments = align_segments(segments, elements, described["elements"])
-                elements = described["elements"]
-        except (llm.LLMError, SegmentationError) as exc:
-            warnings.append(f"deskripsi gambar dilewati: {exc}")
+    if figures:
+        elements, segments, figure_info, warnings = add_figures(path, raw, clean, removed, segments)
     return {
         "raw": raw,
         "clean": dict(clean, elements=elements),
@@ -58,6 +47,8 @@ def main(argv=None):
     print(f"mode: {seg['mode']} | topik: {len(seg['segments'])} | elemen: {len(result['clean']['elements'])} | chunk: {len(result['chunks'])}")
     for s in seg["segments"]:
         print(f"  {s['position']}. {s['topic_name']} (h{s['start_page']}-h{s['end_page']}, {s['n_elements']} elemen)")
+    if seg.get("skipped"):
+        print(f"  nama dilewati: {', '.join(seg['skipped'])}")
     for warning in seg.get("notes", []) + seg["warnings"]:
         print(f"  catatan: {warning}")
     print(f"keluaran: {out}")

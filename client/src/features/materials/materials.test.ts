@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { formatFileSize, isProcessing, titleFromFilename, validateMaterialFile } from "@/features/materials/materials"
+import {
+  currentTopicNames,
+  formatFileSize,
+  isProcessing,
+  pageRange,
+  titleFromFilename,
+  validateMaterialFile,
+  validateTopicNames,
+  type MaterialTopic,
+} from "@/features/materials/materials"
 
 describe("validateMaterialFile", () => {
   it("requires a file", () => {
@@ -40,10 +49,54 @@ describe("material helpers", () => {
     expect(formatFileSize(3 * 1024 * 1024)).toBe("3,0 MB")
   })
 
-  it("marks pending and extracting as processing", () => {
+  it("marks every pipeline stage as processing", () => {
     expect(isProcessing("pending")).toBe(true)
     expect(isProcessing("extracting")).toBe(true)
+    expect(isProcessing("segmenting")).toBe(true)
+    expect(isProcessing("chunking")).toBe(true)
     expect(isProcessing("ready")).toBe(false)
     expect(isProcessing("failed")).toBe(false)
+  })
+})
+
+describe("validateTopicNames", () => {
+  it("accepts distinct names", () => {
+    expect(validateTopicNames(["Pendahuluan", " Normalisasi "])).toEqual([null, null])
+  })
+
+  it("rejects blank, duplicate, and long names", () => {
+    expect(validateTopicNames(["Pendahuluan", "  ", "pendahuluan ", "x".repeat(256)])).toEqual([
+      null,
+      "Nama topik wajib diisi.",
+      "Nama topik sama dengan baris 1.",
+      "Nama topik maksimal 255 karakter.",
+    ])
+  })
+})
+
+describe("topic helpers", () => {
+  const part = (position: number, name: string): MaterialTopic => ({
+    id: String(position),
+    position,
+    topic: { id: name, name },
+    start_page: null,
+    end_page: null,
+    chunks: [],
+  })
+
+  it("lists current topic names in material order without duplicates", () => {
+    const parts = [part(1, "Pendahuluan"), part(2, "Model"), part(3, "pendahuluan")]
+    expect(currentTopicNames(parts, ["Lama"])).toEqual(["Pendahuluan", "Model"])
+  })
+
+  it("falls back to the saved manual list", () => {
+    expect(currentTopicNames([], ["Lama"])).toEqual(["Lama"])
+    expect(currentTopicNames([], null)).toEqual([])
+  })
+
+  it("formats page ranges", () => {
+    expect(pageRange(3, 3)).toBe("hlm. 3")
+    expect(pageRange(2, 5)).toBe("hlm. 2–5")
+    expect(pageRange(null, null)).toBeNull()
   })
 })

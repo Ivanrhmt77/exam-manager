@@ -13,20 +13,30 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, aliased
 
 from app import storage
 from app.academic.models import Course, UserCourse
 from app.config import settings
 from app.database import get_db
 from app.deps import require_course_access, require_lecturer
-from app.materials.models import FileType, Material, MaterialStatus
+from app.materials.models import FileType, Material, MaterialChunk, MaterialSegment, MaterialStatus
 from app.materials.pipeline import PROCESSING, original_path, preview_path, process_material
-from app.materials.schemas import MaterialOut, MaterialUpdate
+from app.materials.schemas import (
+    BulkDeleteResult,
+    MaterialBulkDelete,
+    MaterialOut,
+    MaterialSegmentOut,
+    MaterialUpdate,
+    ReprocessRequest,
+    clean_topic_names,
+)
+from app.topics.models import Topic
 from app.users.models import User
 
 router = APIRouter(tags=["materials"])
+Parent = aliased(Topic)
 
 LEGACY_FORMATS = {".ppt", ".doc"}
 MATERIAL_NOT_FOUND = "Material not found"
@@ -65,6 +75,13 @@ def _read_upload(file: UploadFile) -> bytes:
     return data
 
 
+def _topic_names(names: list[str]) -> list[str]:
+    try:
+        return clean_topic_names(names)
+    except ValueError as exc:
+        raise _bad_request(str(exc))
+
+
 def _get_material(db: Session, user: User, material_id: UUID) -> Material:
     material = db.scalar(
         select(Material)
@@ -94,6 +111,7 @@ def upload_material(
     file: UploadFile = File(),
     title: str | None = Form(default=None, max_length=255),
     description: str | None = Form(default=None),
+    manual_topics: list[str] | None = Form(default=None),
     course: Course = Depends(require_course_access),
     user: User = Depends(require_lecturer),
     db: Session = Depends(get_db),
@@ -102,6 +120,7 @@ def upload_material(
     if not filename or len(filename) > 255:
         raise _bad_request("Invalid file name")
     file_type = _file_type(filename)
+    topics = _topic_names(manual_topics) if manual_topics is not None else None
     data = _read_upload(file)
 
     material = Material(
@@ -114,6 +133,7 @@ def upload_material(
         file_type=file_type,
         file_size_bytes=len(data),
         status=MaterialStatus.PENDING,
+        manual_topics=topics,
     )
     storage.save_file(original_path(material), data)
     try:
@@ -149,6 +169,50 @@ def get_material(
     db: Session = Depends(get_db),
 ):
     return _get_material(db, user, material_id)
+
+
+@router.get("/materials/{material_id}/segments", response_model=list[MaterialSegmentOut])
+def list_material_segments(
+    material_id: UUID,
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+):
+    material = _get_material(db, user, material_id)
+    rows = db.execute(
+        select(
+            MaterialSegment,
+            func.coalesce(Parent.id, Topic.id),
+            func.coalesce(Parent.name, Topic.name),
+        )
+        .join(Topic, Topic.id == MaterialSegment.topic_id)
+        .outerjoin(Parent, Parent.id == Topic.merged_into_topic_id)
+        .where(MaterialSegment.material_id == material.id)
+        .order_by(MaterialSegment.position)
+    ).all()
+    chunks = db.scalars(
+        select(MaterialChunk)
+        .join(MaterialSegment, MaterialSegment.id == MaterialChunk.material_segment_id)
+        .where(MaterialSegment.material_id == material.id)
+        .order_by(MaterialChunk.position)
+    ).all()
+    by_segment = {}
+    for chunk in chunks:
+        by_segment.setdefault(chunk.material_segment_id, []).append(chunk)
+    result = []
+    for segment, topic_id, topic_name in rows:
+        own = by_segment.get(segment.id, [])
+        pages = [c.page_number for c in own if c.page_number is not None]
+        result.append(
+            MaterialSegmentOut(
+                id=segment.id,
+                position=segment.position,
+                topic={"id": topic_id, "name": topic_name},
+                start_page=min(pages, default=None),
+                end_page=max(pages, default=None),
+                chunks=own,
+            )
+        )
+    return result
 
 
 @router.get("/materials/{material_id}/file")
@@ -206,6 +270,32 @@ def delete_material(
     storage.delete_material_dir(course_id, material_id)
 
 
+@router.post("/courses/{course_id}/materials/bulk-delete", response_model=BulkDeleteResult)
+def bulk_delete_materials(
+    payload: MaterialBulkDelete,
+    course: Course = Depends(require_course_access),
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+):
+    ids = set(payload.material_ids)
+    materials = db.scalars(
+        select(Material).where(
+            Material.id.in_(ids),
+            Material.course_id == course.id,
+            Material.uploaded_by_user_id == user.id,
+        )
+    ).all()
+    if {m.id for m in materials} != ids:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MATERIAL_NOT_FOUND)
+    for material in materials:
+        _ensure_idle(material)
+    db.execute(delete(Material).where(Material.id.in_(ids)))
+    db.commit()
+    for material_id in ids:
+        storage.delete_material_dir(course.id, material_id)
+    return BulkDeleteResult(deleted=len(ids))
+
+
 @router.post(
     "/materials/{material_id}/reprocess",
     response_model=MaterialOut,
@@ -214,13 +304,20 @@ def delete_material(
 def reprocess_material(
     material_id: UUID,
     background_tasks: BackgroundTasks,
+    payload: ReprocessRequest | None = None,
     user: User = Depends(require_lecturer),
     db: Session = Depends(get_db),
 ):
     material = _get_material(db, user, material_id)
     _ensure_idle(material)
+    if payload is not None and "manual_topics" in payload.model_fields_set:
+        names = payload.manual_topics
+        material.manual_topics = _topic_names(names) if names is not None else None
+    db.execute(delete(MaterialSegment).where(MaterialSegment.material_id == material.id))
     material.status = MaterialStatus.PENDING
+    material.segmentation_mode = None
     material.error_message = None
+    material.warning = None
     material.processed_at = None
     db.commit()
     db.refresh(material)

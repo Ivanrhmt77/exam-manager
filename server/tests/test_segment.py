@@ -2,7 +2,6 @@ import pytest
 
 from app import llm
 from app.materials import segment as seg
-from app.materials.segment import Topic, TopicList
 
 
 def el(i, kind, text, page=None):
@@ -27,7 +26,7 @@ def fake_llm(monkeypatch):
         answer = answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
-        result = TopicList(topics=[Topic(**t) for t in answer])
+        result = schema.model_validate({"topics": answer})
         if check:
             try:
                 check(result)
@@ -41,6 +40,11 @@ def fake_llm(monkeypatch):
 
 def topic(name, start, end):
     return {"name": name, "description": f"Tentang {name}.", "start": start, "end": end}
+
+
+def manual(name, start, end, found=True, evidence=None):
+    quote = f"Bagian materi {start}" if evidence is None else evidence
+    return dict(topic(name, start, end), found=found, evidence=quote if found else "")
 
 
 def test_numbering_mode_without_llm(fake_llm):
@@ -127,17 +131,34 @@ def test_llm_ranges_clamped_to_window(fake_llm):
 
 def test_manual_mode_keeps_list_names(fake_llm):
     calls, answers = fake_llm
-    answers.append([topic("normalisasi", 0, 3), topic("Topik Karangan", 4, 5), topic("Model Relasional", 6, 9)])
+    answers.append([manual("normalisasi", 0, 3), manual("Topik Karangan", 4, 5), manual("Model Relasional", 6, 9)])
     result = seg.segment(clean_of(plain_elements(10)), ["Model Relasional", "Normalisasi", "SQL Lanjut"])
     assert result["mode"] == "manual"
     assert "Dosen menetapkan daftar topik berikut untuk materi ini:\n1. Model Relasional\n2. Normalisasi\n3. SQL Lanjut" in calls[0]
     assert [(s["topic_name"], s["start_element_index"], s["end_element_index"]) for s in result["segments"]] == [
         ("Normalisasi", 0, 5), ("Model Relasional", 6, 9)]
+    assert result["skipped"] == ["SQL Lanjut"]
+
+
+def test_manual_mode_drops_names_without_evidence(fake_llm):
+    _, answers = fake_llm
+    answers.append([
+        manual("Pendahuluan", 0, 2),
+        manual("iehvjofiahifohea", 3, 5, found=False),
+        manual("Resep Rendang", 6, 7, evidence="rendang dimasak dengan santan"),
+        manual("Penutup Materi", 8, 9, evidence="Bagian materi 2"),
+        manual("Model Data", 10, 11, evidence="  “bagian   MATERI 11…” "),
+    ])
+    names = ["Pendahuluan", "iehvjofiahifohea", "Resep Rendang", "Penutup Materi", "Model Data"]
+    result = seg.segment(clean_of(plain_elements(12)), names)
+    assert [(s["topic_name"], s["start_element_index"], s["end_element_index"]) for s in result["segments"]] == [
+        ("Pendahuluan", 0, 9), ("Model Data", 10, 11)]
+    assert result["skipped"] == ["iehvjofiahifohea", "Resep Rendang", "Penutup Materi"]
 
 
 def test_manual_mode_skips_numbering(fake_llm):
     calls, answers = fake_llm
-    answers.append([topic("Semua", 0, 3)])
+    answers.append([manual("Semua", 0, 3, evidence="2. B 3. C isi")])
     elements = [el(0, "title", "1. A"), el(1, "title", "2. B"), el(2, "title", "3. C"), el(3, "text", "isi")]
     assert seg.segment(clean_of(elements), ["Semua"])["mode"] == "manual"
     assert len(calls) == 1
@@ -145,7 +166,7 @@ def test_manual_mode_skips_numbering(fake_llm):
 
 def test_manual_mode_failure(fake_llm):
     _, answers = fake_llm
-    answers.append([topic("Tidak Ada", 0, 3)])
+    answers.append([manual("Topik Dosen", -1, -1, found=False)])
     with pytest.raises(seg.SegmentationError, match="manual"):
         seg.segment(clean_of(plain_elements(4)), ["Topik Dosen"])
 
@@ -164,3 +185,13 @@ def test_align_segments_to_figure_variant():
     segments = seg.make_segments(source, [topic("A", 0, 1), topic("B", 2, 3)])
     aligned = seg.align_segments(segments, source, target)
     assert [(s["start_element_index"], s["end_element_index"]) for s in aligned] == [(0, 2), (3, 4)]
+
+
+def test_manual_evidence_tolerates_small_quote_changes():
+    elements = [el(0, "title", "Pengkodean Karakter"), el(1, "text", 'Karakter "dikodekan" (atau "diwakili") menggunakan skema pengkodean.')]
+    item = {"start": 0, "end": 1}
+    check = lambda evidence: seg.evidence_found(elements, seg.ManualTopic(**manual("x", 0, 1, evidence=evidence)), item)
+    assert check("Karakter dikodekan menggunakan skema pengkodean")
+    assert not check("Karakter disimpan dalam tabel relasional")
+    assert check("skema pengkodean")
+    assert not check("pengkodean")

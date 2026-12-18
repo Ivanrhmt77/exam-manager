@@ -210,7 +210,7 @@ Unique `(class_id, user_id)`.
 | `segmentation_mode` | `varchar(20)` | NULL | | `numbering` / `overview` / `full_llm` / `manual` (data evaluasi; D-30) |
 | `manual_topics` | `jsonb` | NULL | | Hanya mode manual (D-30): larik nama topik isian dosen; NULL = otomatis. Dipakai ulang saat proses ulang |
 | `error_message` | `text` | NULL | | Alasan jika `failed` |
-| `warning` | `text` | NULL | | Peringatan yang tidak menggagalkan materi, mis. deskripsi gambar gagal (D-34). Diisi saat `ready`, dikosongkan saat proses ulang |
+| `warning` | `text` | NULL | | Peringatan yang tidak menggagalkan materi: deskripsi gambar gagal (D-34) atau nama topik manual yang dilewati karena tidak ditemukan di materi (D-37). Diisi saat `ready`, dikosongkan saat proses ulang |
 | `processed_at` | `timestamptz` | NULL | | Saat `ready` |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -229,9 +229,10 @@ Kolom `segmentation_mode`, `manual_topics`, `warning` dan nilai status `segmenti
 | `created_by_user_id` | `uuid` FK → `users.id` | NOT NULL | Dosen pemilik topik |
 | `name` | `varchar(255)` | NOT NULL | Unik per mata kuliah dan dosen, tanpa membedakan huruf besar/kecil |
 | `description` | `text` | NULL | Ringkasan (dari LLM atau dosen) |
+| `merged_into_topic_id` | `uuid` FK → `topics.id` | NULL | Topik gabungan yang memuat topik ini (D-40); NULL = topik aktif. CHECK ≠ `id` |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
 
-Unique `(course_id, created_by_user_id, lower(name))`. Semua mode segmentasi (termasuk `manual`) menghasilkan pasangan *(nama topik, rentang elemen)*; nama dicocokkan dengan topik milik dosen pengunggah pada mata kuliah itu (case-insensitive) sebelum membuat topik baru.
+Unique `(course_id, created_by_user_id, lower(name)) WHERE merged_into_topic_id IS NULL` (hanya topik aktif). Topik yang digabung disembunyikan, bukan dihapus; bagian materinya tetap menunjuk topik itu dan dihitung ke topik efektif `coalesce(merged_into_topic_id, id)`. Riwayat hanya satu tingkat. Semua mode segmentasi (termasuk `manual`) menghasilkan pasangan *(nama topik, rentang elemen)*; nama dicocokkan dengan topik milik dosen pengunggah pada mata kuliah itu (case-insensitive) sebelum membuat topik baru.
 
 ### 5.8 `material_segments` *(baru)*
 
@@ -241,7 +242,7 @@ Hasil segmentasi: satu bagian materi untuk satu topik. Inilah penghubung M:N ant
 |---|---|---|---|
 | `id` | `uuid` PK | | |
 | `material_id` | `uuid` FK → `materials.id` | NOT NULL | |
-| `topic_id` | `uuid` FK → `topics.id` | NULL | NULL = belum terklasifikasi atau topiknya dihapus |
+| `topic_id` | `uuid` FK → `topics.id` | NOT NULL | Hapus topik ikut menghapus baris ini beserta chunk-nya (D-38) |
 | `position` | `integer` | NOT NULL | Urutan dalam materi (≥ 1) |
 | `start_element_index`, `end_element_index` | `integer` | NOT NULL | Rentang elemen di `elements.json` (inklusif) |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | `updated_at` berubah saat dosen mengoreksi |
@@ -378,7 +379,7 @@ users ─┬─< user_courses >─ courses ─┬─< materials ─< material_se
 | courses – topics | 1 : N | `topics.course_id` | |
 | materials – topics | M : N | `material_segments` | Satu materi banyak topik; satu topik bisa dari banyak materi |
 | materials – material_segments | 1 : N | `material_segments.material_id` | |
-| topics – material_segments | 1 : N (opsional) | `material_segments.topic_id` | |
+| topics – material_segments | 1 : N | `material_segments.topic_id` | |
 | material_segments – material_chunks | 1 : N | `material_chunks.material_segment_id` | |
 | courses – question_generations | 1 : N | `question_generations.course_id` | |
 | question_generations – generated_questions | 1 : N | `generated_questions.question_generation_id` | |
@@ -428,7 +429,8 @@ PostgreSQL tidak membuat index otomatis untuk FK. Setiap FK yang dipakai join/fi
 | `materials` | `(course_id, uploaded_by_user_id, created_at)` | B-tree | Daftar materi terbaru milik dosen |
 | `materials` | `uploaded_by_user_id` | B-tree | FK (`RESTRICT`) |
 | `materials` | `status` | B-tree | Pemulihan saat startup (SYSTEM_ARCHITECTURE, bagian Background Processing) |
-| `topics` | `(course_id, created_by_user_id, lower(name))` | UNIQUE ekspresi | Pencocokan topik, cegah duplikat |
+| `topics` | `(course_id, created_by_user_id, lower(name))` WHERE `merged_into_topic_id IS NULL` | UNIQUE ekspresi parsial | Pencocokan topik, cegah duplikat topik aktif |
+| `topics` | `merged_into_topic_id` | B-tree | Riwayat gabung (D-40) |
 | `topics` | `created_by_user_id` | B-tree | FK (`RESTRICT`) |
 | `material_segments` | `(material_id, position)` | UNIQUE | Struktur materi |
 | `material_segments` | `topic_id` | B-tree | **Retrieval per topik** |
@@ -502,14 +504,15 @@ Konsistensi file ↔ database (tidak satu transaksi):
 
 ### 10.2 Retrieval yang didukung skema
 
-Detail algoritma ada di SYSTEM_ARCHITECTURE, bagian RAG Pipeline. Satu mode, `topic` (D-33): chunk dari segmen yang `topic_id`-nya dipilih, diurutkan `used_count ASC, last_used_at ASC NULLS FIRST, random()`. Tanpa embedding; index B-tree `material_segments.topic_id` cukup.
+Detail algoritma ada di SYSTEM_ARCHITECTURE, bagian RAG Pipeline. Satu mode, `topic` (D-33): chunk dari segmen yang topik efektifnya (`coalesce(merged_into_topic_id, id)`, D-40) dipilih, diurutkan `used_count ASC, last_used_at ASC NULLS FIRST, random()`. Tanpa embedding; index B-tree `material_segments.topic_id` cukup.
 
 ```sql
 -- mode topic
 SELECT c.*
 FROM material_chunks c
 JOIN material_segments s ON s.id = c.material_segment_id
-WHERE s.topic_id = ANY(:topic_ids)
+JOIN topics t ON t.id = s.topic_id
+WHERE coalesce(t.merged_into_topic_id, t.id) = ANY(:topic_ids)
   AND (:material_ids IS NULL OR s.material_id = ANY(:material_ids))
 ORDER BY c.used_count ASC, c.last_used_at ASC NULLS FIRST, random()
 LIMIT :k;
@@ -535,7 +538,8 @@ Tidak ada `deleted_at`/`is_deleted`. `is_active` pada user adalah status bisnis,
 | `topics.course_id` | CASCADE | Topik tak berarti tanpa mata kuliah (mata kuliah baru dapat dihapus jika materi dan soalnya sudah kosong) |
 | `topics.created_by_user_id` | **RESTRICT** | Topik pribadi |
 | `material_segments.material_id` | CASCADE | Komposisi materi |
-| `material_segments.topic_id` | SET NULL | Hapus topik → segmen "belum terklasifikasi" |
+| `material_segments.topic_id` | CASCADE | Hapus topik → bagian materi bertopik itu dan chunk-nya ikut terhapus (D-38) |
+| `topics.merged_into_topic_id` | CASCADE | Hapus topik gabungan → topik yang digabung ke dalamnya ikut terhapus (D-40) |
 | `material_chunks.material_segment_id` | CASCADE | Komposisi |
 | `question_generations.course_id` | CASCADE | Riwayat ikut hilang bersama mata kuliah |
 | `question_generations.requested_by_user_id` | **RESTRICT** | Riwayat pribadi |
@@ -556,7 +560,7 @@ Konsekuensi per entitas:
 | User (mahasiswa) | `class_students` | — | — |
 | Course | `user_courses`, kelas, topik, riwayat generasi | masih ada materi atau soal | — |
 | Material | segmen → chunk | ada generasi `pending`/`processing` dari topiknya (aplikasi, D-31) | `questions.material_id` (judul disalin ke `material_title_snapshot` lebih dahulu) |
-| Topic | — | — | `material_segments.topic_id`, `questions.topic_id` (nama disalin ke `topic_name_snapshot` lebih dahulu), `generated_questions.topic_id` |
+| Topic | segmen → chunk (D-38) | — | `questions.topic_id` (nama disalin ke `topic_name_snapshot` lebih dahulu), `generated_questions.topic_id` |
 | Question generation | kandidat | — | — (soal bank yang sudah diterima tetap ada) |
 | Question | opsi | — | `generated_questions.question_id` |
 
@@ -577,12 +581,12 @@ Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut e
 ### 12.2 Upload dan pemrosesan materi
 
 1. API: simpan file → `INSERT materials (status='pending')` → jadwalkan background task.
-2. Task: `status='extracting'` → tulis `elements.json`.
-3. `status='segmenting'` → tentukan mode → untuk tiap segmen, dalam satu transaksi: cari/buat `topics` (`course_id`, `lower(name)`), `INSERT material_segments`.
-4. `status='chunking'` → `INSERT material_chunks`.
-5. `status='ready'`, `segmentation_mode`, `processed_at`, `warning` (bila ada, D-34).
+2. Task: `status='extracting'` → tulis `elements.json` (elemen hasil pre-processing).
+3. `status='segmenting'` → tentukan mode dan rentang topik (belum ada tulisan ke DB).
+4. `status='chunking'` → deskripsi gambar (bila ada, `elements.json` ditulis ulang) → chunking → dalam **satu transaksi**: cari/buat `topics` (`course_id`, `created_by_user_id`, `lower(name)`), `INSERT material_segments`, `INSERT material_chunks`,
+5. … lalu `status='ready'`, `segmentation_mode`, `processed_at`, `warning` (bila ada, D-34) pada transaksi yang sama.
 7. Gagal di tahap mana pun → `status='failed'`, `error_message`.
-8. **Koreksi dosen:** pindah segmen = `UPDATE material_segments SET topic_id=:t`; ganti nama = `UPDATE topics SET name`.
+8. **Koreksi dosen:** gabung = `UPDATE topics SET merged_into_topic_id=:tujuan WHERE id=:asal OR merged_into_topic_id=:asal`, lalu nama opsional pada tujuan; pisahkan = `UPDATE topics SET merged_into_topic_id=NULL, name=:nama WHERE id=:asal` (D-40); bagian materi tidak diubah; ganti nama = `UPDATE topics SET name`; hapus topik (satu atau massal) = `DELETE topics WHERE id = ANY(:ids)` (segmen dan chunk ikut terhapus).
 9. **Proses ulang:** `DELETE material_segments WHERE material_id=:m` (chunk ikut terhapus), `status='pending'`, jadwalkan ulang. Topik yang menjadi kosong tidak dihapus otomatis.
 
 ### 12.3 Generasi dan review
@@ -629,7 +633,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M0 | nilai enum, index FK | Kolom enum lama menyimpan **nama** anggota Python (`LECTURER`, `ODD`, `THEORETICAL`); dikonversi ke **value** huruf kecil sesuai dokumen ini (`users.role`, `courses.delivery_type`, `classes.term`, `classes.status`). Index `user_courses.course_id`, `class_students.user_id` (§8) | Model memakai `values_callable`, jadi kode dan data harus naik bersama |
 | M2 | CHECK enum | `ck_users_role`, `ck_courses_category`, `ck_courses_delivery_type`, `ck_classes_term`, `ck_classes_status` (revisi `7c1e4b2a9d55`) | Gagal bila ada data dengan nilai di luar daftar; periksa dengan `SELECT DISTINCT` per kolom dahulu |
 | M4 | `materials` | Tabel `materials` + index, tanpa `segmentation_mode`, `manual_topics`, `warning`; CHECK status `pending`/`extracting`/`ready`/`failed` (D-35). Revisi `84bceed0758c` | — |
-| M5 | `topics`, `material_segments`, `material_chunks`; kolom materi | `material_segments` tanpa `heading` (D-34). Tambah `materials.segmentation_mode` (termasuk nilai `manual`, D-30), `materials.manual_topics`, `materials.warning` (D-34), dan nilai status `segmenting`, `chunking` (D-35) | Mengganti CHECK `ck_materials_status` |
+| M5 | `topics`, `material_segments`, `material_chunks`; kolom materi | `material_segments` tanpa `heading` (D-34). Tambah `materials.segmentation_mode` (termasuk nilai `manual`, D-30), `materials.manual_topics`, `materials.warning` (D-34), dan nilai status `segmenting`, `chunking` (D-35). Revisi `5d2f9a7c3e61`; `9e4b1c7a2f08` menjadikan `material_segments.topic_id` NOT NULL ON DELETE CASCADE (D-38); `c3a8e5d1b7f4` menambah `topics.merged_into_topic_id` dan unique nama parsial (D-40) | Mengganti CHECK `ck_materials_status`; materi `ready` dari M4 belum punya segmen dan perlu Proses ulang |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct`; kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31) | — |
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id`; `source_quote`, `source_chunk_id` (D-32) | — |
 

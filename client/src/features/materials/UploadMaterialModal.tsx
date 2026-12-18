@@ -7,12 +7,14 @@ import Alert from "@/shared/Alert"
 import FormField from "@/shared/FormField"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import { materialsApi } from "@/features/materials/api"
+import TopicModeFields, { type TopicMode } from "@/features/materials/TopicModeFields"
 import {
   ACCEPTED_EXTENSIONS,
   MAX_UPLOAD_MB,
   formatFileSize,
   titleFromFilename,
   validateMaterialFile,
+  validateTopicNames,
   type Material,
 } from "@/features/materials/materials"
 
@@ -27,6 +29,9 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
+  const [mode, setMode] = useState<TopicMode>("auto")
+  const [names, setNames] = useState<string[]>([""])
+  const [nameErrors, setNameErrors] = useState<(string | null)[]>([])
   const [fileError, setFileError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -36,6 +41,9 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
     setFile(null)
     setTitle("")
     setDescription("")
+    setMode("auto")
+    setNames([""])
+    setNameErrors([])
     setFileError(null)
     setError(null)
     setProgress(null)
@@ -53,12 +61,15 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const found = validateMaterialFile(file)
+    const topicErrors = mode === "manual" ? validateTopicNames(names) : []
     setFileError(found)
+    setNameErrors(topicErrors)
     setError(null)
-    if (found || !file) return
+    if (found || !file || topicErrors.some(Boolean)) return
     setProgress(0)
     try {
-      const material = await materialsApi.upload(courseId, { file, title, description }, setProgress)
+      const manualTopics = mode === "manual" ? names : null
+      const material = await materialsApi.upload(courseId, { file, title, description, manualTopics }, setProgress)
       onUploaded(material)
     } catch (err) {
       setError(getApiErrorMessage(err))
@@ -71,7 +82,8 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
       open={open}
       onClose={() => !uploading && onClose()}
       title="Unggah materi"
-      description={`PDF, DOCX, PPTX, atau TXT, maksimal ${MAX_UPLOAD_MB} MB. Teks akan diekstrak otomatis setelah diunggah.`}
+      description={`PDF, DOCX, PPTX, atau TXT, maksimal ${MAX_UPLOAD_MB} MB. Materi diproses otomatis menjadi topik dan potongan teks setelah diunggah.`}
+      size="lg"
     >
       <form onSubmit={submit} noValidate>
         <ModalBody>
@@ -122,6 +134,18 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
               className="w-full rounded-md border border-input px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
             />
           </div>
+          <TopicModeFields
+            idPrefix="upload"
+            mode={mode}
+            names={names}
+            errors={nameErrors}
+            disabled={uploading}
+            onModeChange={setMode}
+            onNamesChange={(next) => {
+              setNames(next)
+              setNameErrors([])
+            }}
+          />
           {uploading && (
             <div className="flex flex-col gap-1.5" role="status">
               <div className="h-2 overflow-hidden rounded-full bg-neutral-100">

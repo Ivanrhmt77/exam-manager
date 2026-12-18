@@ -139,6 +139,8 @@ flowchart TD
 
 Frontend melakukan polling `GET /materials/{id}` hingga status `ready` atau `failed`.
 
+Implementasi (M5): topik, segmen, dan chunk disimpan sekaligus dalam satu transaksi pada akhir tahap `chunking` (setelah deskripsi gambar, yang menggeser indeks elemen). Pesan `failed` untuk dosen: dokumen tidak terbaca/tidak berisi teks (ekstraksi); materi tidak berisi apa pun setelah sampul, latihan, referensi, dan penutup dibuang; segmentasi gagal karena layanan AI tidak merespons atau hasilnya tidak valid; pada mode manual, tidak ada nama dari daftar yang ditemukan di materi. Rincian teknis hanya di log server.
+
 ## 6. Segmentasi topik (TOP-1..2)
 
 Saat unggah, dosen memilih **Otomatis** atau **Manual** (D-30). Pada mode manual, dosen hanya mengisi daftar nama topik. Server memvalidasinya saat unggah (minimal satu nama, tidak kosong, tidak kembar; 422 bila salah) dan menyimpannya di `materials.manual_topics`.
@@ -146,7 +148,7 @@ Saat unggah, dosen memilih **Otomatis** atau **Manual** (D-30). Pada mode manual
 ```mermaid
 flowchart TD
     A0[elements.json] --> M{"Mode materi manual?"}
-    M -->|ya| N["mode manual: LLM memetakan daftar nama dari dosen ke rentang elemen (seperti overview)"]
+    M -->|ya| N["mode manual: LLM memeriksa setiap nama (found + kutipan bukti, D-37) lalu memetakan nama yang dibahas ke rentang elemen; nama tanpa bukti dilewati dan dicatat di warning"]
     N --> G
     M -->|tidak| B{"Penomoran judul konsisten? (≥3 judul, ≥60% cocok)"}
     B -->|ya| C["mode numbering: batas topik dari penomoran"]
@@ -163,7 +165,7 @@ flowchart TD
     I --> J["INSERT material_segments per rentang, catat segmentation_mode"]
 ```
 
-Dosen kemudian dapat mengoreksi: ubah nama topik, tambah, hapus, gabung, atau pindahkan segmen ke topik lain (TOP-2). Koreksi ini hanya mengubah `topic_id` segmen atau nama topik, sehingga chunk tidak dibuat ulang.
+Dosen kemudian dapat mengoreksi: ubah nama topik, gabung dua topik (nama hasil: tujuan, asal, atau baru; topik asal tercatat di topik gabungan), pisahkan kembali topik yang pernah digabung (TOP-3, D-39, D-40), atau hapus topik satu per satu, terpilih, atau semua yang tanpa materi (TOP-4). Topik tidak dapat ditambah manual; topik hanya lahir dari materi. Ganti nama, gabung, dan pisahkan hanya mengubah baris `topics` (nama atau `merged_into_topic_id`), sehingga chunk tidak dibuat ulang. Hapus topik ikut menghapus bagian materi bertopik itu beserta chunk-nya (D-38); bagian itu tidak lagi dipakai generasi soal sampai dosen memakai Atur ulang topik.
 
 Untuk mengubah **batas** topik, dosen memakai **Atur ulang topik** di halaman materi (D-30, PROC-6): form Manual terisi nama topik materi itu (urut posisi segmen) → dosen mengubah daftar → konfirmasi → alur proses ulang (Alur 5): segmen dan chunk materi itu dihapus, `segmentation_mode='manual'`, `manual_topics` diganti, status `pending`, lalu segmentasi dan chunking dijalankan ulang untuk seluruh materi. Atur ulang (dan proses ulang materi `ready`) ditolak 409 hanya selama ada generasi `pending`/`processing` yang memakai topik dari materi itu. Soal di bank soal tetap ada; soal pada topik yang tidak lagi punya segmen diberi tanda (D-31). Topik yang menjadi kosong tidak dihapus otomatis.
 

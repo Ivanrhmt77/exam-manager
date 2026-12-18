@@ -55,8 +55,8 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 |---|---|---|
 | MAT-1 | Unggah materi PDF/DOCX/PPTX/TXT ke satu mata kuliah | Batas ukuran awal 20 MB (asumsi A-09) |
 | MAT-2 | Daftar materi dengan status pemrosesan (polling) | |
-| MAT-3 | Detail materi: topik, segmen, chunk | |
-| MAT-4 | Edit judul/deskripsi; hapus materi (dengan konfirmasi dampak) | Soal tetap ada dengan tanda "materi dihapus" (D-31); ditolak (409) selama ada generasi berjalan |
+| MAT-3 | Detail materi: topik dan chunk | |
+| MAT-4 | Edit judul/deskripsi; hapus materi satu per satu atau massal (mode Pilih, D-41), dengan konfirmasi dampak | Soal tetap ada dengan tanda "materi dihapus" (D-31); ditolak (409) selama ada generasi berjalan |
 | MAT-5 | Proses ulang materi yang gagal atau ingin disegmentasi ulang | |
 | MAT-6 | Pratinjau file asli per halaman di detail materi (semua format) dan unduh file asli | D-36; DOCX/PPTX/TXT dikonversi ke PDF dengan LibreOffice |
 | PROC-1 | Ekstraksi teks terstruktur (title/teks + halaman); tabel PDF disusun ulang per baris | `pdfminer.six`, `pypdf`, python-docx, python-pptx. Gambar berupa shape/SmartArt/chart di PPTX/DOCX tidak terbaca (D-29) |
@@ -70,8 +70,9 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| TOP-1 | Daftar topik milik dosen per mata kuliah (kartu) + jumlah segmen/chunk/soal | Dihitung lewat query |
-| TOP-2 | Koreksi topik: ubah nama, tambah topik, hapus topik, **pindahkan segmen ke topik lain** | Persyaratan PROJECT_CONTEXT 4.6 |
+| TOP-1 | Daftar topik milik dosen per mata kuliah (kartu) + materi yang memuatnya + jumlah materi/chunk/soal | Dihitung lewat query; jumlah soal ditambahkan di M6 (tabel `questions`) |
+| TOP-2 | Koreksi topik: ubah nama, hapus topik | Persyaratan PROJECT_CONTEXT 4.6; topik hanya dibuat dari materi, tanpa tambah topik manual (D-39); hapus topik ikut menghapus bagian materi dan chunk-nya (D-38) |
+| TOP-4 | Hapus topik massal (mode Pilih lalu hapus) dan hapus semua topik tanpa materi | D-38, D-39 |
 
 ### 1.5 Generasi soal otomatis — M7
 
@@ -110,7 +111,7 @@ Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1
 | CLS-1 | "Kelas Saya" dosen dan detail kelas, hanya baca | M2 |
 | GEN-6 | Riwayat generasi per mata kuliah (parameter, status, waktu respons, jumlah diterima) | M7 |
 | GEN-7 | "Simpan semua" pada layar review | M7 |
-| TOP-3 | Gabung dua topik (pindahkan semua segmen lalu hapus) | M5 |
+| TOP-3 | Gabung dua topik (materi topik asal menjadi bagian topik tujuan; nama hasil: nama tujuan, nama asal, atau nama baru); topik mencatat topik yang digabung ke dalamnya dan dapat **dipisahkan** kembali | M5, D-39, D-40 |
 | COM-1 | Pagination, loading/empty/error state, toast, konfirmasi hapus | tiap milestone |
 | OPS-1 | Seed data demo (`python -m app.db.seed`) | sudah ada |
 | EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode segmentasi | M9 |

@@ -6,7 +6,8 @@ from pydantic import BaseModel
 from pypdf import PdfReader, PdfWriter
 
 from app import llm
-from app.materials.extract import FIGURE_IMAGES
+from app.materials.extract import FIGURE_IMAGES, preprocess
+from app.materials.segment import SegmentationError, align_segments
 
 FIGURE_PREFIX = "[Deskripsi gambar]"
 
@@ -148,3 +149,21 @@ def with_figures(raw, descriptions):
              for page, text in descriptions.items()]
     merged = sorted(base + added, key=lambda e: (e["page"] or 0, bool(e.get("figure"))))
     return dict(raw, elements=[{"i": i, **e} for i, e in enumerate(merged)])
+
+
+def add_figures(path, raw, clean, removed, segments):
+    elements, warnings = clean["elements"], []
+    info = {"candidates": [], "described": [], "llm_calls": 0}
+    if raw["format"] != "txt":
+        info["candidates"] = figure_candidates(raw, clean, removed)
+    if info["candidates"]:
+        try:
+            descriptions, stats = describe_figures(path, raw, info["candidates"])
+            info.update(described=sorted(descriptions), llm_calls=stats["llm_calls"])
+            if descriptions:
+                described, _ = preprocess(with_figures(raw, descriptions))
+                segments = align_segments(segments, elements, described["elements"])
+                elements = described["elements"]
+        except (llm.LLMError, SegmentationError) as exc:
+            warnings.append(f"deskripsi gambar dilewati: {exc}")
+    return elements, segments, info, warnings

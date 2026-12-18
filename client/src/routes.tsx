@@ -16,6 +16,7 @@ import MyCoursesPage from "@/features/lecturer/MyCoursesPage"
 import CourseLayout from "@/features/lecturer/CourseLayout"
 import MaterialsPage from "@/features/materials/MaterialsPage"
 import MaterialDetailPage from "@/features/materials/MaterialDetailPage"
+import TopicsPage from "@/features/topics/TopicsPage"
 import MyClassesPage from "@/features/lecturer/MyClassesPage"
 import MyClassDetailPage from "@/features/lecturer/MyClassDetailPage"
 import StudentDashboardPage from "@/features/student/StudentDashboardPage"
@@ -66,6 +67,7 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="materials" replace /> },
               { path: "materials", element: <MaterialsPage /> },
               { path: "materials/:materialId", element: <MaterialDetailPage /> },
+              { path: "topics", element: <TopicsPage /> },
             ],
           },
           { path: "classes", element: <MyClassesPage /> },

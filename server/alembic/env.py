@@ -9,6 +9,7 @@ from app.database import Base
 import app.users.models
 import app.academic.models
 import app.materials.models
+import app.topics.models
 
 config = context.config
 if not config.get_main_option("sqlalchemy.url"):

@@ -10,6 +10,7 @@ from app.auth.router import router as auth_router
 from app.config import settings
 from app.materials import pipeline
 from app.materials.router import router as materials_router
+from app.topics.router import router as topics_router
 from app.users.router import router as users_router
 
 logging.basicConfig(level=logging.INFO)
@@ -36,6 +37,7 @@ api_router.include_router(users_router)
 api_router.include_router(academic_router)
 api_router.include_router(me_router)
 api_router.include_router(materials_router)
+api_router.include_router(topics_router)
 app.include_router(api_router)
 
 

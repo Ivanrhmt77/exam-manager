@@ -11,6 +11,8 @@ NUMBERING_MIN_TITLES = 3
 NUMBERING_MIN_RATIO = 0.6
 LLM_SNIPPET_CHARS = 160
 LLM_WINDOW_ELEMENTS = 300
+EVIDENCE_MIN_WORDS = 2
+EVIDENCE_MIN_COVERAGE = 0.8
 
 
 def numbering_level(text):
@@ -51,6 +53,15 @@ class Topic(BaseModel):
 
 class TopicList(BaseModel):
     topics: list[Topic]
+
+
+class ManualTopic(Topic):
+    found: bool
+    evidence: str
+
+
+class ManualTopicList(BaseModel):
+    topics: list[ManualTopic]
 
 
 def element_lines(elements, start, end):
@@ -157,9 +168,12 @@ def segment_numbering(elements, structure):
     return ranges, {"level": level}
 
 
+MANUAL_JSON_FORMAT = 'Kembalikan JSON: {"topics": [{"name": "...", "found": true, "evidence": "...", "description": "...", "start": 0, "end": 0}]}'
 MANUAL_RULES = [
-    "Setiap nama dalam daftar adalah tepat satu topik. Jangan memecah, menggabungkan, mengganti nama, atau menambah topik di luar daftar.",
-    "Urutan topik mengikuti urutan elemen, karena urutan daftar bisa berbeda dengan urutan materi. Lewati nama yang isinya tidak muncul pada elemen ini.",
+    "Periksa setiap nama dalam daftar dan kembalikan tepat satu item untuk setiap nama. found = true hanya bila konsep yang dimaksud nama itu benar-benar dibahas pada elemen, boleh dengan istilah lain atau bahasa lain. Nama yang tidak bermakna, berupa huruf acak, atau membahas hal yang tidak ada pada elemen: found = false, evidence dan description kosong, start dan end -1. Jangan memaksakan nama ke bagian materi yang tidak membahasnya.",
+    "evidence: kutipan persis 2-15 kata dari teks elemen di dalam rentang topik itu yang membahas konsep pada nama tersebut. Salin apa adanya tanpa mengubah kata.",
+    "Setiap nama dengan found = true adalah tepat satu topik. Jangan memecah, menggabungkan, mengganti nama, atau menambah topik di luar daftar.",
+    "Urutan topik mengikuti urutan elemen, karena urutan daftar bisa berbeda dengan urutan materi.",
     "Tentukan bagian materi yang paling sesuai untuk setiap nama. Aturan pembagian topik di bawah hanya dipakai untuk menentukan batas antar-nama; elemen yang tidak jelas termasuk nama mana pun ikut topik di dekatnya.",
     *TOPIC_RULES,
     "name: tulis persis seperti di daftar.",
@@ -170,8 +184,8 @@ def prompt_manual(elements, start, end, names):
     items = [f"{n}. {name}" for n, name in enumerate(names, 1)]
     rules = [r.format(start=start, end=end) for r in RANGE_RULES] + [f"{n}. {r}" for n, r in enumerate(MANUAL_RULES, 3)]
     return "\n".join([INTRO, "", "Dosen menetapkan daftar topik berikut untuk materi ini:", *items, "",
-                      f"Tugas: tentukan rentang elemen [{start}] sampai [{end}] untuk setiap topik di daftar tersebut.", "Aturan:", *rules,
-                      "", JSON_FORMAT, "", "ELEMEN", element_lines(elements, start, end)])
+                      f"Tugas: periksa apakah setiap topik di daftar tersebut dibahas pada elemen, lalu tentukan rentang elemen [{start}] sampai [{end}] untuk topik yang dibahas.", "Aturan:", *rules,
+                      "", MANUAL_JSON_FORMAT, "", "ELEMEN", element_lines(elements, start, end)])
 
 
 class SegmentationError(RuntimeError):
@@ -183,14 +197,18 @@ def require_topics(result):
         raise ValueError("daftar topik kosong")
 
 
-def llm_segment(elements, build_prompt, extra=None):
+def llm_segment(elements, build_prompt, extra=None, schema=TopicList, keep=None):
     ranges = []
     for window, start in enumerate(range(0, len(elements), LLM_WINDOW_ELEMENTS), 1):
         end = min(start + LLM_WINDOW_ELEMENTS, len(elements)) - 1
-        topics = llm.generate_json(build_prompt(elements, start, end, extra), TopicList, check=require_topics).topics
-        for n, topic in enumerate(topics):
+        topics = llm.generate_json(build_prompt(elements, start, end, extra), schema, check=require_topics).topics
+        kept = []
+        for topic in topics:
             item = {"name": topic.name.strip(), "description": topic.description.strip(),
                     "start": max(start, min(topic.start, end)), "end": max(start, min(topic.end, end))}
+            if keep is None or keep(topic, item):
+                kept.append(item)
+        for n, item in enumerate(kept):
             if n == 0 and ranges and ranges[-1]["name"].lower() == item["name"].lower():
                 ranges[-1]["end"] = item["end"]
             else:
@@ -208,10 +226,23 @@ def segment_full_llm(elements, structure):
     return llm_segment(elements, prompt_full_llm)
 
 
+def words_of(text):
+    return re.findall(r"\w+", text.lower())
+
+
+def evidence_found(elements, topic, item):
+    quote = words_of(topic.evidence)
+    if not topic.found or len(quote) < EVIDENCE_MIN_WORDS:
+        return False
+    present = set(words_of(" ".join(e["text"] for e in elements[item["start"]:item["end"] + 1])))
+    return sum(word in present for word in quote) / len(quote) >= EVIDENCE_MIN_COVERAGE
+
+
 def segment_manual(elements, names):
     canonical = {name.strip().lower(): name.strip() for name in names}
     ranges = []
-    for item in llm_segment(elements, prompt_manual, [name.strip() for name in names]):
+    keep = lambda topic, item: evidence_found(elements, topic, item)
+    for item in llm_segment(elements, prompt_manual, [name.strip() for name in names], ManualTopicList, keep):
         name = canonical.get(item["name"].lower())
         if name is None:
             continue
@@ -219,7 +250,8 @@ def segment_manual(elements, names):
             ranges[-1]["end"] = max(ranges[-1]["end"], item["end"])
         else:
             ranges.append(dict(item, name=name))
-    return ranges
+    found = {r["name"] for r in ranges}
+    return ranges, [name.strip() for name in names if name.strip() not in found]
 
 
 SEGMENTERS = {"numbering": segment_numbering, "overview": segment_overview, "full_llm": segment_full_llm}
@@ -238,7 +270,8 @@ def segment(clean, manual_topics=None):
         raise SegmentationError("materi tidak memiliki elemen setelah pre-processing")
     if manual_topics:
         try:
-            return finish("manual", elements, segment_manual(elements, manual_topics))
+            ranges, skipped = segment_manual(elements, manual_topics)
+            return dict(finish("manual", elements, ranges), skipped=skipped)
         except llm.LLMError as exc:
             raise SegmentationError(f"manual: {exc}") from exc
     structure = detect_structure(clean)

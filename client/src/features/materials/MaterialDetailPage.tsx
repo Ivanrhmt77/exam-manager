@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router"
-import { ArrowLeft, Download, Loader2, Pencil, RotateCw, Trash2 } from "lucide-react"
+import { ArrowLeft, Download, ListRestart, Loader2, Pencil, RotateCw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
@@ -14,8 +14,12 @@ import { useCourse } from "@/features/lecturer/CourseLayout"
 import { materialsApi } from "@/features/materials/api"
 import EditMaterialModal from "@/features/materials/EditMaterialModal"
 import MaterialPreview from "@/features/materials/MaterialPreview"
+import MaterialTopics from "@/features/materials/MaterialTopics"
 import MaterialStatusBadge from "@/features/materials/MaterialStatusBadge"
+import ReorganizeTopicsModal from "@/features/materials/ReorganizeTopicsModal"
+import { topicsApi } from "@/features/topics/api"
 import {
+  SEGMENTATION_MODE_LABELS,
   formatDateTime,
   formatFileSize,
   isProcessing,
@@ -33,7 +37,7 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function StatusMessage({ material }: { material: Material }) {
+function StatusMessage({ material, justProcessed }: { material: Material; justProcessed: boolean }) {
   if (material.status === "failed") {
     return (
       <Alert variant="error">
@@ -45,7 +49,16 @@ function StatusMessage({ material }: { material: Material }) {
   if (isProcessing(material.status)) {
     return <Alert variant="info">Materi sedang diproses. Halaman ini diperbarui otomatis.</Alert>
   }
-  return <Alert variant="success">Teks materi berhasil diekstrak.</Alert>
+  if (material.warning) {
+    return (
+      <Alert variant="warning">
+        <p className="type-label-md">Materi siap dengan peringatan</p>
+        <p className="mt-0.5">{material.warning}</p>
+      </Alert>
+    )
+  }
+  if (!justProcessed) return null
+  return <Alert variant="success">Materi berhasil diproses menjadi topik.</Alert>
 }
 
 export default function MaterialDetailPage() {
@@ -58,8 +71,23 @@ export default function MaterialDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [reprocessing, setReprocessing] = useState(false)
   const [downloading, setDownloading] = useState(false)
+  const [reorganizing, setReorganizing] = useState(false)
   const material = data
   const processing = material ? isProcessing(material.status) : false
+  const ready = material?.status === "ready"
+  const [watchedId, setWatchedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (processing) setWatchedId(materialId)
+  }, [processing, materialId])
+  const structure = useAsync(
+    () =>
+      ready
+        ? Promise.all([materialsApi.topics(materialId), topicsApi.list(course.id)])
+        : Promise.resolve(null),
+    [materialId, course.id, ready, material?.processed_at],
+  )
+  const [parts, topics] = structure.data ?? [null, null]
 
   usePolling(processing, reload)
 
@@ -129,6 +157,10 @@ export default function MaterialDetailPage() {
                     <Pencil aria-hidden="true" />
                     Ubah
                   </Button>
+                  <Button variant="outline" onClick={() => setReorganizing(true)} disabled={processing || (ready && !parts)}>
+                    <ListRestart aria-hidden="true" />
+                    Atur ulang topik
+                  </Button>
                   <Button variant="outline" onClick={reprocess} disabled={processing || reprocessing}>
                     {reprocessing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RotateCw aria-hidden="true" />}
                     Proses ulang
@@ -145,7 +177,7 @@ export default function MaterialDetailPage() {
                 </>
               }
             />
-            <StatusMessage material={material} />
+            <StatusMessage material={material} justProcessed={watchedId === material.id} />
             <Panel className="p-5">
               <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 <Info label="Status">
@@ -156,11 +188,39 @@ export default function MaterialDetailPage() {
                   <span className="uppercase">{material.file_type}</span> · {formatFileSize(material.file_size_bytes)}
                 </Info>
                 <Info label="Diunggah">{formatDateTime(material.created_at)}</Info>
+                <Info label="Pembagian topik">
+                  {material.segmentation_mode
+                    ? SEGMENTATION_MODE_LABELS[material.segmentation_mode]
+                    : material.manual_topics
+                      ? "Manual (daftar topik dosen)"
+                      : "Otomatis"}
+                </Info>
                 <Info label="Selesai diproses">{material.processed_at ? formatDateTime(material.processed_at) : "—"}</Info>
                 <Info label="Deskripsi">{material.description ?? "—"}</Info>
               </dl>
             </Panel>
+            <MaterialTopics
+              material={material}
+              courseId={course.id}
+              parts={parts}
+              topics={topics ?? []}
+              error={structure.error}
+              loading={structure.loading}
+              onRetry={structure.reload}
+              onChanged={structure.reload}
+            />
             <MaterialPreview material={material} />
+            <ReorganizeTopicsModal
+              open={reorganizing}
+              material={material}
+              parts={parts ?? []}
+              onClose={() => setReorganizing(false)}
+              onDone={() => {
+                setReorganizing(false)
+                toast("Topik materi sedang diatur ulang.")
+                reload()
+              }}
+            />
           </>
         )
       )}
@@ -178,7 +238,8 @@ export default function MaterialDetailPage() {
         title="Hapus materi"
         description={
           <>
-            Materi <strong>{material?.title}</strong> dan file aslinya akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.
+            Materi <strong>{material?.title}</strong>, file aslinya, serta chunk-nya akan dihapus permanen. Topiknya
+            tetap ada dan dapat dihapus di halaman Topik. Tindakan ini tidak dapat dibatalkan.
           </>
         }
         confirmLabel="Hapus"

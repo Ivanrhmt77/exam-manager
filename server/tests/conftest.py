@@ -11,10 +11,12 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
+from app import llm
 from app.config import settings
 from app.database import get_db
 from app.main import app
 from app.materials import pipeline
+from app.materials.figures import FigureList
 from app.security import create_access_token, hash_password
 from app.users.models import User, UserRole
 
@@ -76,8 +78,37 @@ def db(engine):
     connection.close()
 
 
+class LLMStub:
+    def __init__(self):
+        self.calls = []
+        self.topics = [{"name": "Materi", "description": "Isi materi.", "start": 0, "end": 10**6}]
+        self.figures = []
+        self.error = None
+        self.figure_error = None
+
+    def __call__(self, prompt, schema, *, parts=None, temperature=0.0, check=None):
+        self.calls.append((schema.__name__, prompt))
+        if self.error is not None:
+            raise self.error
+        if schema is FigureList:
+            if self.figure_error is not None:
+                raise self.figure_error
+            return FigureList(figures=self.figures)
+        result = schema.model_validate({"topics": self.topics})
+        if check is not None:
+            check(result)
+        return result
+
+
 @pytest.fixture
-def client(db, monkeypatch, tmp_path):
+def llm_stub(monkeypatch):
+    stub = LLMStub()
+    monkeypatch.setattr(llm, "generate_json", stub)
+    return stub
+
+
+@pytest.fixture
+def client(db, monkeypatch, tmp_path, llm_stub):
     monkeypatch.setattr(settings, "STORAGE_DIR", tmp_path / "storage")
     monkeypatch.setattr(db, "close", lambda: None)
     monkeypatch.setattr(pipeline, "SessionLocal", lambda: db)

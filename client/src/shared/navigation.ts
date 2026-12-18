@@ -5,6 +5,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Library,
+  Tags,
   UserRound,
   Users,
   type LucideIcon,
@@ -71,7 +72,10 @@ export function courseNavigation(courseId: string): NavGroup[] {
     { items: [{ label: "Mata Kuliah Saya", to: "/courses", icon: ArrowLeft, end: true }] },
     {
       label: "Mata Kuliah",
-      items: [{ label: "Materi", to: `/courses/${courseId}/materials`, icon: FileText }],
+      items: [
+        { label: "Materi", to: `/courses/${courseId}/materials`, icon: FileText },
+        { label: "Topik", to: `/courses/${courseId}/topics`, icon: Tags },
+      ],
     },
   ]
 }

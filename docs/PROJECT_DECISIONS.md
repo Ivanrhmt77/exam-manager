@@ -46,6 +46,11 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-34 | Kolom `material_segments.heading` dihapus; peringatan pemrosesan materi disimpan di `materials.warning` dan ditampilkan ke dosen |
 | D-35 | Kolom, nilai enum, dan variabel konfigurasi dibuat di milestone yang memakainya; `materials` di M4 tanpa kolom segmentasi/peringatan |
 | D-36 | Detail materi menampilkan pratinjau file asli per halaman dan tombol unduh; DOCX/PPTX/TXT dikonversi ke PDF dengan LibreOffice di container `api` |
+| D-37 | Mode manual memeriksa relevansi setiap nama topik (`found` + kutipan bukti, prompt `seg-manual-v2`); nama tanpa bukti dilewati dan dilaporkan sebagai peringatan materi. Segmen dipindahkan lewat tombol Pindahkan (modal), bukan dropdown. Diubah oleh D-38 |
+| D-38 | Segmen dan topik disatukan di UI: hanya istilah "Topik"; `material_segments.topic_id` NOT NULL ON DELETE CASCADE (hapus topik ikut menghapus bagian materi dan chunk-nya, tanpa "Belum terklasifikasi"); hapus topik massal dan hapus topik tanpa materi. Diubah oleh D-39 |
+| D-39 | Topik hanya lahir dari materi (tanpa Tambah topik); aksi topik sama di halaman Topik dan detail materi (Ubah, Gabungkan dengan pilihan nama, Pisahkan); Ganti topik per bagian dihapus; mode Pilih untuk hapus massal; isi chunk dapat dilihat di halaman Topik. Diubah oleh D-40 |
+| D-40 | Gabung topik mencatat riwayat: topik asal disembunyikan (`topics.merged_into_topic_id`), bukan dihapus; Pisahkan mengembalikan topik yang pernah digabung (menggantikan pisah per materi) |
+| D-41 | Hapus materi massal lewat mode Pilih di halaman Materi; pesan sukses pemrosesan hanya tampil sekali setelah pemrosesan yang diamati di halaman selesai |
 
 ## 2. Keputusan
 
@@ -289,6 +294,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
   - Mode manual tetap memakai satu panggilan LLM per materi.
   - Pemetaan nama buatan dosen belum diuji di PoC-1 (daftar uji selalu diambil dari materi); nama yang berbeda dari istilah di materi dapat salah dipetakan. Diuji pada tes M5 dan evaluasi M9.
   - Segmentasi otomatis tetap menjadi inti penelitian; materi bermode `manual` dipisahkan pada data evaluasi segmentasi.
+- **Diubah oleh D-37:** rincian "nama yang tidak ditemukan di materi dilewati" kini ditegakkan dengan pemeriksaan `found` + kutipan bukti; nama yang dilewati ditampilkan sebagai peringatan materi.
 
 ### D-31 — Soal tetap ada bila materi dihapus atau topik diatur ulang
 
@@ -375,6 +381,67 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** Aturan D-33 (simpan hanya yang dipakai). Kegagalan deskripsi gambar biasanya karena kuota atau server provider sibuk dan dapat diperbaiki dosen sendiri dengan Proses ulang; tanpa pemberitahuan, soal yang dihasilkan diam-diam kehilangan informasi gambar.
 - **Alternatif:** mengisi `heading` dari judul awal segmen dan menampilkannya; peringatan hanya di log server (dosen tidak tahu).
 - **Konsekuensi:** Migration M5 menambah `materials.warning` (semula M4, diubah oleh D-35) dan membuat `material_segments` tanpa `heading`. Catatan fallback segmentasi (`notes`) dan perbaikan rentang (`repairs`) tidak disimpan; mode yang dipakai tetap tercatat di `segmentation_mode`.
+
+### D-37 — Pemeriksaan relevansi nama topik manual; pindah segmen lewat modal
+
+- **Keputusan (2026-12-18, disetujui pengguna saat uji UI M5):**
+  1. Pada mode manual (D-30), LLM mengembalikan untuk setiap nama di daftar: `found` (konsep nama itu dibahas di materi atau tidak, boleh dengan istilah/bahasa lain) dan `evidence` (kutipan 2–15 kata dari teks di rentang topik itu). Prompt `seg-manual-v2` menggantikan `seg-manual-v1`.
+  2. Server membuang nama bila `found = false` atau kutipannya tidak didukung teks rentangnya: minimal 2 kata dan ≥ 80 % kata kutipan ada di teks elemen rentang tersebut (`EVIDENCE_MIN_WORDS`, `EVIDENCE_MIN_COVERAGE` di `segment.py`). Rentangnya digabung ke topik di dekatnya oleh validasi rentang.
+  3. Nama yang dibuang dicatat di `materials.warning` ("Nama topik tidak ditemukan di materi sehingga dilewati: …"); bila semua nama dibuang, materi `failed` dengan pesan yang meminta dosen memeriksa daftar.
+  4. Di detail materi dan halaman Topik, topik segmen ditampilkan sebagai teks; memindahkan segmen lewat tombol **Pindahkan** yang membuka modal pilih topik tujuan. Detail materi menampilkan "juga di N materi lain" bila topik segmen juga dipakai materi lain (tautan ke halaman Topik).
+- **Alasan:** Pada uji UI, nama acak ("iehvjofiahifohea", "Resep Rendang Padang") tetap dipetakan ke materi walaupun prompt `seg-manual-v1` meminta nama yang tidak ditemukan dilewati; LLM selalu membagi seluruh materi ke semua nama. Topik seperti itu akan dipakai retrieval generasi soal (M7). Kutipan persis terlalu ketat: LLM kadang membuang sisipan kecil saat mengutip ("(atau diwakili)"), sehingga dipakai cakupan kata. Dropdown di setiap baris segmen membuat tampilan ramai dan mendorong perubahan yang tidak disengaja.
+- **Uji (Gemini, `--no-figures`):** CT101 campuran 2 nama valid + 2 acak → 2 topik, 2 dilewati; CT101 semua acak → gagal; CT101 4 nama Indonesia untuk materi berbahasa Inggris → 4/4; PraktikumAngka 5 nama parafrase → 5/5; Clustering 3 valid + 1 tak relevan → 3, 1 dilewati; CT101 nama satu bidang yang tidak dibahas ("Basis Data Relasional", "Protokol TCP/IP") → dilewati; PHP Dasar "Struktur Kontrol" (tidak dibahas) + nama acak → keduanya dilewati.
+- **Alternatif:** panggilan LLM terpisah untuk menilai relevansi setiap topik (lebih mahal, +1 panggilan per materi); hanya teks bantuan di form (tidak mencegah topik salah); mempertahankan dropdown per segmen.
+- **Diubah oleh D-38:** tombol Pindahkan menjadi **Ganti topik**; pilihan "Belum terklasifikasi" dihapus.
+- **Konsekuensi:** `materials.warning` kini juga memuat nama topik yang dilewati (memperluas D-34). Nama yang dibahas materi tetapi kutipannya dikarang LLM dapat ikut dibuang; dosen melihatnya di peringatan dan dapat mengatur ulang topik. Nama acak yang tetap dinilai `found = true` dengan kutipan nyata dari rentangnya tidak tertangkap (belum teramati). Jendela 300 elemen: nama dianggap ditemukan bila ditemukan di salah satu jendela.
+
+### D-38 — Topik dan segmen disatukan; hapus topik massal
+
+- **Keputusan (2026-12-18, disetujui pengguna saat uji UI M5):**
+  1. UI hanya memakai istilah **Topik**. Bagian materi (`material_segments`) tetap ada di basis data sebagai penghubung materi–topik, tetapi tidak ditampilkan sebagai "segmen". Topik dengan nama sama dari beberapa materi (atau hasil gabung) adalah satu topik yang tercantum di semua materi itu.
+  2. `material_segments.topic_id` menjadi **NOT NULL** dengan FK **ON DELETE CASCADE**. Menghapus topik ikut menghapus bagian materi bertopik itu beserta chunk-nya; tidak ada lagi status "Belum terklasifikasi". File dan `elements.json` materi tidak berubah; dosen memakai Atur ulang topik untuk membuat topiknya kembali.
+  3. Detail materi: panel **Topik** (urutan sesuai isi materi, rentang halaman, jumlah chunk, isi chunk, "Juga di N materi lain", tombol **Ganti topik** ke topik lain yang sudah ada). `PATCH /segments/{id}` mewajibkan `topic_id`. *(Diganti D-39.)*
+  4. Halaman Topik: daftar materi per topik; kotak centang per topik + Pilih semua; **Hapus terpilih (n)** dan **Hapus topik tanpa materi (n)** lewat `POST /courses/{id}/topics/bulk-delete` (`{topic_ids}`, maks. 500; semua harus milik dosen di mata kuliah itu, bila ada yang tidak → 404 dan tidak ada yang dihapus). Konfirmasi menyebut jumlah materi terdampak.
+- **Alasan:** Pada uji UI, perbedaan "segmen" dan "topik" membingungkan; dosen berpikir dalam topik per materi. Bagian materi tanpa topik tidak berguna untuk retrieval (berbasis topik, D-33) dan hanya menambah status yang harus dijelaskan. Topik kosong menumpuk setelah atur ulang topik sehingga perlu dibersihkan sekaligus.
+- **Alternatif:** mempertahankan SET NULL + "Belum terklasifikasi"; menolak hapus topik yang masih dipakai (409); memindahkan `topic_id` langsung ke chunk (skema lebih besar, koreksi lebih mahal).
+- **Konsekuensi:** Migration `9e4b1c7a2f08` (M5): hapus segmen bertopik NULL, FK CASCADE, NOT NULL. Menghapus topik kini destruktif bagi chunk; teks konfirmasi menjelaskannya. Pada M7, penghapusan topik yang dipakai generasi `pending`/`processing` perlu ditolak seperti hapus materi (D-31). Daftar topik `GET /courses/{id}/topics` mengembalikan array topik dengan `materials` (per materi: judul, jumlah chunk, rentang halaman).
+
+### D-39 — Topik hanya dari materi; aksi topik seragam; pisahkan topik
+
+- **Keputusan (2026-12-18, disetujui pengguna saat uji UI M5):**
+  1. **Tanpa Tambah topik.** Topik hanya dibuat oleh pemrosesan materi (otomatis atau manual) dan oleh Pisahkan. `POST /courses/{id}/topics` dihapus.
+  2. **Aksi seragam.** Halaman Topik dan panel Topik di detail materi memakai tombol yang sama: **Ubah** (nama + deskripsi), **Gabungkan**, **Pisahkan**; Hapus hanya di halaman Topik. Tombol Ganti topik per bagian materi dan `PATCH /segments/{id}` dihapus (memindahkan satu materi ke topik lain = Pisahkan lalu Gabungkan).
+  3. **Gabungkan dengan pilihan nama:** nama topik tujuan, nama topik asal, atau nama baru. `POST /topics/{id}/merge` menerima `name` opsional; topik asal dihapus lebih dahulu sehingga namanya dapat dipakai; nama yang dipakai topik lain → 409 tanpa perubahan.
+  4. *(Diganti D-40.)* **Pisahkan:** dari topik yang ada di ≥ 2 materi, dosen memilih materi yang dikeluarkan dan memberi nama topik baru. `POST /topics/{id}/split` (`{material_ids, name}` → 201 topik baru): semua bagian materi terpilih pada topik itu pindah ke topik baru. Materi di luar topik → 422; memilih semua materi → 422; nama terpakai → 409. Dari detail materi, materi tersebut sudah tercentang.
+  5. **Mode Pilih** di halaman Topik: kotak centang baru tampil setelah tombol **Pilih** ditekan (bilah berisi Pilih semua, jumlah dipilih, Hapus terpilih, Batal); Hapus topik tanpa materi tetap di bilah biasa.
+  6. **Isi chunk di halaman Topik:** tiap materi pada topik yang dibuka punya tombol Lihat isi; data dari `GET /topics/{id}/chunks` (chunk dikelompokkan per materi, urut materi → posisi bagian → posisi chunk), dimuat saat topik dibuka.
+- **Alasan:** Uji UI: topik kosong buatan tangan tidak punya isi untuk generasi; nama "Ganti topik" di detail materi tidak konsisten dengan aksi di halaman Topik; dosen perlu memisahkan topik yang tergabung otomatis karena namanya sama tetapi isinya berbeda; kotak centang yang selalu tampil membuat kartu ramai.
+- **Alternatif:** mempertahankan Tambah topik dan Ganti topik per bagian; Pisahkan per bagian (bukan per materi); memuat isi chunk di daftar topik (respons besar).
+- **Konsekuensi:** TOP-2 tidak lagi memuat "tambah topik"; TOP-3 mencakup gabung dengan pilihan nama dan pisahkan. Tanpa perubahan skema. Bila satu materi memuat topik yang sama di dua bagian, Pisahkan memindahkan keduanya.
+
+### D-40 — Riwayat gabung topik; Pisahkan = batalkan gabung
+
+- **Keputusan (2026-12-18, disetujui pengguna saat uji UI M5):**
+  1. Kolom baru `topics.merged_into_topic_id` (`uuid`, NULL, FK → `topics.id` ON DELETE CASCADE, CHECK ≠ `id`). Gabung A ke B: A tidak dihapus, `A.merged_into_topic_id = B`; bagian materi A tetap menunjuk A. Topik yang pernah digabung ke A ikut dipindah ke B (riwayat satu tingkat, tanpa rantai). Nama hasil gabung (D-39) diterapkan ke B setelah A disembunyikan.
+  2. Topik aktif = `merged_into_topic_id IS NULL`. Daftar topik, endpoint ubah/hapus/gabung, dan pilihan topik hanya memakai topik aktif; topik tersembunyi → 404. Bagian materi dan chunk dihitung ke topik efektif `coalesce(merged_into_topic_id, id)`, termasuk di detail materi dan `GET /topics/{id}/chunks`.
+  3. Unique nama menjadi parsial: `(course_id, created_by_user_id, lower(name)) WHERE merged_into_topic_id IS NULL`, sehingga topik gabungan boleh memakai nama topik asal.
+  4. **Pisahkan** = batalkan gabung: `POST /topics/{id}/split` (`{merged_topic_id, name}`) mengembalikan satu topik tersembunyi milik topik itu menjadi aktif dengan nama (terisi nama aslinya, dapat diubah; nama terpakai → 409). Bagian materinya ikut kembali karena memang tidak pernah dipindah. Pisah per materi (D-39 butir 4) dihapus.
+  5. `GET /courses/{id}/topics` menambah `merged` per topik (`id`, `name`, judul materi). UI: badge "Gabungan N segmen", tombol Pisahkan aktif hanya untuk topik gabungan; modal memilih satu topik asal lalu nama.
+  6. Pemrosesan materi: nama topik dicocokkan dengan semua topik dosen (aktif lebih dahulu, lalu tersembunyi). Materi baru yang menyebut nama topik yang sudah digabung masuk ke topik asal itu sehingga otomatis tampil di topik gabungan.
+  7. Hapus topik gabungan menghapus topik tersembunyinya (CASCADE) beserta bagian materi dan chunk-nya (D-38).
+- **Alasan:** Pengguna ingin topik mencatat dari berapa topik ia terbentuk dan dapat membatalkan gabung yang keliru tanpa memilih materi satu per satu. Tidak memindahkan `material_segments.topic_id` saat gabung membuat pembatalan tepat dan murah.
+- **Alternatif:** tabel riwayat gabung terpisah; memindahkan bagian materi lalu menyimpan `original_topic_id` di `material_segments`; pisah per materi (D-39).
+- **Konsekuensi:** Migration `c3a8e5d1b7f4` (M5). Retrieval M7 harus memperluas `topic_ids` dengan topik yang digabung ke dalamnya (`WHERE coalesce(t.merged_into_topic_id, t.id) = ANY(:topic_ids)`); soal bank (M6) dan generasi menyimpan `topic_id` topik aktif. Bila topik gabungan sudah memakai nama topik asal, Pisahkan meminta nama lain.
+
+### D-41 — Hapus materi massal; pesan sukses sekali tampil
+
+- **Keputusan (2026-12-18, disetujui pengguna saat uji UI M5):**
+  1. Halaman Materi mendapat tombol **Pilih** seperti halaman Topik: kotak centang per baris (materi yang sedang diproses tidak dapat dipilih), Pilih semua, **Hapus terpilih (n)**, Batal. `POST /courses/{id}/materials/bulk-delete` (`{material_ids}` 1–500 → `{deleted}`): semua harus milik dosen di mata kuliah itu (404) dan tidak sedang diproses (409); bila ada yang gagal, tidak ada yang dihapus. Folder file materi dihapus setelah commit.
+  2. Detail materi menampilkan "Materi berhasil diproses menjadi topik." hanya bila halaman itu sempat melihat materi dalam status pemrosesan (unggah, proses ulang, atau atur ulang topik) lalu selesai. Setelah halaman ditinggalkan, pesan tidak tampil lagi. Pesan gagal dan peringatan tetap tampil selama kondisinya ada.
+  3. Topik hasil gabungan menampilkan badge "Gabungan N segmen" (N = jumlah topik asal + topik itu sendiri); pilihan topik tujuan di modal Gabungkan dapat dicari.
+- **Alasan:** Uji UI: menghapus banyak materi uji satu per satu lambat; pesan sukses yang selalu tampil tidak memberi informasi baru.
+- **Alternatif:** pesan sukses lewat toast; menyimpan status "sudah dilihat" di server.
+- **Konsekuensi:** Pada M7, hapus massal juga harus ditolak bila salah satu materi dipakai generasi berjalan (D-31).
 
 ## 3. Asumsi yang belum dikonfirmasi
 

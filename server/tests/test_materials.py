@@ -2,18 +2,25 @@ import json
 
 import pytest
 
-from app import storage
+from app import llm, storage
 from app.academic.models import Course, CourseCategory, CourseDeliveryType, UserCourse
 from app.config import settings
 from app.materials import pipeline
-from app.materials.models import Material, MaterialStatus
+from app.materials.figures import Figure
+from app.materials.models import Material, MaterialChunk, MaterialSegment, MaterialStatus
+from app.topics.models import Topic
 from app.users.models import UserRole
 from conftest import FAKE_PREVIEW
 from material_docs import make_docx, make_pdf, make_pptx
 
+SECTIONS = [
+    ("1. Pendahuluan", "Basis data adalah kumpulan data yang saling berhubungan dan disimpan secara terstruktur."),
+    ("2. Model Relasional", "Model relasional menyimpan data dalam tabel yang terdiri atas baris dan kolom."),
+    ("3. Normalisasi", "Normalisasi mengurangi redundansi data dengan memecah tabel menjadi beberapa tabel."),
+]
 PAGES = [
-    [("1. Pendahuluan", 20, 760, True), ("Basis data adalah kumpulan data yang terstruktur.", 12, 720, False)],
-    [("2. Model Relasional", 20, 760, True), ("Model relasional memakai tabel.", 12, 720, False)],
+    [(title, 20, 760, True)] + [(f"{body} Kalimat {n}.", 12, 720 - 20 * n, False) for n in range(4)]
+    for title, body in SECTIONS
 ]
 
 
@@ -77,10 +84,21 @@ def test_upload_pdf_extracts_and_becomes_ready(client, db, course, headers, pdf_
     assert detail["status"] == "ready"
     assert detail["error_message"] is None
     assert detail["processed_at"] is not None
+    assert detail["segmentation_mode"] == "numbering"
+    assert detail["warning"] is None
     elements = json.loads(material_path(body, "elements.json").read_text(encoding="utf-8"))
     assert elements["format"] == "pdf"
-    assert elements["n_pages"] == 2
+    assert elements["n_pages"] == 3
     assert "1. Pendahuluan" in [e["text"] for e in elements["elements"]]
+
+    segments = client.get(f"/api/v1/materials/{body['id']}/segments", headers=headers).json()
+    assert [(s["position"], s["topic"]["name"]) for s in segments] == [
+        (1, "Pendahuluan"), (2, "Model Relasional"), (3, "Normalisasi")]
+    assert [(s["start_page"], s["end_page"]) for s in segments] == [(1, 1), (2, 2), (3, 3)]
+    for segment in segments:
+        assert [c["position"] for c in segment["chunks"]] == list(range(1, len(segment["chunks"]) + 1))
+        assert segment["chunks"][0]["token_count"] > 0
+    assert "Model relasional menyimpan data" in segments[1]["chunks"][0]["content"]
 
 
 @pytest.mark.parametrize("kind", ["docx", "pptx", "txt"])
@@ -242,7 +260,42 @@ def test_reprocess_failed_material(client, db, course, headers, monkeypatch):
     assert detail["error_message"] is None
 
 
-@pytest.mark.parametrize("state", [MaterialStatus.PENDING, MaterialStatus.EXTRACTING])
+
+def test_bulk_delete_materials(client, db, course, headers):
+    bodies = [upload(client, course, headers, name=f"{n}.txt", data=b"Isi materi").json() for n in "abc"]
+    url = f"/api/v1/courses/{course.id}/materials"
+    folders = [storage.material_dir(b["course_id"], b["id"]) for b in bodies]
+    res = client.post(f"{url}/bulk-delete", headers=headers, json={"material_ids": [bodies[0]["id"], bodies[1]["id"]]})
+    assert res.status_code == 200
+    assert res.json() == {"deleted": 2}
+    assert [m["id"] for m in client.get(url, headers=headers).json()] == [bodies[2]["id"]]
+    assert [f.exists() for f in folders] == [False, False, True]
+    assert client.post(f"{url}/bulk-delete", headers=headers, json={"material_ids": []}).status_code == 422
+
+
+def test_bulk_delete_materials_is_all_or_nothing(client, db, auth, make_user, course, headers):
+    mine = upload(client, course, headers, name="a.txt", data=b"Isi materi").json()
+    busy = upload(client, course, headers, name="b.txt", data=b"Isi materi").json()
+    colleague = make_user(UserRole.LECTURER)
+    db.add(UserCourse(user_id=colleague.id, course_id=course.id))
+    db.flush()
+    foreign = upload(client, course, auth(colleague), name="c.txt", data=b"Isi materi").json()
+    url = f"/api/v1/courses/{course.id}/materials/bulk-delete"
+    res = client.post(url, headers=headers, json={"material_ids": [mine["id"], foreign["id"]]})
+    assert res.status_code == 404
+    db.get(Material, busy["id"]).status = MaterialStatus.CHUNKING
+    db.flush()
+    res = client.post(url, headers=headers, json={"material_ids": [mine["id"], busy["id"]]})
+    assert res.status_code == 409
+    assert res.json()["detail"] == "Material is still being processed"
+    assert db.get(Material, mine["id"]) is not None
+    assert storage.material_dir(mine["course_id"], mine["id"]).exists()
+
+
+@pytest.mark.parametrize(
+    "state",
+    [MaterialStatus.PENDING, MaterialStatus.EXTRACTING, MaterialStatus.SEGMENTING, MaterialStatus.CHUNKING],
+)
 def test_processing_material_cannot_be_deleted_or_reprocessed(client, db, course, headers, state):
     body = upload(client, course, headers, name="m.txt", data=b"Isi materi").json()
     material = db.get(Material, body["id"])
@@ -273,6 +326,8 @@ def test_startup_marks_interrupted_materials_failed(client, db, course, lecturer
     db.expire_all()
     assert rows[MaterialStatus.PENDING].status == MaterialStatus.FAILED
     assert rows[MaterialStatus.EXTRACTING].status == MaterialStatus.FAILED
+    assert rows[MaterialStatus.SEGMENTING].status == MaterialStatus.FAILED
+    assert rows[MaterialStatus.CHUNKING].status == MaterialStatus.FAILED
     assert rows[MaterialStatus.PENDING].error_message == pipeline.INTERRUPTED
     assert rows[MaterialStatus.READY].status == MaterialStatus.READY
     assert rows[MaterialStatus.FAILED].error_message is None
@@ -329,3 +384,176 @@ def test_course_and_owner_with_materials_cannot_be_deleted(
     res = client.delete(f"/api/v1/users/{lecturer.id}", headers=admin_headers)
     assert res.status_code == 409
     assert res.json()["detail"] == "User still owns data and cannot be deleted"
+
+
+def found(name, start, end, evidence):
+    return {"name": name, "description": "d", "start": start, "end": end, "found": True, "evidence": evidence}
+
+
+def detail_of(client, db, body, headers):
+    db.expire_all()
+    return client.get(f"/api/v1/materials/{body['id']}", headers=headers).json()
+
+
+def segments_of(client, body, headers):
+    return client.get(f"/api/v1/materials/{body['id']}/segments", headers=headers).json()
+
+
+def topic_names(client, body, headers):
+    return [s["topic"]["name"] if s["topic"] else None for s in segments_of(client, body, headers)]
+
+
+def test_manual_topics_are_mapped_by_llm(client, db, course, headers, pdf_bytes, llm_stub):
+    llm_stub.topics = [
+        found("pendahuluan", 0, 1, "Basis data adalah kumpulan data"),
+        found("Relasi dan Normalisasi", 2, 5, "Normalisasi mengurangi redundansi data"),
+        found("Di Luar Daftar", 6, 7, "Basis data adalah kumpulan data"),
+        {"name": "Indeks", "found": False, "evidence": "", "description": "", "start": -1, "end": -1},
+    ]
+    res = upload(
+        client, course, headers, data=pdf_bytes,
+        manual_topics=["  Pendahuluan ", "Relasi dan Normalisasi", "Indeks"],
+    )
+    assert res.status_code == 202
+    assert res.json()["manual_topics"] == ["Pendahuluan", "Relasi dan Normalisasi", "Indeks"]
+    detail = detail_of(client, db, res.json(), headers)
+    assert detail["status"] == "ready"
+    assert detail["segmentation_mode"] == "manual"
+    assert topic_names(client, res.json(), headers) == ["Pendahuluan", "Relasi dan Normalisasi"]
+    assert detail["warning"] == "Nama topik tidak ditemukan di materi sehingga dilewati: Indeks."
+    prompt = llm_stub.calls[0][1]
+    assert "1. Pendahuluan\n2. Relasi dan Normalisasi\n3. Indeks" in prompt
+
+
+@pytest.mark.parametrize(
+    ("names", "detail"),
+    [
+        (["Pendahuluan", "  "], "Topic names must not be blank"),
+        ([""], "Topic names must not be blank"),
+        (["Normalisasi", "normalisasi "], "Topic names must be unique"),
+        (["x" * 256], "Topic name is too long"),
+    ],
+)
+def test_manual_topics_are_validated_on_upload(client, db, course, headers, pdf_bytes, names, detail):
+    res = upload(client, course, headers, data=pdf_bytes, manual_topics=names)
+    assert res.status_code == 422
+    assert res.json()["detail"] == detail
+    assert db.query(Material).count() == 0
+
+
+def test_manual_topics_not_found_fail_with_message(client, db, course, headers, pdf_bytes, llm_stub):
+    llm_stub.topics = [{"name": "Indeks", "found": False, "evidence": "", "description": "", "start": -1, "end": -1}]
+    body = upload(client, course, headers, data=pdf_bytes, manual_topics=["Indeks"]).json()
+    detail = detail_of(client, db, body, headers)
+    assert detail["status"] == "failed"
+    assert detail["error_message"] == pipeline.MANUAL_NOT_FOUND
+    assert segments_of(client, body, headers) == []
+
+
+def test_llm_failure_fails_segmentation(client, db, course, headers, llm_stub):
+    llm_stub.error = llm.LLMError("generate_json: 503")
+    body = upload(client, course, headers, name="m.txt", data=b"Isi materi tanpa judul.").json()
+    detail = detail_of(client, db, body, headers)
+    assert detail["status"] == "failed"
+    assert detail["error_message"] == pipeline.SEGMENTATION_FAILED
+    assert db.query(Topic).count() == 0
+
+
+def test_material_without_content_after_preprocessing_fails(client, db, course, headers, monkeypatch):
+    monkeypatch.setattr(pipeline, "preprocess", lambda raw: ({"elements": []}, []))
+    body = upload(client, course, headers, name="m.txt", data=b"Isi materi").json()
+    assert detail_of(client, db, body, headers)["error_message"] == pipeline.NO_CONTENT
+
+
+def test_figure_descriptions_are_added_to_chunks(client, db, course, headers, tmp_path, llm_stub):
+    llm_stub.figures = [Figure(index=1, has_figure=True, content="Switch pusat terhubung ke empat komputer.", steps=[], meaning="m")]
+    body = upload(client, course, headers, name="m.pptx", data=make_pptx(tmp_path / "m.pptx").read_bytes()).json()
+    detail = detail_of(client, db, body, headers)
+    assert detail["status"] == "ready"
+    assert detail["warning"] is None
+    contents = [c["content"] for s in segments_of(client, body, headers) for c in s["chunks"]]
+    assert any("[Deskripsi gambar] Switch pusat" in c for c in contents)
+    elements = json.loads(material_path(body, "elements.json").read_text(encoding="utf-8"))
+    assert any("[Deskripsi gambar] Switch pusat" in e["text"] for e in elements["elements"])
+
+
+def test_figure_failure_keeps_material_ready_with_warning(client, db, course, headers, tmp_path, llm_stub):
+    llm_stub.figure_error = llm.LLMError("generate_json: 429")
+    body = upload(client, course, headers, name="m.pptx", data=make_pptx(tmp_path / "m.pptx").read_bytes()).json()
+    detail = detail_of(client, db, body, headers)
+    assert detail["status"] == "ready"
+    assert detail["warning"] == pipeline.FIGURES_SKIPPED
+    assert segments_of(client, body, headers)[0]["chunks"]
+
+    llm_stub.figure_error = None
+    client.post(f"/api/v1/materials/{body['id']}/reprocess", headers=headers)
+    assert detail_of(client, db, body, headers)["warning"] is None
+
+
+def test_topics_are_reused_case_insensitively(client, db, course, lecturer, headers, pdf_bytes):
+    db.add(Topic(course_id=course.id, created_by_user_id=lecturer.id, name="PENDAHULUAN"))
+    db.flush()
+    first = upload(client, course, headers, data=pdf_bytes).json()
+    second = upload(client, course, headers, data=pdf_bytes).json()
+    assert topic_names(client, first, headers) == ["PENDAHULUAN", "Model Relasional", "Normalisasi"]
+    ids = [[s["topic"]["id"] for s in segments_of(client, body, headers)] for body in (first, second)]
+    assert ids[0] == ids[1]
+    assert db.query(Topic).count() == 3
+
+
+def test_topics_are_private_per_lecturer(client, db, auth, make_user, course, headers, pdf_bytes):
+    colleague = make_user(UserRole.LECTURER)
+    db.add(UserCourse(user_id=colleague.id, course_id=course.id))
+    db.flush()
+    mine = upload(client, course, headers, data=pdf_bytes).json()
+    theirs = upload(client, course, auth(colleague), data=pdf_bytes).json()
+    own = {s["topic"]["id"] for s in segments_of(client, mine, headers)}
+    other = {s["topic"]["id"] for s in segments_of(client, theirs, auth(colleague))}
+    assert own.isdisjoint(other)
+    assert client.get(f"/api/v1/materials/{mine['id']}/segments", headers=auth(colleague)).status_code == 404
+
+
+def test_reprocess_replaces_segments_and_switches_mode(client, db, course, headers, pdf_bytes, llm_stub):
+    body = upload(client, course, headers, data=pdf_bytes).json()
+    old = {c["id"] for s in segments_of(client, body, headers) for c in s["chunks"]}
+    url = f"/api/v1/materials/{body['id']}/reprocess"
+
+    llm_stub.topics = [found("Dasar Basis Data", 0, 10**6, "Model relasional menyimpan data")]
+    res = client.post(url, headers=headers, json={"manual_topics": ["Dasar Basis Data"]})
+    assert res.status_code == 202
+    assert res.json()["segmentation_mode"] is None
+    detail = detail_of(client, db, body, headers)
+    assert detail["segmentation_mode"] == "manual"
+    assert detail["manual_topics"] == ["Dasar Basis Data"]
+    assert topic_names(client, body, headers) == ["Dasar Basis Data"]
+    assert old.isdisjoint(c.id for c in db.query(MaterialChunk))
+    assert db.query(Topic).count() == 4
+
+    client.post(url, headers=headers)
+    assert detail_of(client, db, body, headers)["segmentation_mode"] == "manual"
+
+    client.post(url, headers=headers, json={"manual_topics": None})
+    detail = detail_of(client, db, body, headers)
+    assert detail["segmentation_mode"] == "numbering"
+    assert detail["manual_topics"] is None
+
+
+@pytest.mark.parametrize(
+    ("names", "detail"),
+    [([], "At least one topic name is required"), (["A", "a"], "Topic names must be unique")],
+)
+def test_reprocess_validates_manual_topics(client, db, course, headers, pdf_bytes, names, detail):
+    body = upload(client, course, headers, data=pdf_bytes).json()
+    res = client.post(f"/api/v1/materials/{body['id']}/reprocess", headers=headers, json={"manual_topics": names})
+    assert res.status_code == 422
+    assert res.json()["detail"] == detail
+    assert len(segments_of(client, body, headers)) == 3
+
+
+def test_delete_material_removes_segments_and_chunks_but_keeps_topics(client, db, course, headers, pdf_bytes):
+    body = upload(client, course, headers, data=pdf_bytes).json()
+    assert db.query(MaterialChunk).count() > 0
+    assert client.delete(f"/api/v1/materials/{body['id']}", headers=headers).status_code == 204
+    assert db.query(MaterialSegment).count() == 0
+    assert db.query(MaterialChunk).count() == 0
+    assert db.query(Topic).count() == 3

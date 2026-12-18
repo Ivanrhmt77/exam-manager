@@ -100,6 +100,15 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Invalid file name": "Nama file tidak valid.",
   "Material not found": "Materi tidak ditemukan.",
   "Material is still being processed": "Materi sedang diproses. Tunggu hingga selesai.",
+  "At least one topic name is required": "Isi minimal satu nama topik.",
+  "Topic names must not be blank": "Nama topik tidak boleh kosong.",
+  "Topic names must be unique": "Nama topik tidak boleh sama.",
+  "Topic name is too long": "Nama topik maksimal 255 karakter.",
+  "Topic not found": "Topik tidak ditemukan.",
+  "Topic name already exists": "Nama topik sudah dipakai pada mata kuliah ini.",
+  "Cannot merge a topic into itself": "Topik tidak dapat digabungkan dengan dirinya sendiri.",
+  "topic_id must reference a topic in the same course": "Topik tujuan harus berada pada mata kuliah yang sama.",
+  "merged_topic_id must reference a topic merged into this topic": "Topik yang dipilih bukan bagian dari gabungan ini.",
 }
 
 export function getApiErrorMessage(error: unknown, fallback = "Terjadi kesalahan. Coba lagi.") {
