@@ -41,7 +41,7 @@ export type MaterialTopic = {
 
 export const MAX_UPLOAD_MB = 20
 export const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".pptx", ".txt"]
-export const POLL_INTERVAL_MS = 3000
+const POLL_INTERVAL_MS = 3000
 
 export const STATUS_LABELS: Record<MaterialStatus, string> = {
   pending: "Menunggu",

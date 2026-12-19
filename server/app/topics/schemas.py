@@ -4,42 +4,29 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.materials.schemas import ChunkOut
-from app.users.schemas import reject_null
-
-
-def _clean_name(value: str) -> str:
-    value = value.strip()
-    if not value:
-        raise ValueError("must not be blank")
-    return value
-
-
-def _clean_description(value: str | None) -> str | None:
-    if value is None:
-        return None
-    return value.strip() or None
+from app.validators import blank_to_none, non_blank, required_text
 
 
 class TopicUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
 
-    _name = field_validator("name")(lambda value: _clean_name(reject_null(value)))
-    _description = field_validator("description")(_clean_description)
+    _name = field_validator("name")(required_text)
+    _description = field_validator("description")(blank_to_none)
 
 
 class TopicMerge(BaseModel):
     target_topic_id: UUID
     name: str | None = Field(default=None, min_length=1, max_length=255)
 
-    _name = field_validator("name")(lambda value: None if value is None else _clean_name(value))
+    _name = field_validator("name")(non_blank)
 
 
 class TopicSplit(BaseModel):
     merged_topic_id: UUID
     name: str = Field(min_length=1, max_length=255)
 
-    _name = field_validator("name")(_clean_name)
+    _name = field_validator("name")(non_blank)
 
 
 class TopicBulkDelete(BaseModel):

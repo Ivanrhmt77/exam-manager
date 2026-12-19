@@ -4,7 +4,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, Term
-from app.users.schemas import ImportSkipped, UserOut, reject_null
+from app.users.schemas import ImportSkipped, UserOut
+from app.validators import reject_null
 
 
 class LecturerBrief(BaseModel):

@@ -24,6 +24,18 @@ router = APIRouter(
 )
 
 DUPLICATE_DETAIL = "Email, NIP, or NRP already registered"
+USER_NOT_FOUND = "User not found"
+
+
+def _initial_password(user: User) -> str:
+    return user.nip if user.role == UserRole.LECTURER else user.nrp
+
+
+def _normalize_email(value: str) -> str | None:
+    try:
+        return validate_email(value.strip(), check_deliverability=False).normalized.lower()
+    except EmailNotValidError:
+        return None
 
 
 def _ensure_unique(db: Session, *, email=None, nip=None, nrp=None, exclude_id=None) -> None:
@@ -38,34 +50,26 @@ def _ensure_unique(db: Session, *, email=None, nip=None, nrp=None, exclude_id=No
         if exclude_id is not None:
             query = query.where(User.id != exclude_id)
         if db.scalar(query) is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+            raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_user(payload: UserCreate, db: Session = Depends(get_db)):
     _ensure_unique(db, email=payload.email, nip=payload.nip, nrp=payload.nrp)
 
-    initial_password = payload.nip if payload.role == UserRole.LECTURER else payload.nrp
     user = User(
         email=payload.email,
         name=payload.name,
         role=payload.role,
         nip=payload.nip,
         nrp=payload.nrp,
-        hashed_password=hash_password(initial_password),
         must_change_password=True,
     )
+    user.hashed_password = hash_password(_initial_password(user))
     db.add(user)
     commit_or_409(db, DUPLICATE_DETAIL)
     db.refresh(user)
     return user
-
-
-def _normalize_email(value: str) -> str | None:
-    try:
-        return validate_email(value.strip(), check_deliverability=False).normalized.lower()
-    except EmailNotValidError:
-        return None
 
 
 @router.post("/import", response_model=UserImportResult)
@@ -134,17 +138,15 @@ def list_users(role: UserRole | None = None, db: Session = Depends(get_db)):
 
 
 def _get_managed_user(db: Session, user_id: UUID) -> User:
-    user = get_or_404(db, User, user_id, "User not found")
+    user = get_or_404(db, User, user_id, USER_NOT_FOUND)
     if user.role == UserRole.ADMIN:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Admin accounts cannot be managed via this endpoint"
-        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Admin accounts cannot be managed via this endpoint")
     return user
 
 
 @router.get("/{user_id}", response_model=UserOut)
 def get_user(user_id: UUID, db: Session = Depends(get_db)):
-    return get_or_404(db, User, user_id, "User not found")
+    return get_or_404(db, User, user_id, USER_NOT_FOUND)
 
 
 @router.patch("/{user_id}", response_model=UserOut)
@@ -152,9 +154,9 @@ def update_user(user_id: UUID, payload: UserUpdate, db: Session = Depends(get_db
     user = _get_managed_user(db, user_id)
     data = payload.model_dump(exclude_unset=True)
     if user.role == UserRole.LECTURER and not data.get("nip", user.nip):
-        raise HTTPException(422, "nip is required for lecturer role")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "nip is required for lecturer role")
     if user.role == UserRole.STUDENT and not data.get("nrp", user.nrp):
-        raise HTTPException(422, "nrp is required for student role")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "nrp is required for student role")
     _ensure_unique(db, nip=data.get("nip"), nrp=data.get("nrp"), exclude_id=user.id)
 
     for field, value in data.items():
@@ -167,8 +169,7 @@ def update_user(user_id: UUID, payload: UserUpdate, db: Session = Depends(get_db
 @router.post("/{user_id}/reset-password", response_model=UserOut)
 def reset_password(user_id: UUID, db: Session = Depends(get_db)):
     user = _get_managed_user(db, user_id)
-    initial_password = user.nip if user.role == UserRole.LECTURER else user.nrp
-    user.hashed_password = hash_password(initial_password)
+    user.hashed_password = hash_password(_initial_password(user))
     user.must_change_password = True
     db.commit()
     db.refresh(user)

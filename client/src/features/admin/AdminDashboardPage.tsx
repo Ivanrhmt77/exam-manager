@@ -5,6 +5,7 @@ import { useCurrentUser } from "@/lib/auth"
 import PageHeader from "@/shared/PageHeader"
 import StatCard from "@/shared/StatCard"
 import { ErrorState } from "@/shared/DataState"
+import { Panel } from "@/shared/Table"
 import { adminApi } from "@/features/admin/api"
 
 const SHORTCUTS = [
@@ -22,9 +23,9 @@ export default function AdminDashboardPage() {
     <div className="space-y-5 p-6">
       <PageHeader title={`Selamat datang, ${user.name}`} description="Ringkasan data akademik ExamManager." />
       {error ? (
-        <div className="rounded-xl border border-neutral-200 bg-white">
+        <Panel>
           <ErrorState error={error} onRetry={reload} />
-        </div>
+        </Panel>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard icon={UserRound} label="Dosen" value={loading || !data ? "–" : data.lecturers} />

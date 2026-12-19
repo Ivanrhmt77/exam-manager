@@ -115,7 +115,7 @@ Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1
 | GEN-7 | "Simpan semua" pada layar review | M7 |
 | TOP-3 | Gabung dua topik (materi topik asal menjadi bagian topik tujuan; nama hasil: nama tujuan, nama asal, atau nama baru); topik mencatat topik yang digabung ke dalamnya dan dapat **dipisahkan** kembali | M5, D-39, D-40 |
 | COM-1 | Pagination, loading/empty/error state, toast, konfirmasi hapus | tiap milestone |
-| OPS-1 | Seed data demo (`python -m app.db.seed`) | sudah ada |
+| OPS-1 | Seed data demo (`python -m app.seed`) | sudah ada |
 | EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode segmentasi | M9 |
 
 ## 3. Ditunda (setelah Core, bila waktu ada)

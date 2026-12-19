@@ -3,9 +3,8 @@ from datetime import date
 import pytest
 from sqlalchemy import text
 
-from app.academic.models import Term
+from app.academic.models import Term, class_label
 from app.academic.period import auto_period, class_status
-from app.academic.router import class_label
 from app.users.models import UserRole
 
 COURSE = {

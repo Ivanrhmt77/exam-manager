@@ -5,6 +5,7 @@ import { useAsync } from "@/lib/useAsync"
 import { ErrorState } from "@/shared/DataState"
 import PageHeader from "@/shared/PageHeader"
 import StatCard from "@/shared/StatCard"
+import { Panel } from "@/shared/Table"
 import { lecturerApi } from "@/features/lecturer/api"
 
 export default function LecturerDashboardPage() {
@@ -19,7 +20,7 @@ export default function LecturerDashboardPage() {
     <div className="space-y-5 p-6">
       <PageHeader title={`Selamat datang, ${user.name}`} description="Ringkasan mata kuliah dan kelas yang Anda ampu." />
       {error ? (
-        <div className="rounded-xl border border-neutral-200 bg-white">
+        <Panel>
           <ErrorState
             error={error}
             onRetry={() => {
@@ -27,7 +28,7 @@ export default function LecturerDashboardPage() {
               classes.reload()
             }}
           />
-        </div>
+        </Panel>
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">
           <StatCard icon={BookOpen} label="Mata kuliah" value={courses.data?.length ?? "–"} />

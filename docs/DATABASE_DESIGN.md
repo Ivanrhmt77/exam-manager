@@ -509,7 +509,7 @@ OR (question_type = 'essay')
 | Elemen hasil ekstraksi | `{STORAGE_DIR}/materials/{course_id}/{material_id}/elements.json` |
 | Teks chunk + relasi topik | PostgreSQL (`material_chunks`) |
 
-Path **diturunkan** dari `course_id`, `material_id`, dan `file_type`, sehingga tidak ada kolom path di `materials`. `storage.py` hanya berisi `save_file`, `read_file`, `delete_material_dir`.
+Path **diturunkan** dari `course_id`, `material_id`, dan `file_type`, sehingga tidak ada kolom path di `materials`. `storage.py` hanya berisi fungsi path (`material_dir`, `original_path`, `elements_path`, `preview_path`), `save_file`, dan `delete_material_dir`.
 
 Konsistensi file ↔ database (tidak satu transaksi):
 

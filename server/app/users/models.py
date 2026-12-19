@@ -1,11 +1,10 @@
 import enum
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Index, String, text
+from sqlalchemy import Boolean, CheckConstraint, Column, Index, String, text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.sql import func
 
-from app.database import Base, enum_check, str_enum
+from app.database import Base, enum_check, str_enum, timestamps
 
 
 class UserRole(str, enum.Enum):
@@ -28,13 +27,7 @@ class User(Base):
     must_change_password = Column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-        nullable=False,
-    )
+    created_at, updated_at = timestamps()
 
     __table_args__ = (
         Index("ix_users_email_unique", "email", unique=True),

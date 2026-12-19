@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.academic.models import Course, UserCourse
 from app.database import commit_or_409, get_db
-from app.deps import require_course_access, require_lecturer
+from app.deps import assigned_to, require_course_access, require_lecturer
 from app.materials.models import Material, MaterialChunk, MaterialSegment
-from app.topics.models import Topic
 from app.materials.schemas import BulkDeleteResult, ChunkOut
+from app.topics.models import Topic
 from app.topics.schemas import (
     MergedTopic,
     TopicBulkDelete,
@@ -33,14 +33,10 @@ TOPIC_OUTSIDE_COURSE = "topic_id must reference a topic in the same course"
 NOT_MERGED_HERE = "merged_topic_id must reference a topic merged into this topic"
 
 
-def _assigned(model, user: User):
-    return (UserCourse.course_id == model.course_id) & (UserCourse.user_id == user.id)
-
-
 def _get_topic(db: Session, user: User, topic_id: UUID) -> Topic:
     topic = db.scalar(
         select(Topic)
-        .join(UserCourse, _assigned(Topic, user))
+        .join(UserCourse, assigned_to(Topic.course_id, user))
         .where(
             Topic.id == topic_id,
             Topic.created_by_user_id == user.id,

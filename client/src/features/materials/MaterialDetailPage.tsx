@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Link, useNavigate, useParams } from "react-router"
-import { ArrowLeft, Download, ListRestart, Loader2, Pencil, RotateCw, Trash2 } from "lucide-react"
+import { useNavigate, useParams } from "react-router"
+import { Download, ListRestart, Loader2, Pencil, RotateCw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
+import BackLink from "@/shared/BackLink"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { ErrorState, LoadingRows } from "@/shared/DataState"
 import PageHeader from "@/shared/PageHeader"
@@ -126,13 +127,7 @@ export default function MaterialDetailPage() {
 
   return (
     <div className="space-y-5 p-6">
-      <Link
-        to={`/courses/${course.id}/materials`}
-        className="inline-flex items-center gap-1.5 type-label-lg text-neutral-500 hover:text-neutral-900"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Kembali ke daftar materi
-      </Link>
+      <BackLink to={`/courses/${course.id}/materials`}>Kembali ke daftar materi</BackLink>
       {error ? (
         <Panel>
           <ErrorState error={error} onRetry={reload} />

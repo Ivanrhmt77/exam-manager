@@ -44,9 +44,7 @@ def get_authenticated_user(
 
 def get_current_user(user: User = Depends(get_authenticated_user)) -> User:
     if user.must_change_password:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail=PASSWORD_CHANGE_REQUIRED
-        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, PASSWORD_CHANGE_REQUIRED)
     return user
 
 
@@ -54,8 +52,7 @@ def require_role(*allowed_roles: UserRole):
     def dependency(user: User = Depends(get_current_user)) -> User:
         if user.role not in allowed_roles:
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You don't have permission to access this resource",
+                status.HTTP_403_FORBIDDEN, "You don't have permission to access this resource"
             )
         return user
 
@@ -65,16 +62,18 @@ def require_role(*allowed_roles: UserRole):
 require_lecturer = require_role(UserRole.LECTURER)
 
 
+def assigned_to(course_id_column, user: User):
+    return (UserCourse.course_id == course_id_column) & (UserCourse.user_id == user.id)
+
+
 def require_course_access(
     course_id: uuid.UUID,
     user: User = Depends(require_lecturer),
     db: Session = Depends(get_db),
 ) -> Course:
     course = db.scalar(
-        select(Course)
-        .join(UserCourse, UserCourse.course_id == Course.id)
-        .where(Course.id == course_id, UserCourse.user_id == user.id)
+        select(Course).join(UserCourse, assigned_to(Course.id, user)).where(Course.id == course_id)
     )
     if course is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     return course

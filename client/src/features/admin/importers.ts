@@ -104,7 +104,7 @@ const DELIVERY_ALIASES: Record<string, DeliveryType> = {
   lokakarya: "workshop",
 }
 
-export function normalizeCourseRow(row: CourseImportRow): CourseImportRow {
+function normalizeCourseRow(row: CourseImportRow): CourseImportRow {
   const deliveryKey = row.delivery_type.trim().toLowerCase()
   return {
     ...row,

@@ -205,7 +205,7 @@ def test_unexpected_error_is_recorded(client, db, course, headers, monkeypatch):
     def broken(_):
         raise RuntimeError("disk penuh")
 
-    monkeypatch.setattr(pipeline, "elements_path", broken)
+    monkeypatch.setattr(storage, "elements_path", broken)
     body = upload(client, course, headers, name="m.txt", data=b"Isi materi").json()
     db.expire_all()
     detail = client.get(f"/api/v1/materials/{body['id']}", headers=headers).json()

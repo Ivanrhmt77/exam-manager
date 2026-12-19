@@ -1,24 +1,11 @@
 import enum
 import uuid
 
-from sqlalchemy import Column, Date, DateTime, ForeignKey, Index, Integer, String, Time, func, select
+from sqlalchemy import Column, Date, ForeignKey, Index, Integer, String, Time, func, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import column_property, relationship
 
-from app.database import Base, enum_check, str_enum
-
-
-def _timestamps():
-    return (
-        Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
-        Column(
-            "updated_at",
-            DateTime(timezone=True),
-            server_default=func.now(),
-            onupdate=func.now(),
-            nullable=False,
-        ),
-    )
+from app.database import Base, enum_check, str_enum, timestamps
 
 
 class CourseCategory(str, enum.Enum):
@@ -42,6 +29,15 @@ class Term(str, enum.Enum):
     EVEN_SHORT = "even_short"
 
 
+def class_label(class_index: int) -> str:
+    label = ""
+    n = class_index + 1
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        label = chr(ord("A") + rem) + label
+    return label
+
+
 class ClassStatus(str, enum.Enum):
     ACTIVE = "active"
     COMPLETED = "completed"
@@ -58,7 +54,7 @@ class Course(Base):
     credits = Column(Integer, nullable=False)
     category = Column(str_enum(CourseCategory, 10), nullable=False)
     delivery_type = Column(str_enum(CourseDeliveryType, 20), nullable=False)
-    created_at, updated_at = _timestamps()
+    created_at, updated_at = timestamps()
 
     lecturers = relationship(
         "User", secondary="user_courses", viewonly=True, order_by="User.name"
@@ -72,7 +68,6 @@ class Course(Base):
 
 
 class UserCourse(Base):
-
     __tablename__ = "user_courses"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -82,7 +77,7 @@ class UserCourse(Base):
     course_id = Column(
         UUID(as_uuid=True), ForeignKey("courses.id", ondelete="CASCADE"), nullable=False
     )
-    created_at, updated_at = _timestamps()
+    created_at, updated_at = timestamps()
 
     course = relationship("Course")
     user = relationship("User")
@@ -94,7 +89,6 @@ class UserCourse(Base):
 
 
 class Class(Base):
-
     __tablename__ = "classes"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -109,7 +103,7 @@ class Class(Base):
     schedule_start_time = Column(Time, nullable=True)
     schedule_end_time = Column(Time, nullable=True)
     room = Column(String, nullable=True)
-    created_at, updated_at = _timestamps()
+    created_at, updated_at = timestamps()
 
     user_course = relationship("UserCourse")
 
@@ -145,7 +139,7 @@ class ClassStudent(Base):
     user_id = Column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    created_at, updated_at = _timestamps()
+    created_at, updated_at = timestamps()
 
     class_ = relationship("Class")
     user = relationship("User")
@@ -163,7 +157,7 @@ class AcademicPeriodStart(Base):
     academic_year = Column(Integer, nullable=False)
     term = Column(str_enum(Term, 20), nullable=False)
     start_date = Column(Date, nullable=False)
-    created_at, updated_at = _timestamps()
+    created_at, updated_at = timestamps()
 
     __table_args__ = (
         Index("ux_academic_period_starts_period", "academic_year", "term", unique=True),

@@ -100,12 +100,11 @@ export default function CourseLecturersModal({ course, onClose, onChanged }: Cou
                     <p className="type-body-sm text-neutral-500">NIP {item.user.nip ?? "-"}</p>
                   </div>
                   <Button
-                    variant="ghost"
+                    variant="ghost-danger"
                     size="icon-sm"
                     onClick={() => setRemoving(item)}
                     aria-label={`Lepas ${item.user.name}`}
                     title="Lepas penugasan"
-                    className="text-danger-600 hover:bg-danger-50 hover:text-danger-700"
                   >
                     <Trash2 aria-hidden="true" />
                   </Button>

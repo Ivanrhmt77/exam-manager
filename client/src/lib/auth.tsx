@@ -33,7 +33,7 @@ type AuthContextValue = {
   changePassword: (currentPassword: string, newPassword: string) => Promise<User>
 }
 
-export const CHANGE_PASSWORD_PATH = "/change-password"
+const CHANGE_PASSWORD_PATH = "/change-password"
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   admin: "Admin",
@@ -157,7 +157,7 @@ export function useCurrentUser() {
   return user
 }
 
-export function FullPageSpinner() {
+function FullPageSpinner() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-50" role="status">
       <Loader2 className="size-6 animate-spin text-primary-600" aria-hidden="true" />

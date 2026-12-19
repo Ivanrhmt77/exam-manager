@@ -4,8 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.academic.router import me_router, period_router
-from app.academic.router import router as academic_router
+from app.academic import calendar, classes, courses, me
 from app.auth.router import router as auth_router
 from app.config import settings
 from app.materials import pipeline
@@ -34,9 +33,11 @@ app.add_middleware(
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
 api_router.include_router(users_router)
-api_router.include_router(academic_router)
-api_router.include_router(me_router)
-api_router.include_router(period_router)
+api_router.include_router(courses.router)
+api_router.include_router(classes.router)
+api_router.include_router(calendar.router)
+api_router.include_router(me.router)
+api_router.include_router(calendar.period_router)
 api_router.include_router(materials_router)
 api_router.include_router(topics_router)
 app.include_router(api_router)

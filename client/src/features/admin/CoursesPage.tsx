@@ -132,12 +132,11 @@ export default function CoursesPage() {
                           <Pencil aria-hidden="true" />
                         </Button>
                         <Button
-                          variant="ghost"
+                          variant="ghost-danger"
                           size="icon-sm"
                           onClick={() => setDeleting(course)}
                           aria-label={`Hapus ${course.name}`}
                           title="Hapus"
-                          className="text-danger-600 hover:bg-danger-50 hover:text-danger-700"
                         >
                           <Trash2 aria-hidden="true" />
                         </Button>

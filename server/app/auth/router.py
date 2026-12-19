@@ -20,10 +20,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         or not verify_password(payload.password, user.hashed_password)
         or not user.is_active
     ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-        )
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
 
     return TokenResponse(
         access_token=create_access_token(user.id),
@@ -44,14 +41,10 @@ def change_password(
     db: Session = Depends(get_db),
 ):
     if not verify_password(payload.current_password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Current password is incorrect",
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
     if payload.new_password == payload.current_password:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="New password must differ from the current password",
+            status.HTTP_400_BAD_REQUEST, "New password must differ from the current password"
         )
 
     user.hashed_password = hash_password(payload.new_password)

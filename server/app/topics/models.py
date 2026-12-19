@@ -1,9 +1,9 @@
 import uuid
 
-from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 
-from app.database import Base
+from app.database import Base, timestamps
 
 
 class Topic(Base):
@@ -21,10 +21,7 @@ class Topic(Base):
     merged_into_topic_id = Column(
         UUID(as_uuid=True), ForeignKey("topics.id", ondelete="CASCADE"), nullable=True
     )
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
-    )
+    created_at, updated_at = timestamps()
 
     __table_args__ = (
         Index(

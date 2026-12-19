@@ -114,7 +114,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 
 ### D-09 — File lokal + Docker volume
 
-- **Keputusan:** File materi dan `elements.json` di `{STORAGE_DIR}/materials/{course_id}/{material_id}/`, volume Docker bernama. Modul `storage.py` berisi tiga fungsi. Path diturunkan dari id, tidak disimpan di DB.
+- **Keputusan:** File materi dan `elements.json` di `{STORAGE_DIR}/materials/{course_id}/{material_id}/`, volume Docker bernama. Modul `storage.py` hanya berisi fungsi path dan file materi. Path diturunkan dari id, tidak disimpan di DB.
 - **Alasan:** Satu mesin, satu institusi, file kecil.
 - **Alternatif:** MinIO/S3 — service tambahan; abstraksi storage generik — tidak ada pengguna kedua.
 - **Konsekuensi:** Backup = backup volume. Satu host. Jika kelak perlu object storage, ganti isi tiga fungsi.

@@ -1,6 +1,7 @@
-import { Link, useParams } from "react-router"
-import { ArrowLeft, Users } from "lucide-react"
+import { useParams } from "react-router"
+import { Users } from "lucide-react"
 import { useAsync } from "@/lib/useAsync"
+import BackLink from "@/shared/BackLink"
 import { ClassInfo, ClassStatusBadge, ClassStudentsTable } from "@/shared/ClassViews"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
 import PageHeader from "@/shared/PageHeader"
@@ -15,14 +16,11 @@ export default function MyClassDetailPage() {
 
   return (
     <div className="space-y-5 p-6">
-      <Link to="/classes" className="inline-flex items-center gap-1.5 type-label-lg text-neutral-500 hover:text-neutral-900">
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Kembali ke kelas saya
-      </Link>
+      <BackLink to="/classes">Kembali ke kelas saya</BackLink>
       {detail.error ? (
-        <div className="rounded-xl border border-neutral-200 bg-white">
+        <Panel>
           <ErrorState error={detail.error} onRetry={detail.reload} />
-        </div>
+        </Panel>
       ) : (
         <>
           <PageHeader

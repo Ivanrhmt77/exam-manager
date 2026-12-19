@@ -2,7 +2,7 @@ import axios, { AxiosError } from "axios"
 
 const TOKEN_KEY = "exam_manager_token"
 
-export const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}/api/v1`
+const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}/api/v1`
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY)

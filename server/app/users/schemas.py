@@ -4,19 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.users.models import UserRole
-
-
-def _blank_to_none(value: str | None) -> str | None:
-    if value is None:
-        return None
-    value = value.strip()
-    return value or None
-
-
-def reject_null(value):
-    if value is None:
-        raise ValueError("must not be null")
-    return value
+from app.validators import blank_to_none, reject_null
 
 
 class UserOut(BaseModel):
@@ -44,10 +32,7 @@ class UserCreate(BaseModel):
     def lowercase_email(cls, value: str) -> str:
         return value.lower()
 
-    @field_validator("nip", "nrp")
-    @classmethod
-    def strip_identifier(cls, value: str | None) -> str | None:
-        return _blank_to_none(value)
+    _identifiers = field_validator("nip", "nrp")(blank_to_none)
 
     @model_validator(mode="after")
     def validate_identifier(self):
@@ -67,11 +52,7 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
 
     _required_not_null = field_validator("name", "is_active")(reject_null)
-
-    @field_validator("nip", "nrp")
-    @classmethod
-    def strip_identifier(cls, value: str | None) -> str | None:
-        return _blank_to_none(value)
+    _identifiers = field_validator("nip", "nrp")(blank_to_none)
 
 
 class UserImportRow(BaseModel):

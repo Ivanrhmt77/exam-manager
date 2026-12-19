@@ -6,7 +6,7 @@ export type ImportSkipped = { line: number; reason: string }
 
 export type ImportResult = { created: unknown[]; skipped: ImportSkipped[] }
 
-export const MAX_IMPORT_ROWS = 2000
+const MAX_IMPORT_ROWS = 2000
 export const IMPORT_BATCH_SIZE = 100
 
 function detectDelimiter(firstLine: string) {
@@ -90,7 +90,7 @@ function fromRecords<K extends string>(
   return { rows, error: null }
 }
 
-export function parseCsvRows<K extends string>(fields: FieldSpec<K>[], text: string) {
+function parseCsvRows<K extends string>(fields: FieldSpec<K>[], text: string) {
   const [header, ...records] = parseCsv(text)
   if (!header) return { rows: [], error: "File kosong." } as ParseResult<{ line: number } & Record<K, string>>
   return fromRecords(
@@ -100,7 +100,7 @@ export function parseCsvRows<K extends string>(fields: FieldSpec<K>[], text: str
   )
 }
 
-export function parseJsonRows<K extends string>(fields: FieldSpec<K>[], text: string) {
+function parseJsonRows<K extends string>(fields: FieldSpec<K>[], text: string) {
   type Result = ParseResult<{ line: number } & Record<K, string>>
   let data: unknown
   try {

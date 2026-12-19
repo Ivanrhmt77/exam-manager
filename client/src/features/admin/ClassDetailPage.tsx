@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react"
-import { Link, useParams } from "react-router"
-import { ArrowLeft, Pencil, UserMinus, UserPlus, Users } from "lucide-react"
+import { useParams } from "react-router"
+import { Pencil, UserMinus, UserPlus, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
+import BackLink from "@/shared/BackLink"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { ClassInfo, ClassStatusBadge, ClassStudentsTable } from "@/shared/ClassViews"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
@@ -35,10 +36,10 @@ export default function ClassDetailPage() {
   if (detail.error) {
     return (
       <div className="space-y-5 p-6">
-        <BackLink />
-        <div className="rounded-xl border border-neutral-200 bg-white">
+        <BackLink to="/admin/classes">Kembali ke daftar kelas</BackLink>
+        <Panel>
           <ErrorState error={detail.error} onRetry={detail.reload} />
-        </div>
+        </Panel>
       </div>
     )
   }
@@ -47,7 +48,7 @@ export default function ClassDetailPage() {
 
   return (
     <div className="space-y-5 p-6">
-      <BackLink />
+      <BackLink to="/admin/classes">Kembali ke daftar kelas</BackLink>
       <PageHeader
         title={item?.name ?? "Memuat kelas…"}
         description={item ? `${item.course.code} · ${item.course.name}` : undefined}
@@ -92,12 +93,11 @@ export default function ClassDetailPage() {
             students={students.data ?? []}
             renderAction={(entry) => (
               <Button
-                variant="ghost"
+                variant="ghost-danger"
                 size="icon-sm"
                 onClick={() => setRemoving(entry)}
                 aria-label={`Keluarkan ${entry.user.name}`}
                 title="Keluarkan dari kelas"
-                className="text-danger-600 hover:bg-danger-50 hover:text-danger-700"
               >
                 <UserMinus aria-hidden="true" />
               </Button>
@@ -146,14 +146,5 @@ export default function ClassDetailPage() {
         />
       )}
     </div>
-  )
-}
-
-function BackLink() {
-  return (
-    <Link to="/admin/classes" className="inline-flex items-center gap-1.5 type-label-lg text-neutral-500 hover:text-neutral-900">
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Kembali ke daftar kelas
-    </Link>
   )
 }

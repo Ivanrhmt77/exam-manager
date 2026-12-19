@@ -20,9 +20,9 @@ from app import storage
 from app.academic.models import Course, UserCourse
 from app.config import settings
 from app.database import get_db
-from app.deps import require_course_access, require_lecturer
+from app.deps import assigned_to, require_course_access, require_lecturer
 from app.materials.models import FileType, Material, MaterialChunk, MaterialSegment, MaterialStatus
-from app.materials.pipeline import PROCESSING, original_path, preview_path, process_material
+from app.materials.pipeline import PROCESSING, process_material
 from app.materials.schemas import (
     BulkDeleteResult,
     MaterialBulkDelete,
@@ -51,27 +51,27 @@ MEDIA_TYPES = {
 }
 
 
-def _bad_request(detail: str) -> HTTPException:
+def _invalid(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
 
 
 def _file_type(filename: str) -> FileType:
     suffix = Path(filename).suffix.lower()
     if suffix in LEGACY_FORMATS:
-        raise _bad_request("Legacy .ppt/.doc format is not supported")
+        raise _invalid("Legacy .ppt/.doc format is not supported")
     try:
         return FileType(suffix.removeprefix("."))
     except ValueError:
-        raise _bad_request("Unsupported file type")
+        raise _invalid("Unsupported file type")
 
 
 def _read_upload(file: UploadFile) -> bytes:
     limit = settings.MAX_UPLOAD_MB * 1024 * 1024
     data = file.file.read(limit + 1)
     if len(data) > limit:
-        raise _bad_request("File is too large")
+        raise _invalid("File is too large")
     if not data:
-        raise _bad_request("File is empty")
+        raise _invalid("File is empty")
     return data
 
 
@@ -79,16 +79,13 @@ def _topic_names(names: list[str]) -> list[str]:
     try:
         return clean_topic_names(names)
     except ValueError as exc:
-        raise _bad_request(str(exc))
+        raise _invalid(str(exc))
 
 
 def _get_material(db: Session, user: User, material_id: UUID) -> Material:
     material = db.scalar(
         select(Material)
-        .join(
-            UserCourse,
-            (UserCourse.course_id == Material.course_id) & (UserCourse.user_id == user.id),
-        )
+        .join(UserCourse, assigned_to(Material.course_id, user))
         .where(Material.id == material_id, Material.uploaded_by_user_id == user.id)
     )
     if material is None:
@@ -118,7 +115,7 @@ def upload_material(
 ):
     filename = Path(file.filename or "").name
     if not filename or len(filename) > 255:
-        raise _bad_request("Invalid file name")
+        raise _invalid("Invalid file name")
     file_type = _file_type(filename)
     topics = _topic_names(manual_topics) if manual_topics is not None else None
     data = _read_upload(file)
@@ -135,7 +132,7 @@ def upload_material(
         status=MaterialStatus.PENDING,
         manual_topics=topics,
     )
-    storage.save_file(original_path(material), data)
+    storage.save_file(storage.original_path(material), data)
     try:
         db.add(material)
         db.commit()
@@ -222,7 +219,7 @@ def download_material(
     db: Session = Depends(get_db),
 ):
     material = _get_material(db, user, material_id)
-    path = original_path(material)
+    path = storage.original_path(material)
     if not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, FILE_NOT_FOUND)
     return FileResponse(path, media_type=MEDIA_TYPES[material.file_type], filename=material.original_filename)
@@ -235,7 +232,7 @@ def preview_material(
     db: Session = Depends(get_db),
 ):
     material = _get_material(db, user, material_id)
-    path = preview_path(material)
+    path = storage.preview_path(material)
     if material.status != MaterialStatus.READY or not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, PREVIEW_NOT_AVAILABLE)
     return FileResponse(path, media_type="application/pdf")

@@ -1,10 +1,9 @@
 import argparse
 import random
-
 from datetime import time
 
-from app.database import SessionLocal
-from app.users.models import User, UserRole
+from sqlalchemy import select
+
 from app.academic.models import (
     Class,
     ClassStudent,
@@ -13,141 +12,45 @@ from app.academic.models import (
     CourseDeliveryType,
     Term,
     UserCourse,
+    class_label,
 )
+from app.database import SessionLocal
 from app.security import hash_password
+from app.users.models import User, UserRole
 
 random.seed(42)
 
 DEFAULT_PASSWORD = "password123"
+LECTURER_COUNT = 5
+STUDENT_COUNT = 30
 
 FIRST_NAMES = [
-    "Bagas",
-    "Citra",
-    "Dwi",
-    "Eka",
-    "Fitri",
-    "Galih",
-    "Hana",
-    "Irfan",
-    "Jihan",
-    "Kevin",
-    "Laras",
-    "Miko",
-    "Naila",
-    "Osman",
-    "Putra",
-    "Qonita",
-    "Rangga",
-    "Sasa",
-    "Teguh",
-    "Umar",
-    "Vania",
-    "Wahyu",
-    "Xena",
-    "Yusuf",
-    "Zahra",
-    "Arka",
-    "Bela",
-    "Candra",
-    "Dila",
-    "Erlan",
+    "Bagas", "Citra", "Dwi", "Eka", "Fitri", "Galih", "Hana", "Irfan", "Jihan", "Kevin",
+    "Laras", "Miko", "Naila", "Osman", "Putra", "Qonita", "Rangga", "Sasa", "Teguh", "Umar",
+    "Vania", "Wahyu", "Xena", "Yusuf", "Zahra", "Arka", "Bela", "Candra", "Dila", "Erlan",
 ]
-
 LAST_NAMES = [
-    "Pratama",
-    "Wijaya",
-    "Saputra",
-    "Kusuma",
-    "Hidayat",
-    "Nugraha",
-    "Setiawan",
-    "Utomo",
-    "Permana",
-    "Handoko",
-    "Firmansyah",
-    "Anggara",
-    "Purnomo",
-    "Santoso",
-    "Widodo",
-    "Kurniawan",
-    "Susanto",
-    "Ramadhan",
+    "Pratama", "Wijaya", "Saputra", "Kusuma", "Hidayat", "Nugraha", "Setiawan", "Utomo", "Permana",
+    "Handoko", "Firmansyah", "Anggara", "Purnomo", "Santoso", "Widodo", "Kurniawan", "Susanto", "Ramadhan",
 ]
-
-
-def random_name(used: set[str]) -> str:
-    while True:
-        name = f"{random.choice(FIRST_NAMES)} {random.choice(LAST_NAMES)}"
-        if name not in used:
-            used.add(name)
-            return name
-
 
 COURSES = [
-    (
-        "IF-101",
-        "Pemrograman Web",
-        "Dasar pengembangan aplikasi web.",
-        3,
-        CourseCategory.MPI,
-        CourseDeliveryType.THEORETICAL,
-    ),
-    (
-        "IF-102",
-        "Struktur Data",
-        "Struktur data dasar dan penerapannya.",
-        3,
-        CourseCategory.MPI,
-        CourseDeliveryType.THEORETICAL,
-    ),
-    (
-        "SD-201",
-        "Workshop Data Mining",
-        "Teknik ekstraksi pola dari data besar.",
-        3,
-        CourseCategory.MPP,
-        CourseDeliveryType.WORKSHOP,
-    ),
-    (
-        "SD-202",
-        "Workshop Machine Learning",
-        "Algoritma pembelajaran mesin.",
-        3,
-        CourseCategory.MPP,
-        CourseDeliveryType.WORKSHOP,
-    ),
-    (
-        "SD-203",
-        "Workshop Neuro Computing",
-        "Jaringan saraf tiruan dan penerapannya.",
-        3,
-        CourseCategory.MPP,
-        CourseDeliveryType.WORKSHOP,
-    ),
-    (
-        "SD-204",
-        "Kecerdasan Buatan",
-        "Konsep dasar AI dan penerapannya.",
-        3,
-        CourseCategory.MW,
-        CourseDeliveryType.THEORETICAL,
-    ),
-    (
-        "IF-103",
-        "Praktikum Basis Data",
-        "Perancangan dan pengelolaan basis data.",
-        2,
-        CourseCategory.MPI,
-        CourseDeliveryType.PRACTICUM,
-    ),
-    (
-        "IF-104",
-        "Jaringan Komputer",
-        "Dasar-dasar jaringan komputer.",
-        2,
-        CourseCategory.MPK,
-        CourseDeliveryType.THEORETICAL,
-    ),
+    ("IF-101", "Pemrograman Web", "Dasar pengembangan aplikasi web.", 3,
+     CourseCategory.MPI, CourseDeliveryType.THEORETICAL),
+    ("IF-102", "Struktur Data", "Struktur data dasar dan penerapannya.", 3,
+     CourseCategory.MPI, CourseDeliveryType.THEORETICAL),
+    ("SD-201", "Workshop Data Mining", "Teknik ekstraksi pola dari data besar.", 3,
+     CourseCategory.MPP, CourseDeliveryType.WORKSHOP),
+    ("SD-202", "Workshop Machine Learning", "Algoritma pembelajaran mesin.", 3,
+     CourseCategory.MPP, CourseDeliveryType.WORKSHOP),
+    ("SD-203", "Workshop Neuro Computing", "Jaringan saraf tiruan dan penerapannya.", 3,
+     CourseCategory.MPP, CourseDeliveryType.WORKSHOP),
+    ("SD-204", "Kecerdasan Buatan", "Konsep dasar AI dan penerapannya.", 3,
+     CourseCategory.MW, CourseDeliveryType.THEORETICAL),
+    ("IF-103", "Praktikum Basis Data", "Perancangan dan pengelolaan basis data.", 2,
+     CourseCategory.MPI, CourseDeliveryType.PRACTICUM),
+    ("IF-104", "Jaringan Komputer", "Dasar-dasar jaringan komputer.", 2,
+     CourseCategory.MPK, CourseDeliveryType.THEORETICAL),
 ]
 
 DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"]
@@ -159,212 +62,139 @@ TIME_SLOTS = [
 ]
 ROOMS = ["TC-301", "TC-302", "TC-303", "SDT-101", "SDT-102", "Lab Jaringan"]
 
-CLASS_INDEX_LABELS = "ABCDEFGH"
 
-LECTURER_COUNT = 5
-STUDENT_COUNT = 30
+def random_name(used: set[str]) -> str:
+    while True:
+        name = f"{random.choice(FIRST_NAMES)} {random.choice(LAST_NAMES)}"
+        if name not in used:
+            used.add(name)
+            return name
 
 
 def get_or_create(session, model, lookup: dict, defaults: dict | None = None):
-    instance = session.query(model).filter_by(**lookup).first()
-    if instance:
-        return instance, False
-    instance = model(**{**lookup, **(defaults or {})})
-    session.add(instance)
-    session.flush()
-    return instance, True
+    instance = session.scalars(select(model).filter_by(**lookup)).first()
+    if instance is None:
+        instance = model(**lookup, **(defaults or {}))
+        session.add(instance)
+        session.flush()
+    return instance
 
 
-def seed_users(session, hashed: str, used_names: set[str]) -> tuple[list, list]:
-    admin, _ = get_or_create(
+def all_of(session, model, **filters) -> list:
+    return list(session.scalars(select(model).filter_by(**filters)))
+
+
+def seed_users(session) -> None:
+    hashed = hash_password(DEFAULT_PASSWORD)
+    used_names: set[str] = set()
+    get_or_create(
         session,
         User,
-        lookup={"email": "admin@pens.ac.id"},
-        defaults={
-            "hashed_password": hashed,
-            "role": UserRole.ADMIN,
-            "name": "Admin Exam Manager",
-            "must_change_password": False,
-        },
+        {"email": "admin@pens.ac.id"},
+        {"hashed_password": hashed, "role": UserRole.ADMIN, "name": "Admin Exam Manager", "must_change_password": False},
     )
-
-    lecturers = []
     for i in range(1, LECTURER_COUNT + 1):
-        name = random_name(used_names)
-        lecturer, _ = get_or_create(
+        get_or_create(
             session,
             User,
-            lookup={"email": f"dosen{i}@pens.ac.id"},
-            defaults={
-                "hashed_password": hashed,
-                "role": UserRole.LECTURER,
-                "name": name,
-                "nip": f"19800101{2005 + i}01100{i}",
-            },
+            {"email": f"dosen{i}@pens.ac.id"},
+            {"hashed_password": hashed, "role": UserRole.LECTURER, "name": random_name(used_names),
+             "nip": f"19800101{2005 + i}01100{i}"},
         )
-        lecturers.append(lecturer)
-
-    students = []
     for i in range(1, STUDENT_COUNT + 1):
-        name = random_name(used_names)
-        student, _ = get_or_create(
+        get_or_create(
             session,
             User,
-            lookup={"email": f"mahasiswa{i}@pens.ac.id"},
-            defaults={
-                "hashed_password": hashed,
-                "role": UserRole.STUDENT,
-                "name": name,
-                "nrp": f"31236000{i:02d}",
-            },
+            {"email": f"mahasiswa{i}@pens.ac.id"},
+            {"hashed_password": hashed, "role": UserRole.STUDENT, "name": random_name(used_names),
+             "nrp": f"31236000{i:02d}"},
         )
-        students.append(student)
-
-    print(
-        f"Users seeded: 1 admin, {len(lecturers)} lecturers, {len(students)} students"
-    )
-    return lecturers, students
+    print(f"Users seeded: 1 admin, {LECTURER_COUNT} lecturers, {STUDENT_COUNT} students")
 
 
-def seed_courses(session) -> list:
-    courses = []
-    for code, name, desc, credits, category, delivery_type in COURSES:
-        course, _ = get_or_create(
+def seed_courses(session) -> None:
+    for code, name, description, credits, category, delivery_type in COURSES:
+        get_or_create(
             session,
             Course,
-            lookup={"code": code},
-            defaults={
-                "name": name,
-                "description": desc,
-                "credits": credits,
-                "category": category,
-                "delivery_type": delivery_type,
-            },
+            {"code": code},
+            {"name": name, "description": description, "credits": credits, "category": category,
+             "delivery_type": delivery_type},
         )
-        courses.append(course)
-
-    print(f"Courses seeded: {len(courses)} courses")
-    return courses
+    print(f"Courses seeded: {len(COURSES)} courses")
 
 
-def seed_user_courses(session) -> list:
-    lecturers = (
-        session.query(User).filter_by(role=UserRole.LECTURER).all()
-    )
-    courses = session.query(Course).all()
-
+def seed_user_courses(session) -> None:
+    lecturers = all_of(session, User, role=UserRole.LECTURER)
+    courses = all_of(session, Course)
     if not lecturers or not courses:
         print("UserCourses skipped: seed users & courses first")
-        return []
-
-    user_courses = []
+        return
     for i, course in enumerate(courses):
         lecturer = lecturers[i % len(lecturers)]
-        uc, _ = get_or_create(
-            session,
-            UserCourse,
-            lookup={"user_id": lecturer.id, "course_id": course.id},
-        )
-        user_courses.append(uc)
-
-    print(f"UserCourses seeded: {len(user_courses)} lecturer-course assignments")
-    return user_courses
+        get_or_create(session, UserCourse, {"user_id": lecturer.id, "course_id": course.id})
+    print(f"UserCourses seeded: {len(courses)} lecturer-course assignments")
 
 
-def seed_classes(session) -> list:
-    user_courses = session.query(UserCourse).all()
-
+def seed_classes(session) -> None:
+    user_courses = all_of(session, UserCourse)
     if not user_courses:
         print("Classes skipped: seed user_courses first")
-        return []
-
-    classes = []
-    schedule_slot = 0
-    for i, uc in enumerate(user_courses):
-        num_classes = 2 if i < 3 else 1
+        return
+    slot = 0
+    for i, user_course in enumerate(user_courses):
         term = Term.ODD if i % 2 == 0 else Term.EVEN
-        for class_index in range(num_classes):
-            day = DAYS[schedule_slot % len(DAYS)]
-            start_time, end_time = TIME_SLOTS[schedule_slot % len(TIME_SLOTS)]
-            room = ROOMS[schedule_slot % len(ROOMS)]
-            schedule_slot += 1
-
-            cls, _ = get_or_create(
+        for class_index in range(2 if i < 3 else 1):
+            start_time, end_time = TIME_SLOTS[slot % len(TIME_SLOTS)]
+            get_or_create(
                 session,
                 Class,
-                lookup={"user_course_id": uc.id, "class_index": class_index},
-                defaults={
-                    "name": f"{uc.course.name} - Class {CLASS_INDEX_LABELS[class_index]}",
+                {"user_course_id": user_course.id, "class_index": class_index},
+                {
+                    "name": f"{user_course.course.name} - Class {class_label(class_index)}",
                     "academic_year": 2026,
                     "term": term,
-                    "schedule_day": day,
+                    "schedule_day": DAYS[slot % len(DAYS)],
                     "schedule_start_time": start_time,
                     "schedule_end_time": end_time,
-                    "room": room,
+                    "room": ROOMS[slot % len(ROOMS)],
                 },
             )
-            classes.append(cls)
-
-    print(f"Classes seeded: {len(classes)} classes")
-    return classes
+            slot += 1
+    print(f"Classes seeded: {slot} classes")
 
 
-def seed_class_students(session) -> list:
-    classes = session.query(Class).all()
-    students = (
-        session.query(User).filter_by(role=UserRole.STUDENT).all()
-    )
-
+def seed_class_students(session) -> None:
+    classes = all_of(session, Class)
+    students = all_of(session, User, role=UserRole.STUDENT)
     if not classes or not students:
         print("ClassStudents skipped: seed classes & users first")
-        return []
-
-    enrollments = []
+        return
     per_class = max(1, len(students) // len(classes))
-    idx = 0
+    index = 0
     for cls in classes:
         for _ in range(per_class):
-            student = students[idx % len(students)]
-            idx += 1
-            cs, _ = get_or_create(
-                session,
-                ClassStudent,
-                lookup={"class_id": cls.id, "user_id": student.id},
-            )
-            enrollments.append(cs)
-
-    print(f"ClassStudents seeded: {len(enrollments)} enrollments")
-    return enrollments
+            student = students[index % len(students)]
+            index += 1
+            get_or_create(session, ClassStudent, {"class_id": cls.id, "user_id": student.id})
+    print(f"ClassStudents seeded: {index} enrollments")
 
 
 SEEDERS = {
-    "users": lambda session, hashed, used_names: seed_users(
-        session, hashed, used_names
-    ),
-    "courses": lambda session, hashed, used_names: seed_courses(session),
-    "user_courses": lambda session, hashed, used_names: seed_user_courses(session),
-    "classes": lambda session, hashed, used_names: seed_classes(session),
-    "class_students": lambda session, hashed, used_names: seed_class_students(session),
+    "users": seed_users,
+    "courses": seed_courses,
+    "user_courses": seed_user_courses,
+    "classes": seed_classes,
+    "class_students": seed_class_students,
 }
 
 
-def seed(only: list[str] | None = None):
-    targets = only or list(SEEDERS.keys())
-
-    invalid = [t for t in targets if t not in SEEDERS]
-    if invalid:
-        raise ValueError(
-            f"Unknown seed target(s): {invalid}. Valid options: {list(SEEDERS.keys())}"
-        )
-
+def seed(only: list[str] | None = None) -> None:
+    targets = only or list(SEEDERS)
     session = SessionLocal()
-    hashed = hash_password(DEFAULT_PASSWORD)
-    used_names: set[str] = set()
-
     try:
         for target in targets:
-            SEEDERS[target](session, hashed, used_names)
-
+            SEEDERS[target](session)
         session.commit()
         print(f"Seed completed for: {', '.join(targets)}")
         if "users" in targets:
@@ -377,14 +207,11 @@ def seed(only: list[str] | None = None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Seed dummy data for local development."
-    )
+    parser = argparse.ArgumentParser(description="Seed dummy data for local development.")
     parser.add_argument(
         "--only",
         nargs="+",
-        choices=list(SEEDERS.keys()),
+        choices=list(SEEDERS),
         help="Seed only the specified table(s). If omitted, seeds everything.",
     )
-    args = parser.parse_args()
-    seed(only=args.only)
+    seed(only=parser.parse_args().only)

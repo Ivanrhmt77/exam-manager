@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.materials.models import FileType, MaterialStatus, SegmentationMode
+from app.validators import blank_to_none, required_text
 
 TOPIC_NAME_MAX = 255
 
@@ -45,22 +46,8 @@ class MaterialUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
 
-    @field_validator("title")
-    @classmethod
-    def clean_title(cls, value: str | None) -> str:
-        if value is None:
-            raise ValueError("must not be null")
-        value = value.strip()
-        if not value:
-            raise ValueError("must not be blank")
-        return value
-
-    @field_validator("description")
-    @classmethod
-    def blank_description(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        return value.strip() or None
+    _title = field_validator("title")(required_text)
+    _description = field_validator("description")(blank_to_none)
 
 
 class ReprocessRequest(BaseModel):

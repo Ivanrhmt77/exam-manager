@@ -5,6 +5,7 @@ import Badge from "@/shared/Badge"
 import { EmptyState, ErrorState } from "@/shared/DataState"
 import PageHeader from "@/shared/PageHeader"
 import { DELIVERY_LABELS } from "@/shared/academic"
+import { Panel } from "@/shared/Table"
 import { lecturerApi } from "@/features/lecturer/api"
 
 function ActiveClasses({ count }: { count: number }) {
@@ -36,13 +37,13 @@ export default function MyCoursesPage() {
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-xl border border-neutral-200 bg-white">
+        <Panel>
           <ErrorState error={error} onRetry={reload} />
-        </div>
+        </Panel>
       ) : (data ?? []).length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white">
+        <Panel>
           <EmptyState icon={BookX} title="Belum ada mata kuliah" description="Hubungi Admin untuk ditugaskan ke mata kuliah." />
-        </div>
+        </Panel>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {(data ?? []).map((course) => (

@@ -14,7 +14,7 @@ type SelectFieldProps = Omit<ComponentProps<"select">, "children"> & {
   required?: boolean
 }
 
-export const selectClassName =
+const selectClassName =
   "h-9 w-full appearance-none rounded-md border border-input bg-white pr-9 pl-3 text-sm text-neutral-900 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
 
 export default function SelectField({

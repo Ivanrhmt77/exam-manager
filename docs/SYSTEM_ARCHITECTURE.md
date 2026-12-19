@@ -92,14 +92,15 @@ server/
 └─ app/
    ├─ main.py          # FastAPI(), CORS, include_router, hook startup (pemulihan status)
    ├─ config.py        # Settings (satu-satunya pembaca environment)
-   ├─ database.py      # engine, SessionLocal, Base, get_db
+   ├─ database.py      # engine, SessionLocal, Base, get_db, timestamps(), get_or_404, commit_or_409
+   ├─ validators.py    # validator Pydantic bersama: reject_null, blank_to_none, non_blank, required_text
    ├─ security.py      # hash password, buat/baca JWT
-   ├─ deps.py          # get_current_user, require_role, require_course_access
+   ├─ deps.py          # get_current_user, require_role, require_lecturer, assigned_to, require_course_access
    ├─ llm.py           # generate_json()                (tahap AI)
-   ├─ storage.py       # material_dir(), save_file(), delete_material_dir()
+   ├─ storage.py       # material_dir(), original_path(), elements_path(), preview_path(), save_file(), delete_material_dir()
    ├─ auth/            # router, schemas
    ├─ users/           # models, schemas, router
-   ├─ academic/        # courses, user_courses, classes, class_students (models, schemas, router)
+   ├─ academic/        # models, schemas, period.py; router: courses.py, classes.py, calendar.py, me.py
    ├─ materials/       # models, schemas, router, extract.py, segment.py, figures.py, chunk.py, cli.py, pipeline.py
    ├─ topics/          # models, schemas, router
    ├─ questions/       # models, schemas, router   (bank soal + options)
@@ -107,7 +108,7 @@ server/
    └─ seed.py
 ```
 
-Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`, `enum_check`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. Sejak M3 **[ada]**: `llm.py` dan `materials/extract.py`, `segment.py`, `figures.py` (deskripsi gambar), `chunk.py`, `cli.py` (skrip uji tanpa DB). Sejak M4 **[ada]**: `deps.require_course_access` (dosen pengampu; selain itu 404), `storage.py`, `materials/{models,schemas,router,pipeline}.py` (tahap ekstraksi), pemulihan status saat startup di `main.py`. Sejak M5 **[ada]**: `topics/{models,schemas,router}.py`, model `MaterialSegment`/`MaterialChunk` di `materials/models.py`, pipeline lengkap, dan `figures.add_figures` (tahap deskripsi gambar yang dipakai bersama CLI dan pipeline). Modul konten lain dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus.
+Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_409`, `str_enum`, `enum_check`), `security.py`, `deps.py`, `auth/`, `users/`, `academic/`, `seed.py`, `tests/`. Sejak M3 **[ada]**: `llm.py` dan `materials/extract.py`, `segment.py`, `figures.py` (deskripsi gambar), `chunk.py`, `cli.py` (skrip uji tanpa DB). Sejak M4 **[ada]**: `deps.require_course_access` (dosen pengampu; selain itu 404), `storage.py`, `materials/{models,schemas,router,pipeline}.py` (tahap ekstraksi), pemulihan status saat startup di `main.py`. Sejak M5 **[ada]**: `topics/{models,schemas,router}.py`, model `MaterialSegment`/`MaterialChunk` di `materials/models.py`, pipeline lengkap, dan `figures.add_figures` (tahap deskripsi gambar yang dipakai bersama CLI dan pipeline). Modul konten lain dibuat pada milestone masing-masing. Lapisan lama berbasis tipe (`api/v1/endpoints`, `crud`, `models`, `schemas`, `core`, `db`) dan `worker/` sudah dihapus. Refactor sebelum M6 (tanpa perubahan API maupun skema): router `academic` dipecah per sumber (`courses.py` mata kuliah + penugasan dosen, `classes.py` kelas + peserta, `calendar.py` ringkasan admin + kalender akademik + periode berjalan, `me.py` data milik dosen), validator Pydantic bersama dipindah ke `validators.py`, kolom `created_at`/`updated_at` memakai `database.timestamps()`, path file materi dipindah dari `pipeline.py` ke `storage.py`, dan kondisi "dosen pengampu" memakai `deps.assigned_to`.
 
 ### 3.2 Tanggung jawab modul
 
@@ -124,7 +125,7 @@ Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_
 Aturan:
 
 - CRUD sederhana ditulis langsung di router dengan `Session` dari `Depends(get_db)`. Duplikasi ditangani oleh unique index dan `IntegrityError` → HTTP 409.
-- Skema `*Update` (PATCH) menolak `null` untuk kolom NOT NULL (validator `reject_null` di `app/users/schemas.py`) sehingga hasilnya 422, bukan `IntegrityError` → 409. Kolom yang boleh kosong (mis. `description`, `room`) tetap menerima `null`.
+- Skema `*Update` (PATCH) menolak `null` untuk kolom NOT NULL (validator `reject_null` di `app/validators.py`) sehingga hasilnya 422, bukan `IntegrityError` → 409. Kolom yang boleh kosong (mis. `description`, `room`) tetap menerima `null`.
 - File `service`/pipeline dibuat **hanya** ketika ada logika multi-langkah (materi, generasi). Tidak ada kelas repository, factory, atau manager.
 - Dependency antar modul: `materials`, `topics`, `questions`, `generation` boleh mengimpor model `academic`; tidak sebaliknya. `generation` boleh mengimpor model `materials`, `topics`, `questions`.
 - Logika yang dipakai ≥ 2 tempat dijadikan fungsi bantu (contoh: `get_or_404`).
@@ -176,7 +177,7 @@ PostgreSQL 16 (tanpa pgvector, D-33); 13 tabel; UUID; hard delete; migration Ale
 
 ## 6. File storage (D-09)
 
-`STORAGE_DIR` (bawaan `<repo>/storage` untuk pengembangan lokal, diabaikan git; container `api` memakai `/data` dari volume `storage_data`, D-35). Tata letak: `materials/{course_id}/{material_id}/original.{ext}`, `elements.json`, dan `preview.pdf` (hanya non-PDF; untuk PDF pratinjau = `original.pdf`, D-36). Nama file pengguna **tidak** dipakai di path (dicatat di `materials.original_filename` saja), sehingga tidak ada path traversal. `storage.py`: `material_dir`, `save_file`, `delete_material_dir`. `elements.json` berisi hasil `preprocess` (`format`, `layout`, `n_pages`, `overview`, `low_text_pages`, `elements`, `removed`); bila deskripsi gambar ditambahkan, berkas ditulis ulang dengan elemen bergambar, sehingga `material_segments.start_element_index`/`end_element_index` merujuk ke larik `elements` di berkas ini. Urutan operasi dan konsistensi file ↔ DB: DATABASE_DESIGN §10.1.
+`STORAGE_DIR` (bawaan `<repo>/storage` untuk pengembangan lokal, diabaikan git; container `api` memakai `/data` dari volume `storage_data`, D-35). Tata letak: `materials/{course_id}/{material_id}/original.{ext}`, `elements.json`, dan `preview.pdf` (hanya non-PDF; untuk PDF pratinjau = `original.pdf`, D-36). Nama file pengguna **tidak** dipakai di path (dicatat di `materials.original_filename` saja), sehingga tidak ada path traversal. `storage.py`: `material_dir`, `original_path`, `elements_path`, `preview_path`, `save_file`, `delete_material_dir`. `elements.json` berisi hasil `preprocess` (`format`, `layout`, `n_pages`, `overview`, `low_text_pages`, `elements`, `removed`); bila deskripsi gambar ditambahkan, berkas ditulis ulang dengan elemen bergambar, sehingga `material_segments.start_element_index`/`end_element_index` merujuk ke larik `elements` di berkas ini. Urutan operasi dan konsistensi file ↔ DB: DATABASE_DESIGN §10.1.
 
 ## 7. Integrasi LLM (D-10)
 

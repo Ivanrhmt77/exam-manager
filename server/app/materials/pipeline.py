@@ -59,20 +59,6 @@ CONVERT_TIMEOUT = 180
 TXT_FILTER = "--infilter=Text (encoded):UTF8,LF,,,"
 
 
-def original_path(material: Material):
-    return storage.material_dir(material.course_id, material.id) / f"original.{material.file_type.value}"
-
-
-def elements_path(material: Material):
-    return storage.material_dir(material.course_id, material.id) / "elements.json"
-
-
-def preview_path(material: Material):
-    if material.file_type == FileType.PDF:
-        return original_path(material)
-    return storage.material_dir(material.course_id, material.id) / "preview.pdf"
-
-
 def convert_to_pdf(source: Path, target: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -94,10 +80,10 @@ def convert_to_pdf(source: Path, target: Path) -> None:
 def _make_preview(material: Material) -> None:
     if material.file_type == FileType.PDF:
         return
-    target = preview_path(material)
+    target = storage.preview_path(material)
     target.unlink(missing_ok=True)
     try:
-        convert_to_pdf(original_path(material), target)
+        convert_to_pdf(storage.original_path(material), target)
     except Exception:
         logger.exception("material %s preview conversion failed", material.id)
 
@@ -108,7 +94,7 @@ class MaterialError(Exception):
 
 def _extract(material: Material) -> dict:
     try:
-        return extract(original_path(material))
+        return extract(storage.original_path(material))
     except ExtractionError:
         raise
     except Exception as exc:
@@ -117,7 +103,7 @@ def _extract(material: Material) -> dict:
 
 def _save_elements(material: Material, raw: dict, clean: dict, removed: list) -> None:
     data = {"format": raw["format"], **clean, "removed": removed}
-    storage.save_file(elements_path(material), json.dumps(data, ensure_ascii=False).encode("utf-8"))
+    storage.save_file(storage.elements_path(material), json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
 
 def _segment(clean: dict, manual_topics: list[str] | None) -> dict:
@@ -220,7 +206,7 @@ def process_material(material_id) -> None:
 
         _set_status(db, material, MaterialStatus.CHUNKING)
         elements, segments, _, warnings = add_figures(
-            original_path(material), raw, clean, removed, result["segments"]
+            storage.original_path(material), raw, clean, removed, result["segments"]
         )
         if elements is not clean["elements"]:
             _save_elements(material, raw, dict(clean, elements=elements), removed)
