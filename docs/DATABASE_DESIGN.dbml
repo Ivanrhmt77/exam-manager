@@ -56,11 +56,6 @@ Enum class_term {
   even_short
 }
 
-Enum class_status {
-  active
-  completed
-}
-
 Enum material_file_type {
   pdf
   docx
@@ -180,7 +175,6 @@ Table classes {
   name varchar [not null]
   academic_year integer [not null, note: 'tahun mulai, mis. 2026']
   term varchar(20) [not null, note: 'class_term']
-  status varchar(20) [not null, default: 'active', note: 'class_status']
   schedule_day varchar
   schedule_start_time time
   schedule_end_time time
@@ -191,6 +185,20 @@ Table classes {
   indexes {
     (user_course_id, academic_year, term, class_index) [unique, note: 'MIGRATION: saat ini unique (user_course_id, class_index) tanpa periode']
     (academic_year, term)
+  }
+}
+
+// Tanggal mulai periode yang dijadwalkan admin (D-42). Periode tanpa baris memakai tanggal bawaan.
+Table academic_period_starts {
+  id uuid [pk]
+  academic_year integer [not null]
+  term varchar(20) [not null, note: 'class_term']
+  start_date date [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (academic_year, term) [unique]
   }
 }
 

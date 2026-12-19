@@ -107,6 +107,7 @@ Tiga sumber berbeda ditemukan saat audit. Setiap konflik di bawah sudah diputusk
 | 3 | `user_courses` | Penugasan dosen ke mata kuliah; syarat akses konten | Ada |
 | 4 | `classes` | Kelas: satu dosen + satu mata kuliah + satu periode | Ada (ubah unique) |
 | 5 | `class_students` | Mahasiswa peserta kelas | Ada (belum ada endpoint) |
+| 5a | `academic_period_starts` | Tanggal mulai periode yang dijadwalkan admin (D-42) | Baru |
 | 6 | `materials` | Metadata file materi + status pemrosesan | Baru |
 | 7 | `topics` | Topik pembelajaran per dosen per mata kuliah | Baru |
 | 8 | `material_segments` | Bagian materi yang dipetakan ke satu topik | Baru |
@@ -175,13 +176,26 @@ Unique `(user_id, course_id)`.
 | `name` | `varchar` | NOT NULL | Dibentuk otomatis: "{mata kuliah} - Class {A..}" |
 | `academic_year` | `integer` | NOT NULL | Tahun mulai, mis. `2026` |
 | `term` | `varchar(20)` | NOT NULL | `odd`, `even`, `odd_short`, `even_short` |
-| `status` | `varchar(20)` | NOT NULL | `active` (default) / `completed` |
 | `schedule_day` | `varchar` | NULL | |
 | `schedule_start_time`, `schedule_end_time` | `time` | NULL | |
 | `room` | `varchar` | NULL | |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
 
 Unique final `(user_course_id, academic_year, term, class_index)`.
+
+Status kelas (Aktif/Selesai/Mendatang) tidak disimpan: dihitung dari (`academic_year`, `term`) terhadap periode sekarang (D-42). Kolom `status` dihapus oleh migration `b7d4e2f9a1c6`.
+
+### 5.4a `academic_period_starts` *(baru, D-42)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `academic_year` | `integer` | NOT NULL | Tahun mulai periode |
+| `term` | `varchar(20)` | NOT NULL | `odd`, `even`, `odd_short`, `even_short` (CHECK `ck_academic_period_starts_term`) |
+| `start_date` | `date` | NOT NULL | Tanggal mulai yang dijadwalkan admin |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | |
+
+Unique `(academic_year, term)`. Hanya periode yang tanggal mulainya diubah admin yang punya baris; periode lain memakai tanggal bawaan (D-42). Urutan tanggal antarperiode dijaga backend.
 
 ### 5.5 `class_students` *(ada)*
 
@@ -456,7 +470,7 @@ Pencarian teks soal: mulai dengan `ILIKE`. Tambahkan `pg_trgm` + GIN hanya jika 
 
 | Tabel | Constraint |
 |---|---|
-| Semua kolom enum | `ck_<tabel>_<kolom>`: `kolom IN (nilai enum)`. Ada sejak M2 untuk `users.role`, `courses.category`, `courses.delivery_type`, `classes.term`, `classes.status`; kolom enum di tabel baru (M4–M7) dibuat bersama CHECK-nya |
+| Semua kolom enum | `ck_<tabel>_<kolom>`: `kolom IN (nilai enum)`. Ada sejak M2 untuk `users.role`, `courses.category`, `courses.delivery_type`, `classes.term` (`ck_classes_status` dihapus di D-42), `academic_period_starts.term`; kolom enum di tabel baru (M4–M7) dibuat bersama CHECK-nya |
 | `users` | `email = lower(email)`; `role <> 'lecturer' OR nip IS NOT NULL`; `role <> 'student' OR nrp IS NOT NULL` |
 | `materials` | `file_size_bytes > 0` |
 | `material_segments` | `position >= 1`; `end_element_index >= start_element_index` |
@@ -634,6 +648,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M2 | CHECK enum | `ck_users_role`, `ck_courses_category`, `ck_courses_delivery_type`, `ck_classes_term`, `ck_classes_status` (revisi `7c1e4b2a9d55`) | Gagal bila ada data dengan nilai di luar daftar; periksa dengan `SELECT DISTINCT` per kolom dahulu |
 | M4 | `materials` | Tabel `materials` + index, tanpa `segmentation_mode`, `manual_topics`, `warning`; CHECK status `pending`/`extracting`/`ready`/`failed` (D-35). Revisi `84bceed0758c` | — |
 | M5 | `topics`, `material_segments`, `material_chunks`; kolom materi | `material_segments` tanpa `heading` (D-34). Tambah `materials.segmentation_mode` (termasuk nilai `manual`, D-30), `materials.manual_topics`, `materials.warning` (D-34), dan nilai status `segmenting`, `chunking` (D-35). Revisi `5d2f9a7c3e61`; `9e4b1c7a2f08` menjadikan `material_segments.topic_id` NOT NULL ON DELETE CASCADE (D-38); `c3a8e5d1b7f4` menambah `topics.merged_into_topic_id` dan unique nama parsial (D-40) | Mengganti CHECK `ck_materials_status`; materi `ready` dari M4 belum punya segmen dan perlu Proses ulang |
+| Pra-M6 | `academic_period_starts`; `classes` | Tabel jadwal tanggal mulai periode + CHECK term + unique `(academic_year, term)`; hapus `classes.status` dan `ck_classes_status` (D-42). Revisi `b7d4e2f9a1c6` | Nilai status manual hilang; downgrade mengisi `active` |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct`; kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31) | — |
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id`; `source_quote`, `source_chunk_id` (D-32) | — |
 

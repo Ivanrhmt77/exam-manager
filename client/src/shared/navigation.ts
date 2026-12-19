@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   BookOpen,
+  CalendarDays,
   FileText,
   GraduationCap,
   LayoutDashboard,
@@ -48,6 +49,7 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
         { label: "Mahasiswa", to: "/admin/students", icon: GraduationCap },
         { label: "Mata Kuliah", to: "/admin/courses", icon: Library },
         { label: "Kelas", to: "/admin/classes", icon: Users },
+        { label: "Kalender Akademik", to: "/admin/academic-calendar", icon: CalendarDays },
       ],
     },
     {
@@ -73,6 +75,7 @@ export function courseNavigation(courseId: string): NavGroup[] {
     {
       label: "Mata Kuliah",
       items: [
+        { label: "Ringkasan", to: `/courses/${courseId}`, icon: LayoutDashboard, end: true },
         { label: "Materi", to: `/courses/${courseId}/materials`, icon: FileText },
         { label: "Topik", to: `/courses/${courseId}/topics`, icon: Tags },
       ],

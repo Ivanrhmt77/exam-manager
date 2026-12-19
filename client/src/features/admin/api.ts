@@ -3,8 +3,8 @@ import type { User } from "@/lib/auth"
 import type { ImportResult } from "@/features/admin/importFile"
 import type { CourseImportRow, UserImportRow } from "@/features/admin/importers"
 import type {
+  AcademicYearCalendar,
   ClassItem,
-  ClassStatus,
   ClassStudent,
   Course,
   CourseCategory,
@@ -42,7 +42,7 @@ export type ClassCreateInput = ClassSchedule & {
   term: Term
 }
 
-export type ClassPatch = ClassSchedule & { academic_year: number; term: Term; status: ClassStatus }
+export type ClassPatch = ClassSchedule & { academic_year: number; term: Term }
 
 export type AddStudentsResult = {
   added: ClassStudent[]
@@ -60,6 +60,12 @@ export type AdminSummary = {
 
 export const adminApi = {
   summary: () => api.get<AdminSummary>("/admin/summary").then((r) => r.data),
+  academicCalendar: (academicYear: number | null) =>
+    api
+      .get<AcademicYearCalendar>("/admin/academic-calendar", { params: academicYear === null ? {} : { academic_year: academicYear } })
+      .then((r) => r.data),
+  saveAcademicCalendar: (academicYear: number, starts: Record<Term, string>) =>
+    api.put<AcademicYearCalendar>(`/admin/academic-calendar/${academicYear}`, starts).then((r) => r.data),
   users: (role: ManagedRole) => api.get<User[]>("/users", { params: { role } }).then((r) => r.data),
   allUsers: () => api.get<User[]>("/users").then((r) => r.data),
   importUsers: (role: ManagedRole, rows: UserImportRow[]) =>

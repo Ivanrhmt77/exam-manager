@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router"
 import { LogOut, Menu, X } from "lucide-react"
 import AppLogo from "@/shared/AppLogo"
+import PeriodChip from "@/shared/PeriodChip"
 import { NAVIGATION, courseNavigation, initials, profilePath } from "@/shared/navigation"
 import { ROLE_LABELS, useAuth, useCurrentUser, type UserRole } from "@/lib/auth"
 import { cn } from "@/lib/utils"
@@ -136,17 +137,20 @@ export default function RoleShell({ role }: { role: UserRole }) {
           <div className="lg:hidden">
             <AppLogo />
           </div>
-          <Link
-            to={profilePath(role)}
-            className="ml-auto flex items-center gap-3 rounded-lg px-2 py-1.5 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-primary-500"
-            aria-label="Profil saya"
-          >
-            <span className="hidden text-right sm:block">
-              <span className="block type-label-lg text-neutral-900">{user.name}</span>
-              <span className="block type-body-sm text-neutral-500">{ROLE_LABELS[user.role]}</span>
-            </span>
-            <Avatar name={user.name} />
-          </Link>
+          <div className="ml-auto flex items-center gap-3">
+            <PeriodChip />
+            <Link
+              to={profilePath(role)}
+              className="flex items-center gap-3 rounded-lg px-2 py-1.5 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-primary-500"
+              aria-label="Profil saya"
+            >
+              <span className="hidden text-right sm:block">
+                <span className="block type-label-lg text-neutral-900">{user.name}</span>
+                <span className="block type-body-sm text-neutral-500">{ROLE_LABELS[user.role]}</span>
+              </span>
+              <Avatar name={user.name} />
+            </Link>
+          </div>
         </header>
         <main className="flex-1 overflow-y-auto">
           <Outlet />

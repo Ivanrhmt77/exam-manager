@@ -48,6 +48,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | ADM-4 | Penugasan dosen ke mata kuliah (`user_courses`) | |
 | ADM-5 | CRUD kelas (satu dosen + satu mata kuliah + periode) | Backend sudah ada |
 | ADM-6 | Kelola peserta kelas (tambah/keluarkan mahasiswa) | Selesai di M2 |
+| ADM-10 | Periode akademik berjalan otomatis; admin menjadwalkan tanggal mulai periode (mis. Antara lebih awal); periode tampil di topbar semua role; status kelas (Aktif/Selesai/Mendatang) dihitung dari periode | D-42 |
 
 ### 1.3 Materi dan pemrosesan dokumen (Dosen) — M4, M5
 
@@ -109,6 +110,7 @@ Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1
 | ADM-8 | Tambah peserta kelas massal (tempel daftar NRP) | M2 |
 | ADM-9 | Impor dosen, mahasiswa, dan mata kuliah dari file CSV/JSON (baris valid dibuat, baris bermasalah dilaporkan) | M2 |
 | CLS-1 | "Kelas Saya" dosen dan detail kelas, hanya baca | M2 |
+| CLS-2 | Kartu Mata Kuliah Saya menampilkan jumlah kelas aktif dosen; halaman Ringkasan mata kuliah (info mata kuliah + kelas dosen) | D-42 |
 | GEN-6 | Riwayat generasi per mata kuliah (parameter, status, waktu respons, jumlah diterima) | M7 |
 | GEN-7 | "Simpan semua" pada layar review | M7 |
 | TOP-3 | Gabung dua topik (materi topik asal menjadi bagian topik tujuan; nama hasil: nama tujuan, nama asal, atau nama baru); topik mencatat topik yang digabung ke dalamnya dan dapat **dipisahkan** kembali | M5, D-39, D-40 |

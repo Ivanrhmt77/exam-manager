@@ -1,19 +1,32 @@
+from datetime import timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.academic.models import (
+    AcademicPeriodStart,
     Class,
-    ClassStatus,
     ClassStudent,
     Course,
     CourseCategory,
     CourseDeliveryType,
+    Term,
     UserCourse,
 )
+from app.academic.period import (
+    TERMS,
+    Schedule,
+    current_period,
+    default_start,
+    period_index,
+    shift,
+    today,
+    with_status,
+)
 from app.academic.schemas import (
+    AcademicYearCalendar,
     AdminSummary,
     ClassCreate,
     ClassOut,
@@ -26,15 +39,19 @@ from app.academic.schemas import (
     CourseCreate,
     CourseOut,
     CourseUpdate,
+    CurrentPeriodOut,
+    MyCourseOut,
     UserCourseCreate,
     UserCourseOut,
+    YearStartsSet,
 )
 from app.database import commit_or_409, get_db, get_or_404
-from app.deps import require_course_access, require_role
+from app.deps import get_current_user, require_course_access, require_role
 from app.users.models import User, UserRole
 
 router = APIRouter(tags=["academic"], dependencies=[Depends(require_role(UserRole.ADMIN))])
 me_router = APIRouter(prefix="/me", tags=["me"])
+period_router = APIRouter(tags=["academic"])
 
 CLASS_LOAD = selectinload(Class.user_course).selectinload(UserCourse.course)
 CLASS_LECTURER_LOAD = selectinload(Class.user_course).selectinload(UserCourse.user)
@@ -224,7 +241,7 @@ def create_class(payload: ClassCreate, db: Session = Depends(get_db)):
     db.add(cls)
     commit_or_409(db, DUPLICATE_CLASS)
     db.refresh(cls)
-    return cls
+    return with_status(db, [cls])[0]
 
 
 @router.get("/classes", response_model=list[ClassOut])
@@ -236,12 +253,12 @@ def list_classes(user_course_id: UUID | None = None, db: Session = Depends(get_d
     )
     if user_course_id is not None:
         query = query.where(Class.user_course_id == user_course_id)
-    return db.scalars(query).all()
+    return with_status(db, db.scalars(query).all())
 
 
 @router.get("/classes/{class_id}", response_model=ClassOut)
 def get_class(class_id: UUID, db: Session = Depends(get_db)):
-    return get_or_404(db, Class, class_id, "Class not found")
+    return with_status(db, [get_or_404(db, Class, class_id, "Class not found")])[0]
 
 
 @router.patch("/classes/{class_id}", response_model=ClassOut)
@@ -251,7 +268,7 @@ def update_class(class_id: UUID, payload: ClassUpdate, db: Session = Depends(get
         setattr(cls, field, value)
     commit_or_409(db, DUPLICATE_CLASS)
     db.refresh(cls)
-    return cls
+    return with_status(db, [cls])[0]
 
 
 @router.delete("/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -334,14 +351,99 @@ def admin_summary(db: Session = Depends(get_db)):
     def count(query) -> int:
         return db.scalar(query) or 0
 
+    academic_year, term = current_period(db)
     return {
         "lecturers": count(select(func.count(User.id)).where(User.role == UserRole.LECTURER)),
         "students": count(select(func.count(User.id)).where(User.role == UserRole.STUDENT)),
         "courses": count(select(func.count(Course.id))),
         "classes": count(select(func.count(Class.id))),
         "active_classes": count(
-            select(func.count(Class.id)).where(Class.status == ClassStatus.ACTIVE)
+            select(func.count(Class.id)).where(
+                Class.academic_year == academic_year, Class.term == term
+            )
         ),
+    }
+
+
+def _year_calendar(db: Session, academic_year: int) -> dict:
+    schedule = Schedule(db)
+    current = schedule.current(today())
+    first = (academic_year, Term.ODD)
+    return {
+        "academic_year": academic_year,
+        "current_academic_year": current[0],
+        "earliest_start": schedule.start(shift(first, -1)) + timedelta(days=1),
+        "next_year_start": schedule.start(shift(first, len(TERMS))),
+        "periods": [
+            {
+                "term": term,
+                "start_date": schedule.start((academic_year, term)),
+                "default_start_date": default_start((academic_year, term)),
+                "custom": (academic_year, term) in schedule.custom,
+                "current": (academic_year, term) == current,
+            }
+            for term in TERMS
+        ],
+    }
+
+
+@router.get("/admin/academic-calendar", response_model=AcademicYearCalendar)
+def get_academic_calendar(academic_year: int | None = None, db: Session = Depends(get_db)):
+    if academic_year is None:
+        academic_year = current_period(db)[0]
+    return _year_calendar(db, academic_year)
+
+
+@router.put("/admin/academic-calendar/{academic_year}", response_model=AcademicYearCalendar)
+def set_academic_calendar(academic_year: int, payload: YearStartsSet, db: Session = Depends(get_db)):
+    calendar = _year_calendar(db, academic_year)
+    starts = [getattr(payload, term.value) for term in TERMS]
+    in_order = all(earlier < later for earlier, later in zip(starts, starts[1:]))
+    if not in_order or starts[0] < calendar["earliest_start"] or starts[-1] >= calendar["next_year_start"]:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Start dates must be in semester order within the academic year"
+        )
+    schedule = Schedule(db)
+    current = period_index(schedule.current(today()))
+    for term, start_date in zip(TERMS, starts):
+        period = (academic_year, term)
+        if period_index(period) < current and start_date != schedule.start(period):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Completed periods cannot be rescheduled"
+            )
+    rows = {
+        Term(row.term): row
+        for row in db.scalars(
+            select(AcademicPeriodStart).where(AcademicPeriodStart.academic_year == academic_year)
+        )
+    }
+    for term, start_date in zip(TERMS, starts):
+        row = rows.get(term)
+        if start_date == default_start((academic_year, term)):
+            if row is not None:
+                db.delete(row)
+        elif row is None:
+            db.add(AcademicPeriodStart(academic_year=academic_year, term=term, start_date=start_date))
+        else:
+            row.start_date = start_date
+    db.commit()
+    return _year_calendar(db, academic_year)
+
+
+@period_router.get("/academic-period", response_model=CurrentPeriodOut)
+def get_current_academic_period(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    schedule = Schedule(db)
+    current = schedule.current(today())
+    following = shift(current, 1)
+    return {
+        "academic_year": current[0],
+        "term": current[1],
+        "start_date": schedule.start(current),
+        "next_academic_year": following[0],
+        "next_term": following[1],
+        "next_start_date": schedule.start(following),
     }
 
 
@@ -361,7 +463,7 @@ def _get_my_class(db: Session, user: User, class_id: UUID) -> Class:
     return cls
 
 
-@me_router.get("/courses", response_model=list[CourseOut])
+@me_router.get("/courses", response_model=list[MyCourseOut])
 def my_courses(
     user: User = Depends(require_role(UserRole.LECTURER)), db: Session = Depends(get_db)
 ):
@@ -372,7 +474,23 @@ def my_courses(
         .options(selectinload(Course.lecturers))
         .order_by(Course.code)
     )
-    return db.scalars(query).all()
+    courses = db.scalars(query).all()
+    academic_year, term = current_period(db)
+    counts = dict(
+        db.execute(
+            select(UserCourse.course_id, func.count(Class.id))
+            .join(Class, Class.user_course_id == UserCourse.id)
+            .where(
+                UserCourse.user_id == user.id,
+                Class.academic_year == academic_year,
+                Class.term == term,
+            )
+            .group_by(UserCourse.course_id)
+        ).all()
+    )
+    for course in courses:
+        course.active_class_count = counts.get(course.id, 0)
+    return courses
 
 
 @me_router.get("/courses/{course_id}", response_model=CourseOut)
@@ -385,7 +503,7 @@ def my_classes(
     user: User = Depends(require_role(UserRole.LECTURER)), db: Session = Depends(get_db)
 ):
     query = _my_classes(user).order_by(Class.academic_year.desc(), Class.term, Class.name)
-    return db.scalars(query).all()
+    return with_status(db, db.scalars(query).all())
 
 
 @me_router.get("/classes/{class_id}", response_model=ClassOut)
@@ -394,7 +512,7 @@ def my_class(
     user: User = Depends(require_role(UserRole.LECTURER)),
     db: Session = Depends(get_db),
 ):
-    return _get_my_class(db, user, class_id)
+    return with_status(db, [_get_my_class(db, user, class_id)])[0]
 
 
 @me_router.get("/classes/{class_id}/students", response_model=list[ClassStudentOut])

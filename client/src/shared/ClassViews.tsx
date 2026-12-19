@@ -11,7 +11,8 @@ import {
 } from "@/shared/academic"
 
 export function ClassStatusBadge({ status }: { status: ClassItem["status"] }) {
-  return <Badge tone={status === "active" ? "success" : "neutral"}>{CLASS_STATUS_LABELS[status]}</Badge>
+  const tone = status === "active" ? "success" : status === "upcoming" ? "primary" : "neutral"
+  return <Badge tone={tone}>{CLASS_STATUS_LABELS[status]}</Badge>
 }
 
 function InfoItem({ icon: Icon, label, children }: { icon: typeof Users; label: string; children: ReactNode }) {

@@ -1,7 +1,7 @@
 import enum
 import uuid
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Time, func, select, text
+from sqlalchemy import Column, Date, DateTime, ForeignKey, Index, Integer, String, Time, func, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import column_property, relationship
 
@@ -45,6 +45,7 @@ class Term(str, enum.Enum):
 class ClassStatus(str, enum.Enum):
     ACTIVE = "active"
     COMPLETED = "completed"
+    UPCOMING = "upcoming"
 
 
 class Course(Base):
@@ -104,12 +105,6 @@ class Class(Base):
     name = Column(String, nullable=False)
     academic_year = Column(Integer, nullable=False)
     term = Column(str_enum(Term, 20), nullable=False)
-    status = Column(
-        str_enum(ClassStatus, 20),
-        nullable=False,
-        default=ClassStatus.ACTIVE,
-        server_default=text("'active'"),
-    )
     schedule_day = Column(String, nullable=True)
     schedule_start_time = Column(Time, nullable=True)
     schedule_end_time = Column(Time, nullable=True)
@@ -137,7 +132,6 @@ class Class(Base):
         ),
         Index("ix_classes_academic_year_term", "academic_year", "term"),
         enum_check("term", Term, "ck_classes_term"),
-        enum_check("status", ClassStatus, "ck_classes_status"),
     )
 
 
@@ -159,6 +153,21 @@ class ClassStudent(Base):
     __table_args__ = (
         Index("ix_class_students_class_id_user_id_unique", "class_id", "user_id", unique=True),
         Index("ix_class_students_user_id", "user_id"),
+    )
+
+
+class AcademicPeriodStart(Base):
+    __tablename__ = "academic_period_starts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    academic_year = Column(Integer, nullable=False)
+    term = Column(str_enum(Term, 20), nullable=False)
+    start_date = Column(Date, nullable=False)
+    created_at, updated_at = _timestamps()
+
+    __table_args__ = (
+        Index("ux_academic_period_starts_period", "academic_year", "term", unique=True),
+        enum_check("term", Term, "ck_academic_period_starts_term"),
     )
 
 

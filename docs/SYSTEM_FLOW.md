@@ -84,6 +84,8 @@ flowchart TD
     K -->|kosong| M["DELETE, cascade user_courses, classes, class_students"]
 ```
 
+**Periode akademik dan status kelas (D-42).** Urutan periode: Ganjil → Antara Ganjil → Genap → Antara Genap. Tanggal mulai bawaan tahun akademik Y: 1 Agu Y, 1 Jan Y+1, 1 Feb Y+1, 1 Jul Y+1; admin dapat menggantinya per periode (`academic_period_starts`), asalkan tetap setelah tanggal mulai periode sebelumnya dan sebelum periode berikutnya. Periode sekarang = periode dengan tanggal mulai terakhir yang ≤ hari ini (WIB), jadi periode berganti sendiri tanpa tindakan admin. Status kelas dihitung saat respons dibuat: sama = Aktif, lebih awal = Selesai, lebih akhir = Mendatang. Ringkasan admin dan `active_class_count` di `GET /me/courses` menghitung kelas pada periode sekarang.
+
 ## 4. Dosen mengelola materi dan upload (MAT-1..5)
 
 ```mermaid
@@ -264,6 +266,7 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
 
 | Objek | Status | Terminal |
 |---|---|---|
+| `classes` (dihitung, D-42) | upcoming, active, completed | — |
 | `materials` | pending, extracting, segmenting, chunking, ready, failed | ready, failed |
 | `question_generations` | pending, processing, completed, failed | completed, failed |
 | `generated_questions` (`review_status`) | pending, accepted, rejected | accepted, rejected |

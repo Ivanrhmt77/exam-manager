@@ -32,7 +32,6 @@ describe("validateClassForm", () => {
     lecturer_id: "l",
     academic_year: "2026",
     term: "odd",
-    status: "active",
     schedule_day: "",
     schedule_start_time: "",
     schedule_end_time: "",

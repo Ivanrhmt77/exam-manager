@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from pathlib import Path
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-that-is-long-enough-123456")
@@ -12,6 +13,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app import llm
+from app.academic import period
 from app.config import settings
 from app.database import get_db
 from app.main import app
@@ -24,6 +26,7 @@ SERVER_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "password123"
 _PASSWORD_HASH = hash_password(PASSWORD)
 FAKE_PREVIEW = b"%PDF-1.4 preview"
+TODAY = date(2026, 12, 18)
 
 
 def fake_convert_to_pdf(source, target):
@@ -113,6 +116,7 @@ def client(db, monkeypatch, tmp_path, llm_stub):
     monkeypatch.setattr(db, "close", lambda: None)
     monkeypatch.setattr(pipeline, "SessionLocal", lambda: db)
     monkeypatch.setattr(pipeline, "convert_to_pdf", fake_convert_to_pdf)
+    monkeypatch.setattr(period, "today", lambda: TODAY)
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as c:
         yield c

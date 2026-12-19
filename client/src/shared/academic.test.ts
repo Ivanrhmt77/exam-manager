@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { classLetter, formatPeriod, formatSchedule, nextClassIndex, parseNrpList, periodOptions } from "@/shared/academic"
+import { classLetter, formatDate, formatPeriod, formatSchedule, nextClassIndex, parseNrpList, periodOptions } from "@/shared/academic"
 
 describe("classLetter", () => {
   it("matches the backend labels", () => {
@@ -10,7 +10,12 @@ describe("classLetter", () => {
 describe("formatting", () => {
   it("formats academic periods", () => {
     expect(formatPeriod(2026, "odd")).toBe("2026/2027 Ganjil")
-    expect(formatPeriod(2025, "even_short")).toBe("2025/2026 Pendek Genap")
+    expect(formatPeriod(2025, "even_short")).toBe("2025/2026 Antara Genap")
+  })
+
+  it("formats ISO dates without timezone shifts", () => {
+    expect(formatDate("2027-01-01")).toBe("1 Januari 2027")
+    expect(formatDate("2026-12-24")).toBe("24 Desember 2026")
   })
 
   it("formats schedules", () => {

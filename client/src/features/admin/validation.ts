@@ -38,7 +38,6 @@ export type ClassFormValues = {
   lecturer_id: string
   academic_year: string
   term: string
-  status: string
   schedule_day: string
   schedule_start_time: string
   schedule_end_time: string

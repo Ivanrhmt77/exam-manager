@@ -9,15 +9,14 @@ import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import ComboboxField from "@/shared/ComboboxField"
 import SelectField from "@/shared/SelectField"
 import {
-  CLASS_STATUS_LABELS,
   DAYS,
   TERM_LABELS,
   classLetter,
+  fetchCurrentPeriod,
   formatAcademicYear,
   nextClassIndex,
   toOptions,
   type ClassItem,
-  type ClassStatus,
   type Course,
   type Term,
 } from "@/shared/academic"
@@ -40,7 +39,6 @@ const EMPTY: ClassFormValues = {
   lecturer_id: "",
   academic_year: String(CURRENT_YEAR),
   term: "",
-  status: "active",
   schedule_day: "",
   schedule_start_time: "",
   schedule_end_time: "",
@@ -73,7 +71,6 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
             lecturer_id: classItem.lecturer.id,
             academic_year: String(classItem.academic_year),
             term: classItem.term,
-            status: classItem.status,
             schedule_day: classItem.schedule_day ?? "",
             schedule_start_time: classItem.schedule_start_time?.slice(0, 5) ?? "",
             schedule_end_time: classItem.schedule_end_time?.slice(0, 5) ?? "",
@@ -83,6 +80,19 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
     )
     setErrors({})
     setError(null)
+    if (classItem) return
+    let cancelled = false
+    fetchCurrentPeriod()
+      .then((period) => {
+        if (cancelled) return
+        setValues((current) =>
+          current.term ? current : { ...current, academic_year: String(period.academic_year), term: period.term },
+        )
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
   }, [open, classItem])
 
   const courseOptions = useMemo(
@@ -144,7 +154,6 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
             ...schedule,
             academic_year: Number(values.academic_year),
             term: values.term as Term,
-            status: values.status as ClassStatus,
           })
         : await adminApi.createClass({
             ...schedule,
@@ -209,7 +218,7 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
               tidak dapat diubah.
             </div>
           )}
-          <div className={creating ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-3"}>
+          <div className="grid gap-4 sm:grid-cols-2">
             <SelectField
               id="class-year"
               label="Tahun akademik"
@@ -231,18 +240,10 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
               error={errors.term}
               disabled={saving}
             />
-            {!creating && (
-              <SelectField
-                id="class-status"
-                label="Status"
-                required
-                options={toOptions(CLASS_STATUS_LABELS)}
-                value={values.status}
-                onChange={set("status")}
-                disabled={saving}
-              />
-            )}
           </div>
+          <p className="-mt-2 type-body-sm text-neutral-500">
+            Status kelas mengikuti periode akademik: Aktif bila periodenya sama dengan periode sekarang.
+          </p>
           {predictedLetter && (
             <div className="rounded-lg bg-primary-50 px-4 py-3 type-body-sm text-primary-700">
               Kelas ini akan menjadi <span className="font-semibold">Kelas {predictedLetter}</span>

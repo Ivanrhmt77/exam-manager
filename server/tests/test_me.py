@@ -44,6 +44,7 @@ def test_lecturer_sees_only_own_courses_and_classes(client, auth, setup):
     headers = auth(setup["own"])
     courses = client.get("/api/v1/me/courses", headers=headers).json()
     assert [c["id"] for c in courses] == [setup["course"]["id"]]
+    assert courses[0]["active_class_count"] == 1
     classes = client.get("/api/v1/me/classes", headers=headers).json()
     assert [c["id"] for c in classes] == [setup["own_class"]["id"]]
     assert classes[0]["student_count"] == 1
@@ -73,3 +74,14 @@ def test_lecturer_cannot_manage_class_students(client, auth, setup):
     url = f"/api/v1/classes/{setup['own_class']['id']}/students"
     assert client.get(url, headers=headers).status_code == 403
     assert client.post(url, headers=headers, json={"nrps": ["1"]}).status_code == 403
+
+
+def test_active_class_count_counts_only_current_period(client, auth, admin_headers, setup):
+    own_uc = {"course_id": setup["course"]["id"], "user": {"id": str(setup["own"].id)}}
+    new_class(client, admin_headers, own_uc)
+    new_class(client, admin_headers, own_uc, year=2025, term="even")
+    new_class(client, admin_headers, own_uc, year=2027, term="odd")
+    courses = client.get("/api/v1/me/courses", headers=auth(setup["own"])).json()
+    assert courses[0]["active_class_count"] == 2
+    classes = client.get("/api/v1/me/classes", headers=auth(setup["own"])).json()
+    assert sorted(c["status"] for c in classes) == ["active", "active", "completed", "upcoming"]

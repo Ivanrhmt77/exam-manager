@@ -328,6 +328,10 @@ flowchart LR
   - Perbaikan kelima (D-41): hapus materi massal (mode Pilih, `POST /courses/{id}/materials/bulk-delete`); pesan sukses pemrosesan hanya sekali; badge "Gabungan N segmen"; pencarian topik tujuan di modal Gabungkan. pytest 221, Vitest 65.
   - Belum: jumlah soal per topik dan tanda soal (D-31) menunggu tabel `questions` (M6); penolakan 409 selama generasi berjalan menunggu M7. Materi yang sudah `ready` di M4 belum punya segmen: tekan Proses ulang.
 
+### Perbaikan sebelum M6 (D-42)
+
+- **Status:** selesai (2026-12-18). Periode akademik berjalan otomatis + jadwal tanggal mulai oleh admin (`academic_period_starts`, `/admin/academic-calendar`, halaman admin Kalender Akademik berupa tabel per tahun ajaran), chip periode di topbar semua role (`GET /academic-period`); `classes.status` dihapus, status kelas dihitung (Aktif/Selesai/Mendatang), migration `b7d4e2f9a1c6`; `active_class_count` di `GET /me/courses` dan kartu Mata Kuliah Saya; halaman Ringkasan mata kuliah `/courses/:courseId`. pytest 239, Vitest 66.
+
 ### M6 — Bank soal
 
 - **Tujuan:** Bank soal dapat dipakai penuh tanpa AI.

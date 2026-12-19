@@ -22,14 +22,14 @@ export default function Modal({ open, onClose, title, description, size = "md", 
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-neutral-900/40 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <Dialog.Viewport className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center">
+        <Dialog.Viewport className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:items-center sm:p-6">
           <Dialog.Popup
             className={cn(
-              "relative my-8 w-full rounded-2xl border border-neutral-200 bg-white shadow-xl transition-all duration-150 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+              "relative flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl sm:max-h-[calc(100dvh-3rem)] border border-neutral-200 bg-white shadow-xl transition-all duration-150 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
               size === "lg" ? "max-w-2xl" : "max-w-lg",
             )}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-6 py-4">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-200 px-6 py-4">
               <div className="min-w-0">
                 <Dialog.Title className="type-title-lg text-neutral-900">{title}</Dialog.Title>
                 {description && (
@@ -43,7 +43,9 @@ export default function Modal({ open, onClose, title, description, size = "md", 
                 <X className="size-4" aria-hidden="true" />
               </Dialog.Close>
             </div>
-            {children}
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [&>form]:flex [&>form]:min-h-0 [&>form]:flex-1 [&>form]:flex-col">
+              {children}
+            </div>
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>
@@ -52,12 +54,12 @@ export default function Modal({ open, onClose, title, description, size = "md", 
 }
 
 export function ModalBody({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col gap-4 px-6 py-5", className)}>{children}</div>
+  return <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5", className)}>{children}</div>
 }
 
 export function ModalFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-neutral-200 bg-neutral-50 px-6 py-3">
+    <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-neutral-200 bg-neutral-50 px-6 py-3">
       {children}
     </div>
   )

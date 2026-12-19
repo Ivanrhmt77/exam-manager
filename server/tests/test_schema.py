@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, Term
+from app.academic.models import CourseCategory, CourseDeliveryType, Term
 from app.materials.models import FileType, MaterialStatus, SegmentationMode
 from app.users.models import UserRole
 
@@ -13,7 +13,7 @@ ENUM_CHECKS = {
     "ck_courses_category": ("courses", CourseCategory),
     "ck_courses_delivery_type": ("courses", CourseDeliveryType),
     "ck_classes_term": ("classes", Term),
-    "ck_classes_status": ("classes", ClassStatus),
+    "ck_academic_period_starts_term": ("academic_period_starts", Term),
     "ck_materials_status": ("materials", MaterialStatus),
     "ck_materials_file_type": ("materials", FileType),
     "ck_materials_segmentation_mode": ("materials", SegmentationMode),

@@ -11,6 +11,7 @@ const SHORTCUTS = [
   { to: "/admin/lecturers", label: "Kelola dosen", description: "Tambah akun, reset password, dan aktivasi." },
   { to: "/admin/courses", label: "Kelola mata kuliah", description: "Data mata kuliah dan penugasan dosen." },
   { to: "/admin/classes", label: "Kelola kelas", description: "Kelas per periode dan peserta kelas." },
+  { to: "/admin/academic-calendar", label: "Kalender akademik", description: "Periode berjalan dan tanggal mulai periode berikutnya." },
 ]
 
 export default function AdminDashboardPage() {
@@ -37,7 +38,7 @@ export default function AdminDashboardPage() {
           />
         </div>
       )}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {SHORTCUTS.map((item) => (
           <Link
             key={item.to}

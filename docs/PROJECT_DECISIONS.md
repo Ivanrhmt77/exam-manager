@@ -51,6 +51,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-39 | Topik hanya lahir dari materi (tanpa Tambah topik); aksi topik sama di halaman Topik dan detail materi (Ubah, Gabungkan dengan pilihan nama, Pisahkan); Ganti topik per bagian dihapus; mode Pilih untuk hapus massal; isi chunk dapat dilihat di halaman Topik. Diubah oleh D-40 |
 | D-40 | Gabung topik mencatat riwayat: topik asal disembunyikan (`topics.merged_into_topic_id`), bukan dihapus; Pisahkan mengembalikan topik yang pernah digabung (menggantikan pisah per materi) |
 | D-41 | Hapus materi massal lewat mode Pilih di halaman Materi; pesan sukses pemrosesan hanya tampil sekali setelah pemrosesan yang diamati di halaman selesai |
+| D-42 | Periode akademik berjalan otomatis menurut tanggal mulai bawaan; admin dapat menjadwalkan tanggal mulai lain per periode; periode tampil di topbar semua role; status kelas dihitung dari periode, kolom `classes.status` dihapus; halaman Ringkasan mata kuliah dan jumlah kelas aktif di kartu mata kuliah |
 
 ## 2. Keputusan
 
@@ -442,6 +443,19 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** Uji UI: menghapus banyak materi uji satu per satu lambat; pesan sukses yang selalu tampil tidak memberi informasi baru.
 - **Alternatif:** pesan sukses lewat toast; menyimpan status "sudah dilihat" di server.
 - **Konsekuensi:** Pada M7, hapus massal juga harus ditolak bila salah satu materi dipakai generasi berjalan (D-31).
+
+### D-42 — Periode akademik otomatis dan status kelas turunan
+
+- **Keputusan (2026-12-18, disetujui pengguna sebelum M6):**
+  1. **Periode berjalan otomatis.** Urutan periode: Ganjil → Antara Ganjil (`odd_short`) → Genap → Antara Genap (`even_short`) → Ganjil tahun berikutnya. Tanggal mulai bawaan untuk tahun akademik `Y` (= Y/Y+1): Ganjil 1 Agustus Y, Antara Ganjil 1 Januari Y+1, Genap 1 Februari Y+1, Antara Genap 1 Juli Y+1. Periode sekarang = periode dengan tanggal mulai terakhir yang ≤ hari ini (WIB).
+  2. **Admin menjadwalkan, bukan memilih mode.** Halaman admin **Kalender Akademik** (`/admin/academic-calendar`) berupa tabel per tahun ajaran (pilihan tahun sebelumnya, sekarang, berikutnya): empat semester dengan tanggal mulai yang diedit satu per satu lewat ikon pensil di samping tanggal (semester yang sudah Selesai tidak dapat diubah; backend menolak dengan 422), tanggal selesai yang mengikuti (sehari sebelum semester berikutnya mulai), status Selesai / Sedang berjalan (semester mendatang tanpa badge), tombol Kembalikan (ke tanggal bawaan) bila tanggal diubah, dan satu tombol Simpan perubahan (mis. Antara Ganjil 2026/2027 mulai 24 Desember 2026, bukan 1 Januari). Keempat tanggal disimpan sekaligus dan harus berurutan, setelah Antara Genap tahun sebelumnya mulai dan sebelum Ganjil tahun berikutnya mulai. Mengganti semester sekarang = memajukan tanggal mulai semester berikutnya ke hari ini. Tanggal yang sama dengan bawaan tidak disimpan. Disimpan di `academic_period_starts` (satu baris per periode yang diubah). `GET /admin/academic-calendar?academic_year=`, `PUT /admin/academic-calendar/{year}`.
+  3. **Periode tampil untuk semua role** di topbar ("Periode sekarang 2026/2027 Ganjil"; keterangan periode berikutnya dan tanggal mulainya). `GET /academic-period` untuk semua pengguna yang login.
+  4. Kolom `classes.status` dan CHECK `ck_classes_status` **dihapus** (migration `b7d4e2f9a1c6`). Status kelas dihitung saat dibaca: periode sama = **Aktif**, lebih awal = **Selesai**, lebih akhir = **Mendatang**. Form kelas tidak lagi memiliki pilihan status; kelas baru terisi periode sekarang.
+  5. `GET /me/courses` mengembalikan `active_class_count`: jumlah kelas **milik dosen yang login** pada periode sekarang. Kartu Mata Kuliah Saya menampilkannya di kanan bawah dan membuka halaman **Ringkasan** mata kuliah (`/courses/:courseId`): info mata kuliah, jumlah kelas aktif, mahasiswa di kelas aktif, pengampu, dan tabel kelas dosen untuk mata kuliah itu (Aktif, Mendatang, lalu Selesai).
+  6. Label `odd_short`/`even_short` di UI menjadi "Antara Ganjil"/"Antara Genap" (sebelumnya "Pendek").
+- **Alasan:** Kelas sudah menyimpan tahun dan semester, sehingga status manual menjadi sumber kebenaran kedua yang mudah lupa diperbarui. Kalender akademik umumnya mengikuti pola tetap, tetapi tanggal semester Antara dapat maju atau mundur, sehingga admin cukup menggeser tanggal mulai tanpa mematikan otomatisasi.
+- **Alternatif:** status manual per kelas (sebelumnya); mode Otomatis/Manual dengan periode dipaku admin (ditolak pengguna: periode berhenti berjalan); daftar periode dengan modal per periode (dinilai pengguna terlalu ribet); garis waktu visual.
+- **Konsekuensi:** Status kelas lama yang diisi manual hilang saat migration. Mengubah tanggal mulai langsung mengubah status semua kelas bila periode sekarang berubah. Penugasan ujian ke kelas aktif (bila nanti dikerjakan) memakai aturan yang sama.
 
 ## 3. Asumsi yang belum dikonfirmasi
 

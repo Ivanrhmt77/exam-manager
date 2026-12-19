@@ -7,7 +7,6 @@ from app.database import SessionLocal
 from app.users.models import User, UserRole
 from app.academic.models import (
     Class,
-    ClassStatus,
     ClassStudent,
     Course,
     CourseCategory,
@@ -298,7 +297,6 @@ def seed_classes(session) -> list:
                     "name": f"{uc.course.name} - Class {CLASS_INDEX_LABELS[class_index]}",
                     "academic_year": 2026,
                     "term": term,
-                    "status": ClassStatus.ACTIVE,
                     "schedule_day": day,
                     "schedule_start_time": start_time,
                     "schedule_end_time": end_time,

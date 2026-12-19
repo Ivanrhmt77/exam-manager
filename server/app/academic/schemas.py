@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import date, datetime, time
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -34,6 +34,10 @@ class CourseOut(BaseModel):
     category: CourseCategory
     delivery_type: CourseDeliveryType
     lecturers: list[LecturerBrief] = []
+
+
+class MyCourseOut(CourseOut):
+    active_class_count: int
 
 
 class CourseCreate(BaseModel):
@@ -122,13 +126,12 @@ class ClassCreate(BaseModel):
 class ClassUpdate(BaseModel):
     academic_year: int | None = None
     term: Term | None = None
-    status: ClassStatus | None = None
     schedule_day: str | None = None
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
     room: str | None = None
 
-    _required_not_null = field_validator("academic_year", "term", "status")(reject_null)
+    _required_not_null = field_validator("academic_year", "term")(reject_null)
 
 
 class ClassStudentOut(BaseModel):
@@ -163,3 +166,35 @@ class AdminSummary(BaseModel):
     courses: int
     classes: int
     active_classes: int
+
+
+class YearStartsSet(BaseModel):
+    odd: date
+    odd_short: date
+    even: date
+    even_short: date
+
+
+class YearPeriod(BaseModel):
+    term: Term
+    start_date: date
+    default_start_date: date
+    custom: bool
+    current: bool
+
+
+class AcademicYearCalendar(BaseModel):
+    academic_year: int
+    current_academic_year: int
+    earliest_start: date
+    next_year_start: date
+    periods: list[YearPeriod]
+
+
+class CurrentPeriodOut(BaseModel):
+    academic_year: int
+    term: Term
+    start_date: date
+    next_academic_year: int
+    next_term: Term
+    next_start_date: date

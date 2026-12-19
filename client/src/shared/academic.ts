@@ -1,9 +1,10 @@
+import { api } from "@/lib/api"
 import type { User } from "@/lib/auth"
 
 export type CourseCategory = "MW" | "MPP" | "MPI" | "MPK" | "MBKM"
 export type DeliveryType = "theoretical" | "practicum" | "workshop"
 export type Term = "odd" | "even" | "odd_short" | "even_short"
-export type ClassStatus = "active" | "completed"
+export type ClassStatus = "active" | "completed" | "upcoming"
 
 export type LecturerBrief = { id: string; name: string; nip: string | null }
 export type CourseBrief = { id: string; code: string; name: string }
@@ -15,6 +16,37 @@ export type Course = CourseBrief & {
   delivery_type: DeliveryType
   lecturers: LecturerBrief[]
 }
+
+export type MyCourse = Course & { active_class_count: number }
+
+export type CurrentPeriod = {
+  academic_year: number
+  term: Term
+  start_date: string
+  next_academic_year: number
+  next_term: Term
+  next_start_date: string
+}
+
+export type YearPeriod = {
+  term: Term
+  start_date: string
+  default_start_date: string
+  custom: boolean
+  current: boolean
+}
+
+export type AcademicYearCalendar = {
+  academic_year: number
+  current_academic_year: number
+  earliest_start: string
+  next_year_start: string
+  periods: YearPeriod[]
+}
+
+export const PERIOD_CHANGED_EVENT = "academic-period-changed"
+
+export const fetchCurrentPeriod = () => api.get<CurrentPeriod>("/academic-period").then((r) => r.data)
 
 export type ClassItem = {
   id: string
@@ -52,12 +84,13 @@ export const DELIVERY_LABELS: Record<DeliveryType, string> = {
 export const TERM_LABELS: Record<Term, string> = {
   odd: "Ganjil",
   even: "Genap",
-  odd_short: "Pendek Ganjil",
-  even_short: "Pendek Genap",
+  odd_short: "Antara Ganjil",
+  even_short: "Antara Genap",
 }
 
 export const CLASS_STATUS_LABELS: Record<ClassStatus, string> = {
   active: "Aktif",
+  upcoming: "Mendatang",
   completed: "Selesai",
 }
 
@@ -80,6 +113,11 @@ export function classLetter(index: number) {
 
 export function formatAcademicYear(year: number) {
   return `${year}/${year + 1}`
+}
+
+export function formatDate(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })
 }
 
 export function formatPeriod(year: number, term: Term) {

@@ -1,4 +1,4 @@
-import { Navigate, Outlet, createBrowserRouter } from "react-router"
+import { Outlet, createBrowserRouter } from "react-router"
 import { AuthProvider, RequireAuth, RequireRole, type UserRole } from "@/lib/auth"
 import RoleShell from "@/shared/RoleShell"
 import NotFoundPage from "@/shared/NotFoundPage"
@@ -11,9 +11,11 @@ import UsersPage from "@/features/admin/UsersPage"
 import CoursesPage from "@/features/admin/CoursesPage"
 import ClassesPage from "@/features/admin/ClassesPage"
 import ClassDetailPage from "@/features/admin/ClassDetailPage"
+import AcademicCalendarPage from "@/features/admin/AcademicCalendarPage"
 import LecturerDashboardPage from "@/features/lecturer/LecturerDashboardPage"
 import MyCoursesPage from "@/features/lecturer/MyCoursesPage"
 import CourseLayout from "@/features/lecturer/CourseLayout"
+import CourseOverviewPage from "@/features/lecturer/CourseOverviewPage"
 import MaterialsPage from "@/features/materials/MaterialsPage"
 import MaterialDetailPage from "@/features/materials/MaterialDetailPage"
 import TopicsPage from "@/features/topics/TopicsPage"
@@ -64,7 +66,7 @@ export const router = createBrowserRouter([
             path: "courses/:courseId",
             element: <CourseLayout />,
             children: [
-              { index: true, element: <Navigate to="materials" replace /> },
+              { index: true, element: <CourseOverviewPage /> },
               { path: "materials", element: <MaterialsPage /> },
               { path: "materials/:materialId", element: <MaterialDetailPage /> },
               { path: "topics", element: <TopicsPage /> },
@@ -85,6 +87,7 @@ export const router = createBrowserRouter([
           { path: "courses", element: <CoursesPage /> },
           { path: "classes", element: <ClassesPage /> },
           { path: "classes/:id", element: <ClassDetailPage /> },
+          { path: "academic-calendar", element: <AcademicCalendarPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],
       },
