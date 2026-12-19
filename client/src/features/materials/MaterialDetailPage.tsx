@@ -18,7 +18,9 @@ import MaterialPreview from "@/features/materials/MaterialPreview"
 import MaterialTopics from "@/features/materials/MaterialTopics"
 import MaterialStatusBadge from "@/features/materials/MaterialStatusBadge"
 import ReorganizeTopicsModal from "@/features/materials/ReorganizeTopicsModal"
+import { questionsApi } from "@/features/questions/api"
 import { topicsApi } from "@/features/topics/api"
+import { partQuestionCount } from "@/features/topics/topics"
 import {
   SEGMENTATION_MODE_LABELS,
   formatDateTime,
@@ -89,6 +91,13 @@ export default function MaterialDetailPage() {
     [materialId, course.id, ready, material?.processed_at],
   )
   const [parts, topics] = structure.data ?? [null, null]
+  const linkedQuestions = useAsync(
+    () =>
+      deleteOpen
+        ? questionsApi.list(course.id, { material_id: materialId, page_size: 1 }).then((page) => page.total)
+        : Promise.resolve(0),
+    [deleteOpen, materialId, course.id],
+  )
 
   usePolling(processing, reload)
 
@@ -209,6 +218,7 @@ export default function MaterialDetailPage() {
               open={reorganizing}
               material={material}
               parts={parts ?? []}
+              questionCount={partQuestionCount(topics ?? [], (parts ?? []).map((part) => part.topic.id))}
               onClose={() => setReorganizing(false)}
               onDone={() => {
                 setReorganizing(false)
@@ -234,7 +244,10 @@ export default function MaterialDetailPage() {
         description={
           <>
             Materi <strong>{material?.title}</strong>, file aslinya, serta chunk-nya akan dihapus permanen. Topiknya
-            tetap ada dan dapat dihapus di halaman Topik. Tindakan ini tidak dapat dibatalkan.
+            tetap ada dan dapat dihapus di halaman Topik.
+            {Boolean(linkedQuestions.data) &&
+              ` ${linkedQuestions.data} soal di bank soal yang memakai materi ini tetap ada dan diberi tanda "materi dihapus".`}{" "}
+            Tindakan ini tidak dapat dibatalkan.
           </>
         }
         confirmLabel="Hapus"

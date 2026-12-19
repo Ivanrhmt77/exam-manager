@@ -13,6 +13,15 @@ export function linkedMaterialCount(topics: TopicDetail[]) {
   return new Set(topics.flatMap((topic) => topic.materials.map((material) => material.material_id))).size
 }
 
+export function questionCount(topics: TopicDetail[]) {
+  return topics.reduce((sum, topic) => sum + topic.question_count, 0)
+}
+
+export function partQuestionCount(topics: TopicDetail[], topicIds: string[]) {
+  const ids = new Set(topicIds)
+  return questionCount(topics.filter((topic) => ids.has(topic.id)))
+}
+
 export type MergeNameChoice = "target" | "source" | "new"
 
 export function mergedName(choice: MergeNameChoice, sourceName: string, targetName: string, newName: string) {

@@ -19,6 +19,8 @@ import CourseOverviewPage from "@/features/lecturer/CourseOverviewPage"
 import MaterialsPage from "@/features/materials/MaterialsPage"
 import MaterialDetailPage from "@/features/materials/MaterialDetailPage"
 import TopicsPage from "@/features/topics/TopicsPage"
+import QuestionBankPage from "@/features/questions/QuestionBankPage"
+import QuestionDetailPage from "@/features/questions/QuestionDetailPage"
 import MyClassesPage from "@/features/lecturer/MyClassesPage"
 import MyClassDetailPage from "@/features/lecturer/MyClassDetailPage"
 import StudentDashboardPage from "@/features/student/StudentDashboardPage"
@@ -70,6 +72,8 @@ export const router = createBrowserRouter([
               { path: "materials", element: <MaterialsPage /> },
               { path: "materials/:materialId", element: <MaterialDetailPage /> },
               { path: "topics", element: <TopicsPage /> },
+              { path: "bank", element: <QuestionBankPage /> },
+              { path: "bank/:questionId", element: <QuestionDetailPage /> },
             ],
           },
           { path: "classes", element: <MyClassesPage /> },

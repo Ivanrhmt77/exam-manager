@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TopicDetail, TopicMaterial } from "@/features/topics/api"
-import { emptyTopicIds, linkedMaterialCount, mergedName, otherMaterialCount } from "@/features/topics/topics"
+import { emptyTopicIds, linkedMaterialCount, mergedName, otherMaterialCount, questionCount } from "@/features/topics/topics"
 
 const material = (id: string): TopicMaterial => ({
   material_id: id,
@@ -10,7 +10,7 @@ const material = (id: string): TopicMaterial => ({
   end_page: null,
 })
 
-const topic = (id: string, materials: TopicMaterial[]): TopicDetail => ({
+const topic = (id: string, materials: TopicMaterial[], questions = 0): TopicDetail => ({
   id,
   course_id: "c",
   name: id,
@@ -19,6 +19,7 @@ const topic = (id: string, materials: TopicMaterial[]): TopicDetail => ({
   updated_at: "",
   material_count: materials.length,
   chunk_count: materials.length,
+  question_count: questions,
   materials,
   merged: [],
 })
@@ -33,6 +34,10 @@ describe("topic helpers", () => {
 
   it("lists topics without materials", () => {
     expect(emptyTopicIds([topic("a", [material("m")]), topic("b", []), topic("c", [])])).toEqual(["b", "c"])
+  })
+
+  it("sums questions kept when deleting topics", () => {
+    expect(questionCount([topic("a", [], 2), topic("b", [], 3), topic("c", [])])).toBe(5)
   })
 
   it("counts distinct materials affected by deleting topics", () => {

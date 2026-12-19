@@ -218,8 +218,8 @@ export default function MaterialsPage() {
             ) : (
               <>{deleting?.length} materi beserta file aslinya</>
             )}{" "}
-            serta chunk-nya akan dihapus permanen. Topiknya tetap ada dan dapat dihapus di halaman Topik. Tindakan ini tidak
-            dapat dibatalkan.
+            serta chunk-nya akan dihapus permanen. Topiknya tetap ada dan dapat dihapus di halaman Topik. Soal di bank soal
+            yang memakai materi ini tetap ada dan diberi tanda "materi dihapus". Tindakan ini tidak dapat dibatalkan.
           </>
         }
         confirmLabel="Hapus"

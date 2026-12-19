@@ -71,7 +71,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| TOP-1 | Daftar topik milik dosen per mata kuliah (kartu) + materi yang memuatnya + jumlah materi/chunk/soal | Dihitung lewat query; jumlah soal ditambahkan di M6 (tabel `questions`) |
+| TOP-1 | Daftar topik milik dosen per mata kuliah (kartu) + materi yang memuatnya + jumlah materi/chunk/soal | Dihitung lewat query; jumlah soal per topik efektif (M6) |
 | TOP-2 | Koreksi topik: ubah nama, hapus topik | Persyaratan PROJECT_CONTEXT 4.6; topik hanya dibuat dari materi, tanpa tambah topik manual (D-39); hapus topik ikut menghapus bagian materi dan chunk-nya (D-38) |
 | TOP-4 | Hapus topik massal (mode Pilih lalu hapus) dan hapus semua topik tanpa materi | D-38, D-39 |
 

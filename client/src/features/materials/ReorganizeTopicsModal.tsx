@@ -12,11 +12,12 @@ type ReorganizeTopicsModalProps = {
   open: boolean
   material: Material
   parts: MaterialTopic[]
+  questionCount: number
   onClose: () => void
   onDone: () => void
 }
 
-export default function ReorganizeTopicsModal({ open, material, parts, onClose, onDone }: ReorganizeTopicsModalProps) {
+export default function ReorganizeTopicsModal({ open, material, parts, questionCount, onClose, onDone }: ReorganizeTopicsModalProps) {
   const [mode, setMode] = useState<TopicMode>("manual")
   const [names, setNames] = useState<string[]>([""])
   const [nameErrors, setNameErrors] = useState<(string | null)[]>([])
@@ -76,6 +77,12 @@ export default function ReorganizeTopicsModal({ open, material, parts, onClose, 
                 <li>Topik dan potongan teks (chunk) materi ini dibuat ulang untuk seluruh materi.</li>
                 <li>Riwayat pemakaian chunk materi ini kembali ke 0.</li>
                 <li>Topik lama yang tidak lagi ada di materi mana pun tetap tersimpan dan dapat dihapus di halaman Topik.</li>
+                {questionCount > 0 && (
+                  <li>
+                    {questionCount} soal di bank soal pada topik materi ini tetap ada; soal pada topik yang tidak lagi ada di
+                    materi mana pun diberi tanda.
+                  </li>
+                )}
                 <li>Materi lain tidak berubah.</li>
               </ul>
             </div>

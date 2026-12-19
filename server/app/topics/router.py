@@ -3,13 +3,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.academic.models import Course, UserCourse
 from app.database import commit_or_409, get_db
 from app.deps import assigned_to, require_course_access, require_lecturer
 from app.materials.models import Material, MaterialChunk, MaterialSegment
 from app.materials.schemas import BulkDeleteResult, ChunkOut
+from app.questions.models import Question
 from app.topics.models import Topic
 from app.topics.schemas import (
     MergedTopic,
@@ -25,6 +26,7 @@ from app.topics.schemas import (
 from app.users.models import User
 
 router = APIRouter(tags=["topics"])
+Parent = aliased(Topic)
 
 TOPIC_NOT_FOUND = "Topic not found"
 TOPIC_EXISTS = "Topic name already exists"
@@ -50,6 +52,18 @@ def _get_topic(db: Session, user: User, topic_id: UUID) -> Topic:
 
 def _effective_topic():
     return func.coalesce(Topic.merged_into_topic_id, Topic.id)
+
+
+def _snapshot_names(db: Session, topic_ids: set[UUID]) -> None:
+    db.execute(
+        update(Question)
+        .where(
+            Question.topic_id == Topic.id,
+            Parent.id == _effective_topic(),
+            Parent.id.in_(topic_ids),
+        )
+        .values(topic_name_snapshot=Parent.name)
+    )
 
 
 def _topic_materials(db: Session, course_id: UUID, user: User):
@@ -125,11 +139,22 @@ def list_topics(
         )
         first.setdefault(topic_id, index)
     ordered = sorted(topics, key=lambda t: (first.get(t.id, len(rows)), t.name.lower()))
+    effective = _effective_topic()
+    question_counts = dict(
+        db.execute(
+            select(effective, func.count(Question.id))
+            .select_from(Question)
+            .join(Topic, Topic.id == Question.topic_id)
+            .where(Question.course_id == course.id, Question.created_by_user_id == user.id)
+            .group_by(effective)
+        ).all()
+    )
     return [
         TopicDetail(
             **TopicOut.model_validate(topic).model_dump(),
             material_count=len(by_topic[topic.id]),
             chunk_count=sum(m.chunk_count for m in by_topic[topic.id]),
+            question_count=question_counts.get(topic.id, 0),
             materials=by_topic[topic.id],
             merged=merged[topic.id],
         )
@@ -182,7 +207,9 @@ def delete_topic(
     user: User = Depends(require_lecturer),
     db: Session = Depends(get_db),
 ):
-    db.delete(_get_topic(db, user, topic_id))
+    topic = _get_topic(db, user, topic_id)
+    _snapshot_names(db, {topic.id})
+    db.delete(topic)
     db.commit()
 
 
@@ -206,6 +233,7 @@ def bulk_delete_topics(
     )
     if owned != ids:
         raise HTTPException(status.HTTP_404_NOT_FOUND, TOPIC_NOT_FOUND)
+    _snapshot_names(db, ids)
     db.execute(delete(Topic).where(Topic.id.in_(ids)))
     db.commit()
     return BulkDeleteResult(deleted=len(ids))

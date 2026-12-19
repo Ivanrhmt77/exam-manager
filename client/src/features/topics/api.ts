@@ -27,6 +27,7 @@ export type MergedTopic = {
 export type TopicDetail = Topic & {
   material_count: number
   chunk_count: number
+  question_count: number
   materials: TopicMaterial[]
   merged: MergedTopic[]
 }

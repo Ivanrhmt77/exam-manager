@@ -260,7 +260,7 @@ sequenceDiagram
     A-->>U: 200 soal
 ```
 
-Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manual`), diedit, difilter (topik/tipe/kesulitan/sumber/kata kunci), dan dihapus. Hapus soal tidak menghapus kandidat asal (`generated_questions.question_id` → SET NULL).
+Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manual`), diedit (`PUT /questions/{id}`, isi lengkap; opsi diganti), difilter (topik/materi/tipe/kesulitan/sumber/kata kunci, dengan paginasi), dan dihapus satu per satu atau massal (`POST /courses/{id}/questions/bulk-delete`, semua atau tidak sama sekali). Filter topik memakai topik efektif, sehingga soal pada topik yang sudah digabung ikut tampil di topik gabungan dan kembali ke topik asal setelah Pisahkan (D-40). Saat mengedit, memilih topik/materi baru mengosongkan salinan namanya (D-31). Hapus soal tidak menghapus kandidat asal (`generated_questions.question_id` → SET NULL).
 
 ## 12. Ringkasan status
 

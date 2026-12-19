@@ -7,6 +7,7 @@ const TONES = {
   success: "bg-success-50 text-success-700",
   warning: "bg-warning-50 text-warning-700",
   danger: "bg-danger-50 text-danger-700",
+  violet: "bg-violet-50 text-violet-700",
 }
 
 export default function Badge({ tone = "neutral", children }: { tone?: keyof typeof TONES; children: ReactNode }) {

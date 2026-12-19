@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.academic.models import CourseCategory, CourseDeliveryType, Term
 from app.materials.models import FileType, MaterialStatus, SegmentationMode
+from app.questions.models import BloomLevel, Difficulty, QuestionSource, QuestionType
 from app.users.models import UserRole
 
 ENUM_CHECKS = {
@@ -17,6 +18,10 @@ ENUM_CHECKS = {
     "ck_materials_status": ("materials", MaterialStatus),
     "ck_materials_file_type": ("materials", FileType),
     "ck_materials_segmentation_mode": ("materials", SegmentationMode),
+    "ck_questions_question_type": ("questions", QuestionType),
+    "ck_questions_difficulty": ("questions", Difficulty),
+    "ck_questions_bloom_level": ("questions", BloomLevel),
+    "ck_questions_source": ("questions", QuestionSource),
 }
 
 

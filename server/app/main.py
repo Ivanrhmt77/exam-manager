@@ -9,6 +9,7 @@ from app.auth.router import router as auth_router
 from app.config import settings
 from app.materials import pipeline
 from app.materials.router import router as materials_router
+from app.questions.router import router as questions_router
 from app.topics.router import router as topics_router
 from app.users.router import router as users_router
 
@@ -40,6 +41,7 @@ api_router.include_router(me.router)
 api_router.include_router(calendar.period_router)
 api_router.include_router(materials_router)
 api_router.include_router(topics_router)
+api_router.include_router(questions_router)
 app.include_router(api_router)
 
 

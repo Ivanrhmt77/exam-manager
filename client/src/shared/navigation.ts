@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   BookOpen,
   CalendarDays,
+  FileQuestion,
   FileText,
   GraduationCap,
   LayoutDashboard,
@@ -78,6 +79,7 @@ export function courseNavigation(courseId: string): NavGroup[] {
         { label: "Ringkasan", to: `/courses/${courseId}`, icon: LayoutDashboard, end: true },
         { label: "Materi", to: `/courses/${courseId}/materials`, icon: FileText },
         { label: "Topik", to: `/courses/${courseId}/topics`, icon: Tags },
+        { label: "Bank Soal", to: `/courses/${courseId}/bank`, icon: FileQuestion },
       ],
     },
   ]

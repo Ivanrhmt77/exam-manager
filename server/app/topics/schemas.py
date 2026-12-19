@@ -61,6 +61,7 @@ class MergedTopic(BaseModel):
 class TopicDetail(TopicOut):
     material_count: int
     chunk_count: int
+    question_count: int
     materials: list[TopicMaterial]
     merged: list[MergedTopic]
 

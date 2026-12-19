@@ -340,6 +340,10 @@ flowchart LR
 - **Backend:** modul `questions`: CRUD + validasi per tipe (opsi, kunci, rubrik).
 - **Perubahan DB:** M6: `questions`, `question_options`, CHECK dan unique parsial.
 - **Kriteria:** dosen membuat soal keempat tipe; validasi menolak data tidak sah; filter dan paginasi berjalan; tes validasi lulus.
+- **Status:** selesai (2026-12-20).
+  - Backend: migration `e5f1a9c3d7b2` (`questions`, `question_options`, CHECK enum, `ck_questions_answer_key_by_type`, `ck_questions_rubric_essay_only`, unique parsial `ux_question_options_correct`); modul `questions` (`GET/POST /courses/{id}/questions` dengan filter topik efektif/materi/tipe/kesulitan/sumber/kata kunci dan paginasi server, `GET/PUT/DELETE /questions/{id}`, `POST /courses/{id}/questions/bulk-delete`, validasi per tipe di Pydantic + CHECK); D-31: hapus materi (satu/massal) dan hapus topik (satu/massal, termasuk topik yang digabung ke dalamnya) mengisi salinan nama sebelum `DELETE`; `question_count` di `GET /courses/{id}/topics`.
+  - Frontend: menu **Bank Soal** `/courses/:courseId/bank` (daftar + pencarian + filter topik/materi/tipe/kesulitan/sumber yang tersimpan di URL, paginasi 20 per halaman, empty state berbeda untuk bank kosong dan hasil filter kosong), detail soal `/courses/:courseId/bank/:questionId`, form tambah/ubah per tipe (modal), hapus dengan konfirmasi, hapus massal (mode Pilih; pilihan tetap saat pindah halaman dan dikosongkan saat filter berubah); tanda "topik dihapus"/"materi dihapus"/"tidak ada di materi"; jumlah soal di kartu topik; modal hapus topik/materi dan Atur ulang topik menyebut soal yang tetap ada.
+  - Tes: pytest 292 (49 baru), Vitest 78 (12 baru). Migration diuji upgrade → downgrade → upgrade dan tanpa selisih model (`alembic check`).
 
 ### M7 — Generasi soal dan review
 

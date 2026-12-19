@@ -476,7 +476,7 @@ Pencarian teks soal: mulai dengan `ILIKE`. Tambahkan `pg_trgm` + GIN hanya jika 
 | `material_segments` | `position >= 1`; `end_element_index >= start_element_index` |
 | `material_chunks` | `position >= 1`; `token_count > 0`; `used_count >= 0` |
 | `question_generations` | `question_count BETWEEN 1 AND 20` |
-| `questions` | `ck_questions_answer_key_by_type`; `question_type = 'essay' OR rubric IS NULL` |
+| `questions` | `ck_questions_answer_key_by_type`; `ck_questions_rubric_essay_only`: `question_type = 'essay' OR rubric IS NULL` |
 
 ```sql
 -- ck_questions_answer_key_by_type
@@ -649,7 +649,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M4 | `materials` | Tabel `materials` + index, tanpa `segmentation_mode`, `manual_topics`, `warning`; CHECK status `pending`/`extracting`/`ready`/`failed` (D-35). Revisi `84bceed0758c` | — |
 | M5 | `topics`, `material_segments`, `material_chunks`; kolom materi | `material_segments` tanpa `heading` (D-34). Tambah `materials.segmentation_mode` (termasuk nilai `manual`, D-30), `materials.manual_topics`, `materials.warning` (D-34), dan nilai status `segmenting`, `chunking` (D-35). Revisi `5d2f9a7c3e61`; `9e4b1c7a2f08` menjadikan `material_segments.topic_id` NOT NULL ON DELETE CASCADE (D-38); `c3a8e5d1b7f4` menambah `topics.merged_into_topic_id` dan unique nama parsial (D-40) | Mengganti CHECK `ck_materials_status`; materi `ready` dari M4 belum punya segmen dan perlu Proses ulang |
 | Pra-M6 | `academic_period_starts`; `classes` | Tabel jadwal tanggal mulai periode + CHECK term + unique `(academic_year, term)`; hapus `classes.status` dan `ck_classes_status` (D-42). Revisi `b7d4e2f9a1c6` | Nilai status manual hilang; downgrade mengisi `active` |
-| M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct`; kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31) | — |
+| M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` (`ux_question_options_correct`); kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31). Revisi `e5f1a9c3d7b2` | — |
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id`; `source_quote`, `source_chunk_id` (D-32) | — |
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore. D-33 (2026-12-17) mengganti `pgvector/pgvector:pg16` → `postgres:16` tanpa reset volume: keduanya Debian dengan PostgreSQL 16 yang sama, dan tidak ada database yang memasang ekstensi `vector`.

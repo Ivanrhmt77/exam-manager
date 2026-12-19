@@ -109,6 +109,9 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Cannot merge a topic into itself": "Topik tidak dapat digabungkan dengan dirinya sendiri.",
   "topic_id must reference a topic in the same course": "Topik tujuan harus berada pada mata kuliah yang sama.",
   "merged_topic_id must reference a topic merged into this topic": "Topik yang dipilih bukan bagian dari gabungan ini.",
+  "Question not found": "Soal tidak ditemukan.",
+  "topic_id must reference one of your topics in this course": "Topik tidak ditemukan pada mata kuliah ini.",
+  "material_id must reference one of your materials in this course": "Materi tidak ditemukan pada mata kuliah ini.",
 }
 
 export function getApiErrorMessage(error: unknown, fallback = "Terjadi kesalahan. Coba lagi.") {

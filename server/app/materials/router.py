@@ -13,7 +13,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, aliased
 
 from app import storage
@@ -32,6 +32,7 @@ from app.materials.schemas import (
     ReprocessRequest,
     clean_topic_names,
 )
+from app.questions.models import Question
 from app.topics.models import Topic
 from app.users.models import User
 
@@ -91,6 +92,14 @@ def _get_material(db: Session, user: User, material_id: UUID) -> Material:
     if material is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, MATERIAL_NOT_FOUND)
     return material
+
+
+def _snapshot_titles(db: Session, material_ids: set[UUID]) -> None:
+    db.execute(
+        update(Question)
+        .where(Question.material_id == Material.id, Material.id.in_(material_ids))
+        .values(material_title_snapshot=Material.title)
+    )
 
 
 def _ensure_idle(material: Material) -> None:
@@ -262,6 +271,7 @@ def delete_material(
     material = _get_material(db, user, material_id)
     _ensure_idle(material)
     course_id = material.course_id
+    _snapshot_titles(db, {material.id})
     db.delete(material)
     db.commit()
     storage.delete_material_dir(course_id, material_id)
@@ -286,6 +296,7 @@ def bulk_delete_materials(
         raise HTTPException(status.HTTP_404_NOT_FOUND, MATERIAL_NOT_FOUND)
     for material in materials:
         _ensure_idle(material)
+    _snapshot_titles(db, ids)
     db.execute(delete(Material).where(Material.id.in_(ids)))
     db.commit()
     for material_id in ids:

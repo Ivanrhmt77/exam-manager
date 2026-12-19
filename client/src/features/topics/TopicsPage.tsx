@@ -13,7 +13,7 @@ import { useCourse } from "@/features/lecturer/CourseLayout"
 import { topicsApi, type TopicDetail } from "@/features/topics/api"
 import TopicActions from "@/features/topics/TopicActions"
 import TopicMaterials from "@/features/topics/TopicMaterials"
-import { emptyTopicIds, linkedMaterialCount } from "@/features/topics/topics"
+import { emptyTopicIds, linkedMaterialCount, questionCount } from "@/features/topics/topics"
 import { useTopicDialogs } from "@/features/topics/useTopicDialogs"
 
 type PendingDelete = { ids: string[]; title: string; description: ReactNode; done: (deleted: number) => string }
@@ -28,6 +28,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 
 function DeleteDescription({ targets }: { targets: TopicDetail[] }) {
   const materials = linkedMaterialCount(targets)
+  const questions = questionCount(targets)
   return (
     <>
       {targets.length === 1 ? (
@@ -40,6 +41,7 @@ function DeleteDescription({ targets }: { targets: TopicDetail[] }) {
       {materials === 0
         ? "Tidak ada materi yang memakai topik ini."
         : `Topik ini juga dihapus dari ${materials} materi beserta chunk-nya, sehingga bagian materi tersebut tidak lagi dipakai untuk membuat soal. File materi tidak berubah; gunakan Atur ulang topik di halaman materi untuk membuat topiknya kembali.`}
+      {questions > 0 && ` ${questions} soal di bank soal tetap ada dan diberi tanda "topik dihapus".`}
     </>
   )
 }
@@ -215,6 +217,7 @@ export default function TopicsPage() {
                           <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 type-body-sm text-neutral-500">
                             <Stat value={topic.material_count} label="materi" />
                             <Stat value={topic.chunk_count} label="chunk" />
+                            <Stat value={topic.question_count} label="soal" />
                           </span>
                         </span>
                       </button>
