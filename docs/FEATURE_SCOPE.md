@@ -23,7 +23,7 @@ Admin menyiapkan data → Dosen unggah materi → sistem mengekstrak, segmentasi
 **Alur Tahap Ujian** (D-46, dikerjakan setelah alur utama):
 
 ```text
-Dosen menyusun paket ujian dari bank soal → unduh naskah PDF/DOCX (template institusi) dan/atau terbitkan ke kelas
+Dosen menyusun paket soal dari bank soal → membuat ujian dari paket (jadwal, kelas) → unduh naskah PDF/DOCX (template institusi) dan/atau terbitkan ke kelas
 → Mahasiswa mengerjakan online → sistem menilai (PG/BS dengan kunci, isian singkat dengan jawaban alternatif, esai LLM)
 → Dosen meninjau dan menerbitkan nilai → Mahasiswa melihat hasil
 ```
@@ -108,20 +108,25 @@ Sampai M8: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1). Mul
 
 Bagian §1.8–§1.10 adalah **Tahap Ujian** (D-46), dikerjakan setelah alur utama. Bila waktu habis, bagian ini dipotong dari belakang sesuai D-46 (penilaian esai LLM, lalu ujian online); M8 diselesaikan lebih dulu.
 
-### 1.8 Paket ujian dan unduh naskah — milestone M8
+### 1.8 Paket soal, ujian, dan unduh naskah — milestone M8 (selesai)
+
+Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibuat dari paket soal dan memuat info pelaksanaan (D-47).
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| EXM-1 | Daftar paket ujian per mata kuliah: judul, jenis, periode, jumlah soal, total bobot, jadwal, status | Milik dosen sendiri |
-| EXM-2 | Buat/ubah paket: jenis (UTS, UAS, Kuis, Lainnya), judul, periode (default periode berjalan), sifat (Terbuka/Tertutup), jadwal mulai–selesai, durasi, catatan | |
-| EXM-3 | Susun soal **manual**: pilih dari bank soal (filter yang sama dengan Bank Soal), bobot per soal | Isi soal disalin ke paket (D-46); edit/hapus di bank tidak mengubah paket |
-| EXM-6 | Susun soal **otomatis**: tabel distribusi (topik atau semua, tipe, kesulitan atau semua, jumlah, bobot per soal), jumlah tersedia per baris, pilihan acak tanpa duplikat yang mendahulukan soal belum pernah dipakai, Acak ulang; hasil dapat diubah manual | Distribusi terakhir disimpan di paket |
-| EXM-7 | Urutan soal: manual (naik/turun), acak, per tipe soal, per topik, per kesulitan (acak di dalam kelompok) | Sama untuk semua mahasiswa dan naskah |
-| EXM-4 | Tetapkan kelas peserta: kelas dosen pada mata kuliah dan periode paket | |
-| EXM-5 | Hapus paket | Ditolak (409) bila sudah ada pengerjaan |
-| PRN-1 | Unduh naskah soal **PDF** dan **DOCX** dengan template institusi: logo, kop (jenis ujian, semester Ganjil/Genap dan tahun akademik dari periode paket, program studi, departemen, kampus, alamat), tabel info (Mata Kuliah, Dosen, Kelas, Sifat, Durasi, Hari/tanggal), "Awali dengan membaca doa", Catatan, soal bernomor dengan bobot persen, penutup | Dibuat server (`python-docx` + LibreOffice, sudah ada) |
+| SET-1 | Daftar **paket soal** per mata kuliah: judul, deskripsi, jumlah soal, total bobot, berapa kali dipakai ujian; buat/ubah (judul, deskripsi), hapus | Milik dosen sendiri; hapus paket tidak menghapus ujian |
+| EXM-3 | Susun soal paket **manual**: pilih dari bank soal (pencarian, filter topik/tipe/kesulitan), bobot per soal | Paket merujuk soal bank (D-47): edit soal di bank langsung terlihat; soal yang dihapus dari bank keluar dari paket |
+| EXM-6 | Susun soal paket **otomatis**: baris distribusi (topik atau semua, tipe, kesulitan atau semua, jumlah, bobot per soal), jumlah tersedia per baris, pilihan acak tanpa duplikat yang mendahulukan soal belum ada di paket lain, Acak ulang; hasil dapat diubah manual | Distribusi terakhir disimpan di paket |
+| EXM-7 | Urutan soal paket: manual (naik/turun), acak, per tipe soal, per topik, per kesulitan (acak di dalam kelompok) | Sama untuk semua mahasiswa dan naskah |
+| EXM-1 | Daftar **ujian** per mata kuliah: judul, jenis, periode, jadwal, paket soal asal, jumlah soal, total bobot, kelas peserta | Kolom status terbit ditambah di M9 |
+| EXM-2 | Buat ujian dari paket soal (**Pakai untuk ujian** di paket, atau Buat ujian + pilih paket) dan ubah info: jenis (UTS, UAS, Kuis, Lainnya), judul, sifat (Terbuka/Tertutup), jadwal mulai–selesai, durasi, catatan | Soal paket disalin ke ujian; **Ambil ulang dari paket soal** memperbarui salinan |
+| EXM-4 | Pilih kelas peserta di form ujian (wajib, minimal satu): hanya kelas Aktif (periode berjalan) dosen pada mata kuliah itu; periode ujian mengikuti kelas terpilih; kelas Mendatang dan Selesai tidak dapat ditambahkan | D-48 |
+| EXM-4a | Daftar peserta di detail ujian: NRP, nama, kelas dari mahasiswa di kelas peserta | Status pengerjaan dan nilai ditambah di M9 |
+| EXM-8 | Status ujian dari jadwal (Belum dijadwalkan, Terjadwal, **Berlangsung**, Selesai) di daftar dan detail ujian; panel Ujian di detail kelas dosen; panel ujian berlangsung dan terjadwal di dashboard dosen | D-49; status terbit/pengerjaan ditambah di M9 |
+| EXM-5 | Hapus ujian | Mulai M9 ditolak (409) bila sudah ada pengerjaan |
+| PRN-1 | Unduh naskah soal **PDF** dan **DOCX** dari halaman ujian dengan template institusi: logo, kop (jenis ujian, semester Ganjil/Genap dan tahun akademik dari periode ujian, program studi, departemen, kampus, alamat), tabel info (Mata Kuliah, Dosen, Kelas, Sifat, Durasi, Hari/tanggal), "Awali dengan membaca doa", Catatan, soal bernomor dengan bobot persen, penutup | Dibuat server (`python-docx` + LibreOffice, sudah ada) |
 | PRN-2 | Unduh kunci jawaban PDF/DOCX (kunci, jawaban alternatif, rubrik) | |
-| BANK-5 | Jawaban alternatif untuk soal isian singkat di form bank soal | Dipakai penilaian isian singkat (GRD-2) dan kunci jawaban |
+| BANK-5 | Jawaban alternatif untuk soal isian singkat di form bank soal | Dipakai penilaian isian singkat (GRD-2) dan kunci jawaban; tidak ada di form review generasi (diisi setelah soal masuk bank) |
 | ADM-10 | Program studi dan departemen pada form mata kuliah (admin) | Dipakai di kop naskah; kampus, alamat, logo tetap (A-18) |
 
 ### 1.9 Ujian online — milestone M9
@@ -172,7 +177,7 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 
 | ID | Fitur | Prasyarat | Catatan |
 |---|---|---|---|
-| D-1 | ~~Penyusunan paket ujian~~ | — | Manual dan otomatis dipindah ke §1.8 (EXM-3, EXM-6; D-46); pakai ulang paket → D-12 |
+| D-1 | ~~Penyusunan paket ujian~~ | — | Manual dan otomatis dipindah ke §1.8 (EXM-3, EXM-6; D-46) |
 | D-2 | ~~Ekspor/cetak paket ujian~~ | — | Dipindah ke §1.8 (PRN-1, PRN-2; D-46) |
 | D-3 | ~~Ujian online + penilaian objektif~~ | — | Dipindah ke §1.9–§1.10 (D-46) |
 | D-4 | ~~Penilaian esai berbantuan LLM~~ | — | Dipindah ke §1.10 (GRD-4; D-46) |
@@ -183,7 +188,7 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 | D-9 | Distribusi otomatis berdasarkan Bloom | EXM-6 | Distribusi EXM-6 hanya topik, tipe, kesulitan |
 | D-10 | Input jawaban ujian cetak | ATT-3 | Ujian cetak dinilai dosen di luar aplikasi |
 | D-11 | Acak urutan soal dan opsi per mahasiswa | ATT-3 | EXM-7 mengacak urutan sekali untuk semua mahasiswa |
-| D-12 | Duplikat/pakai ulang paket ujian | EXM-3 | |
+| D-12 | Duplikat paket soal | SET-1 | Pakai ulang paket untuk banyak ujian sudah masuk §1.8 (D-47) |
 
 ## 4. Tidak dikerjakan
 

@@ -335,7 +335,7 @@ export default function QuestionBankPage() {
       <ConfirmDialog
         open={deleting !== null}
         title={deleting && deleting.length > 1 ? `Hapus ${deleting.length} soal` : "Hapus soal"}
-        description={`${deleting && deleting.length > 1 ? `${deleting.length} soal terpilih` : "Soal ini"} akan dihapus permanen dari bank soal. Tindakan ini tidak dapat dibatalkan.`}
+        description={`${deleting && deleting.length > 1 ? `${deleting.length} soal terpilih` : "Soal ini"} akan dihapus permanen dari bank soal dan dikeluarkan dari paket soal yang memuatnya. Ujian yang sudah dibuat tetap menyimpan salinannya. Tindakan ini tidak dapat dibatalkan.`}
         confirmLabel="Hapus"
         onConfirm={remove}
         onClose={() => setDeleting(null)}

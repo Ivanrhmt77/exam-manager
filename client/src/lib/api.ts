@@ -119,13 +119,40 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Generation is still running": "Generasi masih berjalan. Tunggu hingga selesai.",
   "topic_id must reference one of your topics in this course": "Topik tidak ditemukan pada mata kuliah ini.",
   "material_id must reference one of your materials in this course": "Materi tidak ditemukan pada mata kuliah ini.",
+  "Exam not found": "Ujian tidak ditemukan.",
+  "Question set not found": "Paket soal tidak ditemukan.",
+  "Each question can appear only once in a question set": "Satu soal hanya boleh muncul sekali dalam paket soal.",
+  "question_set_id must reference one of your question sets in this course":
+    "Paket soal tidak ditemukan pada mata kuliah ini.",
+  "Question set has no questions": "Paket soal belum berisi soal.",
+  "Exam has no source question set": "Paket soal asal ujian ini sudah dihapus.",
+  "question_id must reference one of your questions in this course":
+    "Soal tidak ditemukan di bank soal mata kuliah ini. Muat ulang halaman.",
+  "class_ids must reference your classes of this course in the exam period":
+    "Kelas harus kelas Anda untuk mata kuliah ini pada periode ujian.",
+  "class_ids must reference active classes":
+    "Hanya kelas aktif pada periode berjalan yang dapat dipilih.",
+  "Not enough questions in the bank for the distribution":
+    "Soal di bank soal tidak cukup untuk distribusi ini. Kurangi jumlah atau ubah filter.",
+  "PDF conversion failed": "Gagal membuat PDF. Coba lagi atau unduh DOCX.",
+}
+
+function responseDetail(data: unknown) {
+  if (data instanceof ArrayBuffer) {
+    try {
+      return (JSON.parse(new TextDecoder().decode(data)) as { detail?: unknown }).detail
+    } catch {
+      return undefined
+    }
+  }
+  return (data as { detail?: unknown } | undefined)?.detail
 }
 
 export function getApiErrorMessage(error: unknown, fallback = "Terjadi kesalahan. Coba lagi.") {
   if (!axios.isAxiosError(error)) return fallback
   if (!error.response) return "Tidak dapat terhubung ke server. Periksa koneksi Anda."
   const { status, data } = error.response
-  const detail = (data as { detail?: unknown } | undefined)?.detail
+  const detail = responseDetail(data)
   if (typeof detail === "string") return DETAIL_MESSAGES[detail] ?? detail
   if (status === 422) return "Data yang dikirim tidak valid."
   if (status >= 500) return "Terjadi kesalahan pada server. Coba lagi nanti."

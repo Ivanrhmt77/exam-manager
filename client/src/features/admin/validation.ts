@@ -19,6 +19,8 @@ export type CourseFormValues = {
   credits: string
   category: string
   delivery_type: string
+  study_program: string
+  department: string
 }
 
 export function validateCourseForm(values: CourseFormValues) {

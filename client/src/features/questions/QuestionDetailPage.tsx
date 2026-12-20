@@ -118,7 +118,7 @@ export default function QuestionDetailPage() {
           <ConfirmDialog
             open={deleting}
             title="Hapus soal"
-            description="Soal ini akan dihapus permanen dari bank soal. Tindakan ini tidak dapat dibatalkan."
+            description="Soal ini akan dihapus permanen dari bank soal dan dikeluarkan dari paket soal yang memuatnya. Ujian yang sudah dibuat tetap menyimpan salinannya. Tindakan ini tidak dapat dibatalkan."
             confirmLabel="Hapus"
             onConfirm={remove}
             onClose={() => setDeleting(false)}

@@ -8,6 +8,7 @@ from app.validators import blank_to_none, required_text
 
 MAX_OPTIONS = 10
 SHORT_ANSWER_MAX = 255
+MAX_ACCEPTED_ANSWERS = 10
 
 
 class OptionIn(BaseModel):
@@ -28,9 +29,22 @@ class QuestionInput(BaseModel):
     topic_id: UUID | None = None
     material_id: UUID | None = None
     options: list[OptionIn] = Field(default_factory=list, max_length=MAX_OPTIONS)
+    accepted_answers: list[str] = Field(default_factory=list, max_length=MAX_ACCEPTED_ANSWERS)
 
     _question_text = field_validator("question_text")(required_text)
     _optional = field_validator("answer_key", "explanation", "rubric")(blank_to_none)
+
+    @field_validator("accepted_answers")
+    @classmethod
+    def clean_accepted_answers(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip() for value in values]
+        if any(not value for value in cleaned):
+            raise ValueError("Accepted answers must not be blank")
+        if any(len(value) > SHORT_ANSWER_MAX for value in cleaned):
+            raise ValueError("Accepted answer is too long")
+        if len({value.lower() for value in cleaned}) != len(cleaned):
+            raise ValueError("Accepted answers must be unique")
+        return cleaned
 
     @model_validator(mode="after")
     def check_type_rules(self):
@@ -55,6 +69,11 @@ class QuestionInput(BaseModel):
                 raise ValueError("answer_key is too long for a short answer")
         if kind != QuestionType.ESSAY and self.rubric is not None:
             raise ValueError("Only essay questions have a rubric")
+        if self.accepted_answers:
+            if kind != QuestionType.SHORT_ANSWER:
+                raise ValueError("Only short answer questions have accepted answers")
+            if self.answer_key.lower() in {value.lower() for value in self.accepted_answers}:
+                raise ValueError("Accepted answers must differ from answer_key")
         return self
 
 
@@ -88,6 +107,7 @@ class QuestionOut(BaseModel):
     answer_key: str | None = None
     explanation: str | None = None
     rubric: str | None = None
+    accepted_answers: list[str] = []
     source: QuestionSource
     topic: QuestionTopic | None = None
     topic_name_snapshot: str | None = None

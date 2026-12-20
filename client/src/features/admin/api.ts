@@ -24,6 +24,8 @@ export type CourseInput = {
   credits: number
   category: CourseCategory
   delivery_type: DeliveryType
+  study_program: string | null
+  department: string | null
 }
 
 export type Assignment = { id: string; course_id: string; user: User }

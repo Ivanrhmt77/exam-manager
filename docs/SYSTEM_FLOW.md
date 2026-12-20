@@ -274,27 +274,29 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
 | `question_generations` | pending, processing, completed, failed | completed, failed |
 | `generated_questions` (`review_status`) | pending, accepted, rejected | accepted, rejected |
 
-## 13. Tahap Ujian **[rencana, D-46]**
+## 13. Tahap Ujian (D-46)
 
-Belum diimplementasikan; dikerjakan di M8–M10. Tabel: DATABASE_DESIGN §13. Naskah dan penilaian: SYSTEM_ARCHITECTURE §9.4.
+§13.1 **[ada, M8]**; §13.2 dan seterusnya **[rencana, M9–M10]**. Tabel: DATABASE_DESIGN §13. Naskah dan penilaian: SYSTEM_ARCHITECTURE §9.4.
 
-### 13.1 Menyusun paket dan mengunduh naskah (EXM, PRN; M8)
+### 13.1 Menyusun paket soal, membuat ujian, dan mengunduh naskah (SET, EXM, PRN; M8, D-47)
 
-1. Dosen membuat paket di menu **Ujian** mata kuliah: jenis, judul, periode (default periode berjalan), sifat, jadwal, durasi, catatan.
-2. Dosen menyusun soal dengan salah satu atau gabungan cara berikut, lalu menyimpan:
-   - **Manual:** memilih soal dari bank soal (filter seperti Bank Soal) dan mengisi bobot.
-   - **Otomatis:** mengisi tabel distribusi (topik atau semua, tipe, kesulitan atau semua, jumlah, bobot per soal). Sistem menampilkan jumlah tersedia per baris; baris yang kekurangan ditandai. Sistem memilih soal secara acak tanpa duplikat antarbaris dan mendahulukan soal yang belum pernah dipakai di paket lain; hasilnya usulan yang dapat diubah (tambah, hapus, ganti) atau diacak ulang.
+1. **Paket soal.** Dosen membuat paket di menu **Paket Soal** mata kuliah (judul, deskripsi opsional; tanpa tanggal, kelas, atau periode) dan diarahkan ke detail paket.
+2. Di detail paket, dosen menyusun soal dengan salah satu atau gabungan cara berikut. Perubahan dibuat di daftar lokal (tanda "belum disimpan", tombol Simpan/Batalkan; berpindah halaman meminta konfirmasi), lalu disimpan sekaligus:
+   - **Manual:** memilih soal dari bank soal (pencarian, filter topik/tipe/kesulitan) dan mengisi bobot.
+   - **Otomatis:** mengisi baris distribusi (topik atau semua, tipe, kesulitan atau semua, jumlah, bobot per soal). Sistem menampilkan jumlah tersedia per baris; baris yang kekurangan ditandai. Sistem memilih soal secara acak tanpa duplikat antarbaris dan mendahulukan soal yang belum ada di paket soal lain; hasilnya usulan (dengan tanda soal yang sudah ada di paket lain) yang dapat diacak ulang; **Pakai usulan** mengganti daftar lokal, lalu dapat diubah manual. Distribusi terakhir disimpan di paket dan menjadi isian awal berikutnya.
    - **Urutan:** manual (naik/turun), acak, per tipe soal (PG → B/S → isian singkat → esai), per topik, atau per kesulitan (mudah → sulit), acak di dalam kelompok.
-   Saat disimpan, isi soal disalin ke `exam_questions`; perubahan bank soal setelahnya tidak memengaruhi paket.
-3. Dosen memilih kelas peserta (kelas miliknya pada mata kuliah dan periode paket).
-4. **Unduh:** Naskah atau Kunci jawaban, dalam PDF atau DOCX. Server membuat DOCX lalu PDF saat diminta.
+   Paket merujuk soal bank: edit soal di bank langsung terlihat di paket; soal yang dihapus dari bank keluar dari paket.
+3. **Ujian.** Dari paket yang sudah tersimpan dan berisi soal, dosen menekan **Pakai untuk ujian** (atau **Buat ujian** di menu Ujian lalu memilih paket) dan mengisi jenis, judul (default judul paket), kelas peserta (wajib; kotak centang kelas Aktif dosen pada mata kuliah itu, dengan jadwal dan jumlah mahasiswa; kelas Mendatang dan Selesai tidak ditawarkan; periode ujian mengikuti kelas terpilih), sifat, jadwal (tanggal + jam mulai–selesai WIB, boleh kosong), durasi (harus muat di rentang jam), catatan. Soal, bobot, dan urutan paket **disalin** ke ujian (`exam_questions`); perubahan bank atau paket setelahnya tidak mengubah ujian sampai dosen menekan **Ambil ulang dari paket soal** (konfirmasi). Satu paket dapat dipakai untuk banyak ujian; menghapus paket tidak menghapus ujian.
+4. Detail ujian menampilkan panel **Peserta**: mahasiswa di kelas peserta (NRP, nama, kelas). Kelas diubah lewat **Ubah informasi**; hanya kelas Aktif yang dapat ditambahkan (D-48). Status pengerjaan dan nilai per peserta ditambah di M9.
+5. Status ujian diturunkan dari jadwal (D-49): Belum dijadwalkan, Terjadwal, **Berlangsung**, Selesai. Status tampil di daftar dan detail ujian, di panel Ujian pada detail kelas dosen, dan di dashboard dosen (ujian berlangsung dan terjadwal lintas mata kuliah).
+5. **Unduh naskah** (detail ujian): pilih Naskah soal atau Kunci jawaban, lihat pratinjau PDF, lalu unduh PDF atau DOCX. Server membuat DOCX lalu PDF saat diminta.
 
 | Bagian naskah | Sumber |
 |---|---|
-| Logo, nama kampus, alamat | Tetap di kode (A-18) |
+| Logo, nama kampus, alamat | Tetap di kode (A-18); logo dicetak hanya bila berkas `server/app/exams/assets/logo.png` tersedia |
 | Program studi, departemen | `courses.study_program`, `courses.department` (diisi admin); baris tidak dicetak bila kosong |
-| Judul kop | Jenis: `uts` → Ujian Tengah Semester, `uas` → Ujian Akhir Semester, `quiz` → Kuis, `other` → judul paket; lalu "Semester ‹label periode›" memakai label periode aplikasi (`odd` → Ganjil, `even` → Genap, `odd_short`/`even_short` → Antara Ganjil/Genap) dan "Tahun Akademik ‹tahun›/‹tahun+1›" |
-| Mata Kuliah, Dosen, Kelas | Mata kuliah, nama dosen pemilik paket, nama kelas peserta |
+| Judul kop | Jenis: `uts` → Ujian Tengah Semester, `uas` → Ujian Akhir Semester, `quiz` → Kuis, `other` → judul ujian; lalu "‹label periode›" (untuk Kuis/Lainnya didahului kata "Semester") memakai label periode aplikasi (`odd` → Ganjil, `even` → Genap, `odd_short`/`even_short` → Antara Ganjil/Genap) dan "Tahun Akademik ‹tahun›/‹tahun+1›" |
+| Mata Kuliah, Dosen, Kelas | Mata kuliah, nama dosen pemilik ujian, nama kelas peserta ujian |
 | Sifat, Durasi, Hari/tanggal | `nature`, `duration_minutes` + jam `starts_at`–`ends_at`, tanggal `starts_at` |
 | "Awali dengan membaca doa / Semoga diberikan kemudahan", Catatan | Teks tetap + `instructions` |
 | Soal | Nomor, teks, bobot persen (bobot ÷ total × 100), opsi A, B, C… untuk PG, pilihan Benar/Salah untuk BS |

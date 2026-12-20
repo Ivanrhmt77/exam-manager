@@ -23,6 +23,10 @@ import GenerationsPage from "@/features/generation/GenerationsPage"
 import GenerationReviewPage from "@/features/generation/GenerationReviewPage"
 import QuestionBankPage from "@/features/questions/QuestionBankPage"
 import QuestionDetailPage from "@/features/questions/QuestionDetailPage"
+import QuestionSetsPage from "@/features/question-sets/QuestionSetsPage"
+import QuestionSetDetailPage from "@/features/question-sets/QuestionSetDetailPage"
+import ExamsPage from "@/features/exams/ExamsPage"
+import ExamDetailPage from "@/features/exams/ExamDetailPage"
 import MyClassesPage from "@/features/lecturer/MyClassesPage"
 import MyClassDetailPage from "@/features/lecturer/MyClassDetailPage"
 import StudentDashboardPage from "@/features/student/StudentDashboardPage"
@@ -78,6 +82,10 @@ export const router = createBrowserRouter([
               { path: "generations/:generationId", element: <GenerationReviewPage /> },
               { path: "bank", element: <QuestionBankPage /> },
               { path: "bank/:questionId", element: <QuestionDetailPage /> },
+              { path: "question-sets", element: <QuestionSetsPage /> },
+              { path: "question-sets/:setId", element: <QuestionSetDetailPage /> },
+              { path: "exams", element: <ExamsPage /> },
+              { path: "exams/:examId", element: <ExamDetailPage /> },
             ],
           },
           { path: "classes", element: <MyClassesPage /> },

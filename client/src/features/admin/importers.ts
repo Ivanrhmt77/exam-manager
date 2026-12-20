@@ -13,6 +13,8 @@ export type CourseImportRow = {
   credits: string
   category: string
   delivery_type: string
+  study_program: string
+  department: string
 }
 
 export type Previewed<R> = R & { reason: string | null }
@@ -77,6 +79,8 @@ export const COURSE_FIELDS: FieldSpec<keyof Omit<CourseImportRow, "line">>[] = [
   { key: "credits", aliases: ["sks", "credits", "kredit"], required: true },
   { key: "category", aliases: ["kategori", "category"], required: true },
   { key: "delivery_type", aliases: ["jenis", "delivery_type", "delivery type", "jenis perkuliahan", "tipe"], required: true },
+  { key: "study_program", aliases: ["prodi", "program studi", "program_studi", "study_program"], required: false },
+  { key: "department", aliases: ["departemen", "department", "jurusan"], required: false },
 ]
 
 export const COURSE_REASON_LABELS: Record<string, string> = {
@@ -90,7 +94,7 @@ export const COURSE_REASON_LABELS: Record<string, string> = {
 }
 
 export const COURSE_TEMPLATE =
-  "kode,nama,sks,kategori,jenis,deskripsi\nIF-201,Basis Data,3,MW,Teori,Perancangan dan kueri basis data relasional\n"
+  "kode,nama,sks,kategori,jenis,deskripsi,prodi,departemen\nIF-201,Basis Data,3,MW,Teori,Perancangan dan kueri basis data relasional,D4 Teknik Informatika,Teknik Informatika dan Komputer\n"
 
 const CATEGORIES: CourseCategory[] = ["MW", "MPP", "MPI", "MPK", "MBKM"]
 

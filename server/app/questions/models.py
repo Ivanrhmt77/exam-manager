@@ -14,7 +14,7 @@ from sqlalchemy import (
     false,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from app.database import Base, enum_check, str_enum, timestamps
@@ -80,6 +80,7 @@ class Question(Base):
     answer_key = Column(Text, nullable=True)
     explanation = Column(Text, nullable=True)
     rubric = Column(Text, nullable=True)
+    accepted_answers = Column(JSONB(none_as_null=True), nullable=True)
     source = Column(str_enum(QuestionSource, 10), nullable=False)
     created_at, updated_at = timestamps()
 
@@ -108,6 +109,10 @@ class Question(Base):
         CheckConstraint(ANSWER_KEY_BY_TYPE, name="ck_questions_answer_key_by_type"),
         CheckConstraint(
             "question_type = 'essay' OR rubric IS NULL", name="ck_questions_rubric_essay_only"
+        ),
+        CheckConstraint(
+            "question_type = 'short_answer' OR accepted_answers IS NULL",
+            name="ck_questions_accepted_answers_short_answer",
         ),
     )
 

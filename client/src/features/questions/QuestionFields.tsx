@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import FormField from "@/shared/FormField"
 import {
+  MAX_ACCEPTED_ANSWERS,
   MAX_OPTIONS,
   MIN_OPTIONS,
   SHORT_ANSWER_MAX,
@@ -76,10 +77,17 @@ type QuestionContentFieldsProps = {
   draft: QuestionDraft
   errors: DraftErrors
   disabled: boolean
+  acceptedAnswers?: boolean
   onChange: (draft: QuestionDraft) => void
 }
 
-export function QuestionContentFields({ draft, errors, disabled, onChange }: QuestionContentFieldsProps) {
+export function QuestionContentFields({
+  draft,
+  errors,
+  disabled,
+  acceptedAnswers = false,
+  onChange,
+}: QuestionContentFieldsProps) {
   const update = (patch: Partial<QuestionDraft>) => onChange({ ...draft, ...patch })
   const setOption = (index: number, value: string) =>
     update({ options: draft.options.map((option, i) => (i === index ? value : option)) })
@@ -186,6 +194,17 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
               onChange={(event) => update({ answer_key: event.target.value })}
               error={errors.answer_key}
               hint="Berupa kata, frasa, angka, atau simbol."
+              disabled={disabled}
+            />
+          )}
+          {type === "short_answer" && acceptedAnswers && (
+            <TextArea
+              id="question-accepted-answers"
+              label="Jawaban alternatif"
+              value={draft.accepted_answers}
+              onChange={(value) => update({ accepted_answers: value })}
+              error={errors.accepted_answers}
+              hint={`Satu jawaban per baris, maksimal ${MAX_ACCEPTED_ANSWERS}. Jawaban mahasiswa yang sama dengan kunci atau salah satu alternatif dinilai benar (huruf besar/kecil dan spasi diabaikan).`}
               disabled={disabled}
             />
           )}

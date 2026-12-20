@@ -35,7 +35,7 @@ Satu database PostgreSQL 16 tanpa ekstensi tambahan (tanpa pgvector, D-33). Isi 
 | Material & RAG | `materials`, `topics`, `material_segments`, `material_chunks` | Baru |
 | AI Generation | `question_generations`, `generated_questions` | Baru |
 | Question Bank | `questions`, `question_options` | Baru |
-| Exams | `exams`, `exam_classes`, `exam_questions`, `exam_attempts`, `exam_answers` | **Rencana** (D-46, migration M8–M10, §13); belum termasuk dalam 13 tabel |
+| Exams | `question_sets`, `question_set_items`, `exams`, `exam_classes`, `exam_questions` (M8, ada); `exam_attempts`, `exam_answers` (rencana M9–M10) | D-46, D-47, §13; belum termasuk dalam 13 tabel |
 
 Prinsip:
 
@@ -45,7 +45,7 @@ Prinsip:
 - **Soal hasil AI dipisah dari bank soal.** Kandidat hidup di `generated_questions`; hanya yang diterima dosen disalin ke `questions`.
 - **Tanpa embedding dan vector database** (D-33); retrieval memilih chunk berdasarkan topik.
 - **Hard delete** dengan perilaku `ON DELETE` yang eksplisit (§11).
-- **Tidak ada tabel untuk fitur yang ditunda.** Tabel Tahap Ujian (D-46) dirancang di §13 dan baru dibuat lewat migration M8–M10.
+- **Tidak ada tabel untuk fitur yang ditunda.** Tabel Tahap Ujian (D-46) dirancang di §13 dan dibuat per milestone: M8 sudah (5 tabel), M9–M10 belum.
 
 ---
 
@@ -620,15 +620,15 @@ Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut e
 
 ---
 
-## 13. Rancangan Tahap Ujian (rencana, D-46)
+## 13. Rancangan Tahap Ujian (D-46, D-47)
 
-> **Belum ada migration.** Tabel di bagian ini dibuat per milestone (M8, M9, M10; §14). Periksa ulang terhadap keputusan terbaru sebelum menulis migration. Statistik lanjutan, duplikat paket, dan input jawaban ujian cetak tetap ditunda dan tidak punya tabel.
+> **Migration M8 ada** (revisi `a6d2c8e4f1b3`): §13.1 kolom M8, `question_sets`, `question_set_items`, `exams` tanpa `status`/`results_published_at`, `exam_classes`, `exam_questions` tanpa `keywords`. Bagian M9–M10 masih rencana; periksa ulang terhadap keputusan terbaru sebelum menulis migration-nya. Statistik lanjutan, duplikat paket soal, dan input jawaban ujian cetak tetap ditunda dan tidak punya tabel.
 
 Prinsip:
 
-- **Salinan soal.** `exam_questions` menyimpan salinan isi soal (teks, opsi, kunci, alternatif, rubrik) saat soal ditambahkan ke paket; `question_id` hanya rujukan asal (SET NULL), dipakai juga untuk mendahulukan soal yang belum pernah dipakai saat susun otomatis. Bank soal tetap bebas diedit/dihapus tanpa mengubah paket maupun jawaban mahasiswa. Menggantikan usulan v1 (`questions.status = archived` + RESTRICT) dan kebutuhan `questions.points`: bobot ada di `exam_questions.points`.
-- **Terkunci setelah dikerjakan.** Begitu ada `exam_attempts`, daftar soal, bobot, kelas, dan jadwal tidak dapat diubah, dan paket tidak dapat dihapus (backend → 409; FK RESTRICT sebagai pengaman).
-- **Periode dan kelas.** Paket menyimpan `academic_year` + `term` (default periode berjalan, D-42); kelas peserta harus milik dosen (lewat `user_courses`) pada mata kuliah dan periode yang sama. Kop naskah memakai periode ini.
+- **Paket soal merujuk, ujian menyalin (D-47).** `question_set_items` merujuk soal bank langsung (CASCADE): edit soal terlihat di paket, soal yang dihapus keluar dari paket. Paket soal tidak punya tanggal, kelas, atau periode dan dapat dipakai untuk banyak ujian. Saat ujian dibuat (atau diambil ulang), soal paket disalin ke `exam_questions` (teks, opsi, kunci, alternatif, rubrik, bobot, urutan); `question_id` hanya rujukan asal (SET NULL). Bank soal dan paket tetap bebas diubah tanpa mengubah ujian maupun jawaban mahasiswa. Menggantikan usulan v1 (`questions.status = archived` + RESTRICT) dan kebutuhan `questions.points`: bobot ada di `exam_questions.points`.
+- **Terkunci setelah dikerjakan.** Begitu ada `exam_attempts`, salinan soal (termasuk ambil ulang dari paket), kelas, dan jadwal tidak dapat diubah, dan ujian tidak dapat dihapus (backend → 409; FK RESTRICT sebagai pengaman).
+- **Periode dan kelas.** Ujian (bukan paket soal) menyimpan `academic_year` + `term` (default periode berjalan, D-42); kelas peserta harus milik dosen (lewat `user_courses`) pada mata kuliah dan periode yang sama. Kop naskah memakai periode ini.
 - **Tanpa kolom turunan.** Nilai akhir pengerjaan = Σ `exam_answers.score` ÷ Σ `exam_questions.points` × 100, dihitung saat dibaca. Status pengerjaan (mengerjakan/dikumpulkan) diturunkan dari `submitted_at`. Urutan soal hanya `exam_questions.position`; mode urutan (acak, per tipe, …) adalah aksi di UI, tidak disimpan.
 
 ### 13.1 Perubahan tabel yang ada
@@ -642,14 +642,42 @@ Prinsip:
 
 `generated_questions` tidak berubah: alternatif dan kata kunci diisi dosen di bank soal.
 
-### 13.2 `exams` *(M8; `status`, `results_published_at` M9)*
+### 13.1a `question_sets` *(M8, D-47)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `course_id` | `uuid` FK → `courses.id` | NOT NULL | RESTRICT |
+| `created_by_user_id` | `uuid` FK → `users.id` | NOT NULL | Pemilik; RESTRICT |
+| `title` | `varchar(255)` | NOT NULL | |
+| `description` | `text` | NULL | ≤ 2000 karakter (backend) |
+| `assembly_rules` | `jsonb` | NULL | Distribusi susun otomatis terakhir: `[{"topic_id": uuid\|null, "question_type", "difficulty": str\|null, "count", "points"}]` |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL | `updated_at` juga diperbarui saat daftar soal diganti |
+
+Index `ix_question_sets_course_owner (course_id, created_by_user_id)`.
+
+### 13.1b `question_set_items` *(M8, D-47)*
+
+| Kolom | Tipe | Null | Keterangan |
+|---|---|---|---|
+| `id` | `uuid` PK | | |
+| `question_set_id` | `uuid` FK → `question_sets.id` | NOT NULL | CASCADE |
+| `question_id` | `uuid` FK → `questions.id` | NOT NULL | CASCADE (soal yang dihapus keluar dari paket) |
+| `position` | `smallint` | NOT NULL | Urutan, mulai 1 |
+| `points` | `numeric(5,2)` | NOT NULL | Bobot > 0 |
+| `created_at` | `timestamptz` | NOT NULL | |
+
+Unique `(question_set_id, position)` dan `(question_set_id, question_id)`; index `question_id`; CHECK `ck_question_set_items_points` (`points > 0`). Daftar diganti utuh saat disimpan (≤ 200 soal, backend).
+
+### 13.2 `exams` *(M8 ada; `status`, `results_published_at` rencana M9)*
 
 | Kolom | Tipe | Null | Default | Keterangan |
 |---|---|---|---|---|
 | `id` | `uuid` PK | | | |
 | `course_id` | `uuid` FK → `courses.id` | NOT NULL | | RESTRICT |
 | `created_by_user_id` | `uuid` FK → `users.id` | NOT NULL | | Pemilik; RESTRICT |
-| `title` | `varchar(255)` | NOT NULL | | Judul paket; untuk jenis `other` dipakai sebagai nama ujian di kop |
+| `question_set_id` | `uuid` FK → `question_sets.id` | NULL | | Paket soal asal; SET NULL bila paket dihapus (ambil ulang tidak tersedia lagi) |
+| `title` | `varchar(255)` | NOT NULL | | Judul ujian; untuk jenis `other` dipakai sebagai nama ujian di kop |
 | `exam_type` | `varchar(10)` | NOT NULL | | `uts`, `uas`, `quiz`, `other` |
 | `academic_year` | `integer` | NOT NULL | | Tahun mulai tahun akademik |
 | `term` | `varchar(20)` | NOT NULL | | `odd`, `even`, `odd_short`, `even_short` |
@@ -658,12 +686,11 @@ Prinsip:
 | `ends_at` | `timestamptz` | NULL | | Akhir jendela pengerjaan. Wajib sebelum terbit |
 | `duration_minutes` | `smallint` | NOT NULL | | 1–600 |
 | `instructions` | `text` | NULL | | Catatan di naskah dan halaman ujian |
-| `assembly_rules` | `jsonb` | NULL | | Distribusi susun otomatis terakhir: `[{"topic_id": uuid\|null, "question_type", "difficulty": str\|null, "count", "points"}]` |
 | `status` | `varchar(10)` | NOT NULL | `'draft'` | `draft`, `published` |
 | `results_published_at` | `timestamptz` | NULL | | Terisi saat dosen menerbitkan nilai; mahasiswa melihat hasil setelahnya |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | | |
 
-CHECK `ends_at > starts_at`. Terbit mensyaratkan jadwal, ≥ 1 soal, dan ≥ 1 kelas (backend). Index `(course_id, created_by_user_id)`.
+CHECK `ck_exams_exam_type`, `ck_exams_term`, `ck_exams_nature`, `ck_exams_duration_minutes` (1–600), `ck_exams_schedule` (`ends_at > starts_at`). Backend juga mewajibkan `starts_at`/`ends_at` diisi bersama dan durasi muat di rentangnya. Terbit (M9) mensyaratkan jadwal, ≥ 1 soal, dan ≥ 1 kelas (backend). Index `ix_exams_course_owner (course_id, created_by_user_id)` dan `ix_exams_question_set_id`. Ujian dibuat hanya dari paket soal yang berisi ≥ 1 soal (backend).
 
 ### 13.3 `exam_classes` *(M8)*
 
@@ -740,9 +767,11 @@ Unique `(attempt_id, exam_question_id)`.
 | FK | Aksi | Alasan |
 |---|---|---|
 | `exams.course_id` | RESTRICT | Sama dengan konten dosen lain (§11) |
-| `exams.created_by_user_id` | RESTRICT | Dosen yang punya paket tidak dapat dihapus (409) |
+| `exams.created_by_user_id`, `question_sets.created_by_user_id`, `question_sets.course_id` | RESTRICT | Dosen yang punya paket atau ujian tidak dapat dihapus (409) |
+| `exams.question_set_id` | SET NULL | Ujian tetap utuh saat paket soal dihapus |
+| `question_set_items.question_set_id`, `question_set_items.question_id` | CASCADE | Item ikut hilang bersama paket atau soal bank |
 | `exam_classes.exam_id`, `exam_classes.class_id` | CASCADE | Penugasan ikut hilang; pengerjaan tidak bergantung pada kelas |
-| `exam_questions.exam_id` | CASCADE | Paket tanpa pengerjaan boleh dihapus |
+| `exam_questions.exam_id` | CASCADE | Ujian tanpa pengerjaan boleh dihapus |
 | `exam_questions.question_id` | SET NULL | Salinan tetap utuh |
 | `exam_attempts.exam_id` | RESTRICT | Menjaga nilai |
 | `exam_attempts.student_user_id` | RESTRICT | Menjaga nilai |
@@ -767,7 +796,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | Pra-M6 | `academic_period_starts`; `classes` | Tabel jadwal tanggal mulai periode + CHECK term + unique `(academic_year, term)`; hapus `classes.status` dan `ck_classes_status` (D-42). Revisi `b7d4e2f9a1c6` | Nilai status manual hilang; downgrade mengisi `active` |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` (`ux_question_options_correct`); kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31). Revisi `e5f1a9c3d7b2` | — |
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id` (unique `uq_generated_questions_question_id`); `source_quote`, `source_chunk_id` (D-32); CHECK enum dan `question_count`. Revisi `f3b8d2a6c4e9` | — |
-| M8 (rencana) | `exams`, `exam_classes`, `exam_questions`; `questions.accepted_answers`; `courses.study_program`, `courses.department` | §13.1–§13.4 + CHECK `exam_type`, `term`, `nature`, `question_type`, `difficulty`, `points > 0`, `ends_at > starts_at`, `accepted_answers` hanya isian singkat | — |
+| M8 | `question_sets`, `question_set_items`, `exams` (dengan `question_set_id`), `exam_classes`, `exam_questions`; `questions.accepted_answers`; `courses.study_program`, `courses.department` | §13.1–§13.4 (tanpa kolom M9/M10) + CHECK `exam_type`, `term`, `nature`, `duration_minutes`, `question_type`, `difficulty`, `points > 0`, `ends_at > starts_at`, `ck_questions_accepted_answers_short_answer`. Revisi `a6d2c8e4f1b3` | — |
 | M9 (rencana) | `exam_attempts`, `exam_answers`; `exams.status`, `exams.results_published_at` | §13.2, §13.5, §13.6 tanpa kolom LLM + CHECK `status`, `method` | — |
 | M10 (rencana) | Kolom LLM `exam_answers`; `questions.keywords` + `exam_questions.keywords` bila dipilih PoC-3 | §13.1, §13.6 | — |
 

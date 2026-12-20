@@ -25,7 +25,16 @@ type CourseFormModalProps = {
   onSaved: (course: Course, created: boolean) => void
 }
 
-const EMPTY: CourseFormValues = { code: "", name: "", description: "", credits: "", category: "", delivery_type: "" }
+const EMPTY: CourseFormValues = {
+  code: "",
+  name: "",
+  description: "",
+  credits: "",
+  category: "",
+  delivery_type: "",
+  study_program: "",
+  department: "",
+}
 
 export default function CourseFormModal({ open, course, onClose, onSaved }: CourseFormModalProps) {
   const [values, setValues] = useState<CourseFormValues>(EMPTY)
@@ -44,6 +53,8 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
             credits: String(course.credits),
             category: course.category,
             delivery_type: course.delivery_type,
+            study_program: course.study_program ?? "",
+            department: course.department ?? "",
           }
         : EMPTY,
     )
@@ -67,6 +78,8 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
       credits: Number(values.credits),
       category: values.category as CourseCategory,
       delivery_type: values.delivery_type as DeliveryType,
+      study_program: values.study_program.trim() || null,
+      department: values.department.trim() || null,
     }
     setSaving(true)
     try {
@@ -126,6 +139,27 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
               disabled={saving}
             />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="course-study-program"
+              label="Program studi"
+              maxLength={255}
+              value={values.study_program}
+              onChange={set("study_program")}
+              placeholder="Mis. D4 Teknik Informatika"
+              disabled={saving}
+            />
+            <FormField
+              id="course-department"
+              label="Departemen"
+              maxLength={255}
+              value={values.department}
+              onChange={set("department")}
+              placeholder="Mis. Teknik Informatika dan Komputer"
+              disabled={saving}
+            />
+          </div>
+          <p className="-mt-2 type-body-sm text-neutral-500">Ditampilkan di kop naskah ujian. Boleh dikosongkan.</p>
           <div className="flex flex-col gap-2">
             <Label htmlFor="course-description" className="type-label-md text-neutral-700">
               Deskripsi

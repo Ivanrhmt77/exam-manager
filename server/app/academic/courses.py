@@ -83,6 +83,8 @@ def import_courses(payload: CourseImportRequest, db: Session = Depends(get_db)):
             credits=int(credits),
             category=category,
             delivery_type=delivery_type,
+            study_program=row.study_program.strip() or None,
+            department=row.department.strip() or None,
         )
         db.add(course)
         created.append(course)

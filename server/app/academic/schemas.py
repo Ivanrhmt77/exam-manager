@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, Term
 from app.users.schemas import ImportSkipped, UserOut
-from app.validators import reject_null
+from app.validators import blank_to_none, reject_null
 
 
 class LecturerBrief(BaseModel):
@@ -34,6 +34,8 @@ class CourseOut(BaseModel):
     credits: int
     category: CourseCategory
     delivery_type: CourseDeliveryType
+    study_program: str | None = None
+    department: str | None = None
     lecturers: list[LecturerBrief] = []
 
 
@@ -48,6 +50,10 @@ class CourseCreate(BaseModel):
     credits: int = Field(ge=0)
     category: CourseCategory
     delivery_type: CourseDeliveryType
+    study_program: str | None = Field(default=None, max_length=255)
+    department: str | None = Field(default=None, max_length=255)
+
+    _optional = field_validator("study_program", "department")(blank_to_none)
 
 
 class CourseImportRow(BaseModel):
@@ -58,6 +64,8 @@ class CourseImportRow(BaseModel):
     credits: str = ""
     category: str = ""
     delivery_type: str = ""
+    study_program: str = Field("", max_length=255)
+    department: str = Field("", max_length=255)
 
 
 class CourseImportRequest(BaseModel):
@@ -76,7 +84,10 @@ class CourseUpdate(BaseModel):
     credits: int | None = Field(default=None, ge=0)
     category: CourseCategory | None = None
     delivery_type: CourseDeliveryType | None = None
+    study_program: str | None = Field(default=None, max_length=255)
+    department: str | None = Field(default=None, max_length=255)
 
+    _optional = field_validator("study_program", "department")(blank_to_none)
     _required_not_null = field_validator("code", "name", "credits", "category", "delivery_type")(
         reject_null
     )

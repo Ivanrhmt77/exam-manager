@@ -14,6 +14,8 @@ export type Course = CourseBrief & {
   credits: number
   category: CourseCategory
   delivery_type: DeliveryType
+  study_program: string | null
+  department: string | null
   lecturers: LecturerBrief[]
 }
 
@@ -140,7 +142,7 @@ export function parseNrpList(text: string) {
   return Array.from(new Set(text.split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean)))
 }
 
-const TERM_ORDER = Object.keys(TERM_LABELS) as Term[]
+export const TERM_ORDER = Object.keys(TERM_LABELS) as Term[]
 
 export function periodOptions(classes: Pick<ClassItem, "academic_year" | "term">[]) {
   const unique = new Map<string, { year: number; term: Term }>()

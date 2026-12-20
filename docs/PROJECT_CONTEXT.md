@@ -37,7 +37,7 @@ Ringkasan; daftar lengkap dengan ID di [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md).
 
 **Pendukung (bila waktu cukup):** dashboard, profil, pelengkap kecil.
 
-**Tahap Ujian (D-46, rencana M8–M10):** paket ujian dari bank soal (manual atau otomatis berdasarkan distribusi topik, tipe, kesulitan), unduh naskah PDF/DOCX dengan template institusi, ujian online mahasiswa, penilaian otomatis (PG/BS dengan kunci, isian singkat dengan jawaban alternatif, esai LLM skor 0–5 mengikuti PA Salsabilla) yang ditinjau dosen, rekap dan penerbitan nilai.
+**Tahap Ujian (D-46, D-47; M8 selesai, M9–M10 rencana):** paket soal yang dapat dipakai ulang dari bank soal (manual atau otomatis berdasarkan distribusi topik, tipe, kesulitan), ujian yang dibuat dari paket dengan jadwal dan kelas peserta, unduh naskah PDF/DOCX dengan template institusi, ujian online mahasiswa, penilaian otomatis (PG/BS dengan kunci, isian singkat dengan jawaban alternatif, esai LLM skor 0–5 mengikuti PA Salsabilla) yang ditinjau dosen, rekap dan penerbitan nilai.
 
 **Ditunda (Tahap 2):** penyusunan paket otomatis, statistik nilai lanjutan, acak soal, regenerate per soal, feed aktivitas, notifikasi, pencarian global, distribusi Bloom.
 

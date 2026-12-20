@@ -12,6 +12,7 @@ import app.materials.models
 import app.topics.models
 import app.questions.models
 import app.generation.models
+import app.exams.models
 
 config = context.config
 if not config.get_main_option("sqlalchemy.url"):

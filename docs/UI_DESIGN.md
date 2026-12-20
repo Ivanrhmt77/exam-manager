@@ -76,9 +76,9 @@ Struktur navigasi prototype dipertahankan agar desain Figma tetap rujukan, tetap
 
 | Grup | Item | Route | MVP |
 |---|---|---|---|
-| Utama | Dashboard | `/` | ✔ |
+| Utama | Dashboard (+ panel ujian berlangsung dan terjadwal, D-49) | `/` | ✔ |
 | | Mata Kuliah Saya | `/courses` | ✔ |
-| | Kelas Saya / Detail Kelas | `/classes`, `/classes/:id` | ✔ |
+| | Kelas Saya / Detail Kelas (+ panel Ujian kelas, D-49) | `/classes`, `/classes/:id` | ✔ |
 | Hasil Ujian | Penilaian | `/grading` | ✘ ditunda |
 | | Statistik Nilai | `/statistics` | ✘ ditunda |
 | Akun | Profil | `/profile` | ✔ |
@@ -97,8 +97,9 @@ Sidebar berubah menjadi konteks satu mata kuliah.
 | Topik | `topics` | ✔ |
 | Generasi Soal | `generations` (riwayat + form), `generations/:generationId` (review) | ✔ |
 | Bank Soal | `bank` | ✔ |
-| Ujian (penyusunan + paket + penilaian) | `exams`, `exams/:examId` (Info, Soal, Kelas, Peserta & Nilai), `exams/:examId/attempts/:attemptId` (tinjau jawaban) | rencana M8–M10 (D-46); menu prototype Penyusunan Ujian, Paket Ujian, dan Penilaian digabung |
-| Unduh naskah | menu Unduh di detail paket (PDF/DOCX, naskah/kunci) + pratinjau PDF | rencana M8 (D-46) |
+| Paket Soal | `question-sets` (daftar), `question-sets/:setId` (editor daftar soal, susun manual/otomatis, urutan, Pakai untuk ujian) | ✔ M8 (D-47) |
+| Ujian (pelaksanaan + penilaian) | `exams` (daftar), `exams/:examId` (satu halaman: info, peserta, salinan soal, ambil ulang dari paket) ✔ M8; Peserta & Nilai dan `exams/:examId/attempts/:attemptId` (tinjau jawaban) rencana M9–M10 | D-46, D-47; menu prototype Penyusunan Ujian, Paket Ujian, dan Penilaian diganti menu Paket Soal + Ujian |
+| Unduh naskah | tombol Unduh naskah di detail ujian → modal pilih versi (naskah/kunci) + pratinjau PDF + Unduh PDF/DOCX | ✔ M8 (D-46) |
 | Statistik Nilai | `stats` | ✘ ditunda |
 
 ### 5.4 Navigasi Mahasiswa (`/student`)
@@ -120,7 +121,7 @@ Dashboard `/admin`, Dosen `/admin/lecturers`, Mahasiswa `/admin/students`, Mata 
 |---|---|---|
 | Penilaian (global & per mata kuliah) | Rencana: tab Peserta & Nilai di detail ujian (M9); tanpa halaman penilaian global | D-46 |
 | Statistik Nilai | Sembunyikan, tidak diportasi | Ditunda (D-5) |
-| Penyusunan Ujian, Paket Ujian | Rencana: satu menu **Ujian** per mata kuliah (M8) | D-46 |
+| Penyusunan Ujian, Paket Ujian | Menu **Paket Soal** dan **Ujian** per mata kuliah (M8, ada) | D-46, D-47 |
 | Halaman Ujian/Hasil mahasiswa, ruang ujian | Rencana: diportasi di M9 | D-46 |
 | Pengaturan, notifikasi, pencarian global (topbar) | Sembunyikan kontrol | Ditunda |
 | Aktivitas terbaru di dashboard | Tidak ditampilkan | Ditunda (butuh sumber data baru) |
@@ -444,11 +445,12 @@ Beberapa route demonstrasi menggunakan query parameter seperti `?state=loading`,
 4. **Review**: tiap kandidat dapat diedit, ditolak, atau diterima; "Terima semua" dan "Tolak semua" tersedia. AI ditampilkan sebagai bantuan; dosen pengambil keputusan akhir.
 5. **Bank Soal**: melihat/menyaring (topik, tipe, kesulitan, sumber, kata kunci), menambah soal manual, mengubah, menghapus. Soal yang materi/topiknya sudah dihapus tetap menampilkan namanya dengan badge "materi dihapus"/"topik dihapus", dan topik tanpa segmen diberi badge "tidak ada di materi" (D-31); materi dan topik soal dapat diganti di form edit soal.
 
-Lanjutan **[rencana, D-46, M8–M10]**:
+Lanjutan Tahap Ujian (D-46); butir 6–8 **[ada, M8]**, butir 9 dan tombol **Terbitkan** **[rencana, M9–M10]**:
 
-6. **Ujian**: membuat paket (jenis UTS/UAS/Kuis/Lainnya, judul, periode, sifat, jadwal, durasi, catatan); tab **Soal** menampilkan daftar bernomor dengan tipe, kesulitan, topik, bobot (dapat diubah), persen, dan total bobot. Tombol **Pilih dari bank soal** (modal dengan filter Bank Soal dan kotak centang), **Susun otomatis** (modal tabel distribusi: baris topik/tipe/kesulitan/jumlah/bobot, kolom "Tersedia" yang memerah bila kurang, tombol Tambah baris; hasil tampil sebagai usulan dengan **Acak ulang** dan **Pakai**), menu **Urutkan** (Acak, Per tipe soal, Per topik, Per kesulitan) dan tombol naik/turun per soal; tab **Kelas** untuk kelas peserta; tombol **Terbitkan**.
-7. **Unduh**: menu Unduh (Naskah PDF, Naskah DOCX, Kunci jawaban PDF, Kunci jawaban DOCX) dan pratinjau PDF naskah. Admin mengisi Program studi dan Departemen di form mata kuliah.
-8. **Peserta & Nilai**: status peserta, nilai, filter "Perlu ditinjau"; layar tinjau jawaban per mahasiswa menampilkan jawaban, kunci/alternatif/rubrik, nilai otomatis atau usulan + alasan (badge AI untuk esai), isian nilai dan umpan balik; tombol **Terbitkan nilai** dengan modal konfirmasi.
+6. **Paket Soal**: daftar paket (judul + deskripsi, jumlah soal, total bobot, berapa kali dipakai ujian, diperbarui, hapus dengan konfirmasi); modal **Buat paket soal** / **Ubah** (judul, deskripsi). Detail paket: panel **Daftar soal** bernomor dengan badge tipe, kesulitan, "baru", topik, isian bobot per soal, persen, total bobot, tombol naik/turun/keluarkan; tombol **Tambah dari bank soal** (modal dengan pencarian, filter topik/tipe/kesulitan, paginasi, kotak centang, soal yang sudah ada di paket nonaktif, bobot awal), **Susun otomatis** (modal baris distribusi: topik/tipe/kesulitan/jumlah/bobot per soal, "Tersedia: n" yang memerah bila kurang, Tambah baris, total soal dan bobot; **Susun** menampilkan usulan dengan badge "ada di paket lain", **Acak ulang**, **Ubah distribusi**, **Pakai usulan**), pilihan **Urutkan…** (Acak, Per tipe soal, Per topik, Per tingkat kesulitan). Perubahan ditandai bilah "belum disimpan" dengan **Simpan**/**Batalkan**; berpindah halaman meminta konfirmasi. Tombol **Pakai untuk ujian** (nonaktif bila paket kosong atau belum disimpan) membuka form ujian.
+7. **Ujian**: daftar ujian (judul, badge status dari jadwal [Belum dijadwalkan kuning, Terjadwal biru, Berlangsung hijau dengan titik berdenyut, Selesai abu-abu; D-49], jenis, periode, jadwal, paket soal asal, jumlah soal, total bobot, kelas, hapus dengan konfirmasi); modal **Buat ujian** (pilih paket soal bila tidak dari halaman paket) / **Ubah informasi** (jenis UTS/UAS/Kuis/Lainnya, judul, sifat, tanggal + jam mulai–selesai WIB, durasi, catatan, **Kelas peserta** wajib: kotak centang kelas Aktif dosen pada mata kuliah itu (ditambah kelas yang sudah tertaut saat diubah, dikelompokkan per periode) dengan jadwal, jumlah mahasiswa, badge status; empty state "Tidak ada kelas aktif"; tanpa isian Periode karena periode mengikuti kelas; kelas periode lain dinonaktifkan selama ada pilihan; D-48). Detail ujian satu halaman: panel info (nama kelas peserta); Status di panel info; panel **Peserta** (tabel NRP, Nama, Kelas; empty state "Belum ada kelas peserta" / "Kelas peserta belum memiliki mahasiswa"); panel **Soal ujian** (salinan read-only dengan bobot dan persen, badge "soal asal dihapus", tautan paket asal) dan tombol **Ambil ulang dari paket soal** (konfirmasi).
+8. **Unduh naskah** (detail ujian): modal pilih versi (Naskah soal / Kunci jawaban) dengan pratinjau PDF, tombol **Unduh PDF** dan **Unduh DOCX**. Admin mengisi Program studi dan Departemen di form mata kuliah (dan kolom opsional `prodi`, `departemen` di impor). Form soal isian singkat di Bank Soal memiliki isian **Jawaban alternatif** (satu per baris); detail soal menampilkannya.
+9. **Peserta & Nilai**: status peserta, nilai, filter "Perlu ditinjau"; layar tinjau jawaban per mahasiswa menampilkan jawaban, kunci/alternatif/rubrik, nilai otomatis atau usulan + alasan (badge AI untuk esai), isian nilai dan umpan balik; tombol **Terbitkan nilai** dengan modal konfirmasi.
 
 Statistik nilai tetap ditunda.
 

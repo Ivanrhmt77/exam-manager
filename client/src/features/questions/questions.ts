@@ -18,6 +18,7 @@ export type Question = {
   bloom_level: BloomLevel | null
   question_text: string
   answer_key: string | null
+  accepted_answers: string[]
   explanation: string | null
   rubric: string | null
   source: QuestionSource
@@ -43,6 +44,7 @@ export type QuestionInput = {
   bloom_level: BloomLevel | null
   question_text: string
   answer_key: string | null
+  accepted_answers: string[]
   explanation: string | null
   rubric: string | null
   topic_id: string | null
@@ -88,6 +90,7 @@ export const MIN_OPTIONS = 2
 export const MAX_OPTIONS = 10
 export const DEFAULT_OPTIONS = 4
 export const SHORT_ANSWER_MAX = 255
+export const MAX_ACCEPTED_ANSWERS = 10
 
 export function toOptions<T extends string>(labels: Record<T, string>) {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
@@ -123,6 +126,7 @@ export type QuestionDraft = {
   bloom_level: BloomLevel | ""
   question_text: string
   answer_key: string
+  accepted_answers: string
   explanation: string
   rubric: string
   topic_id: string
@@ -138,6 +142,7 @@ export function emptyDraft(): QuestionDraft {
     bloom_level: "",
     question_text: "",
     answer_key: "",
+    accepted_answers: "",
     explanation: "",
     rubric: "",
     topic_id: "",
@@ -156,6 +161,7 @@ export function draftFromQuestion(question: Question): QuestionDraft {
     bloom_level: question.bloom_level ?? "",
     question_text: question.question_text,
     answer_key: question.answer_key ?? "",
+    accepted_answers: question.accepted_answers.join("\n"),
     explanation: question.explanation ?? "",
     rubric: question.rubric ?? "",
     topic_id: question.topic?.id ?? "",
@@ -178,7 +184,14 @@ export function removeOption(draft: QuestionDraft, index: number): QuestionDraft
   return { ...draft, options, correct }
 }
 
-export type DraftErrors = Partial<Record<"question_text" | "answer_key" | "options", string>>
+export type DraftErrors = Partial<Record<"question_text" | "answer_key" | "accepted_answers" | "options", string>>
+
+export function parseAcceptedAnswers(value: string) {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
 
 export function validateDraft(draft: QuestionDraft): DraftErrors {
   const errors: DraftErrors = {}
@@ -197,6 +210,15 @@ export function validateDraft(draft: QuestionDraft): DraftErrors {
   if (draft.question_type === "short_answer") {
     if (!answer) errors.answer_key = "Kunci jawaban wajib diisi."
     else if (answer.length > SHORT_ANSWER_MAX) errors.answer_key = `Kunci jawaban maksimal ${SHORT_ANSWER_MAX} karakter.`
+    const accepted = parseAcceptedAnswers(draft.accepted_answers)
+    const lowered = accepted.map((item) => item.toLowerCase())
+    if (accepted.length > MAX_ACCEPTED_ANSWERS)
+      errors.accepted_answers = `Jawaban alternatif maksimal ${MAX_ACCEPTED_ANSWERS}.`
+    else if (accepted.some((item) => item.length > SHORT_ANSWER_MAX))
+      errors.accepted_answers = `Tiap jawaban alternatif maksimal ${SHORT_ANSWER_MAX} karakter.`
+    else if (new Set(lowered).size !== lowered.length) errors.accepted_answers = "Jawaban alternatif tidak boleh sama."
+    else if (answer && lowered.includes(answer.toLowerCase()))
+      errors.accepted_answers = "Jawaban alternatif tidak boleh sama dengan kunci jawaban."
   }
   return errors
 }
@@ -213,6 +235,7 @@ export function draftToInput(draft: QuestionDraft): QuestionInput {
     bloom_level: draft.bloom_level || null,
     question_text: draft.question_text.trim(),
     answer_key: type === "multiple_choice" ? null : optional(draft.answer_key),
+    accepted_answers: type === "short_answer" ? parseAcceptedAnswers(draft.accepted_answers) : [],
     explanation: optional(draft.explanation),
     rubric: type === "essay" ? optional(draft.rubric) : null,
     topic_id: draft.topic_id || null,

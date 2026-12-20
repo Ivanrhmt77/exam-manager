@@ -77,7 +77,7 @@ def _check_refs(db: Session, user: User, course_id: UUID, payload: QuestionInput
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, MATERIAL_OUTSIDE_COURSE)
 
 
-def _effective_topics(db: Session, topic_ids: set[UUID]) -> dict[UUID, tuple[UUID, str]]:
+def effective_topics(db: Session, topic_ids: set[UUID]) -> dict[UUID, tuple[UUID, str]]:
     if not topic_ids:
         return {}
     rows = db.execute(
@@ -89,7 +89,7 @@ def _effective_topics(db: Session, topic_ids: set[UUID]) -> dict[UUID, tuple[UUI
 
 
 def _serialize(db: Session, questions: list[Question]) -> list[QuestionOut]:
-    topics = _effective_topics(db, {q.topic_id for q in questions if q.topic_id})
+    topics = effective_topics(db, {q.topic_id for q in questions if q.topic_id})
     effective_ids = {effective_id for effective_id, _ in topics.values()}
     in_materials = set()
     if effective_ids:
@@ -129,6 +129,7 @@ def _serialize(db: Session, questions: list[Question]) -> list[QuestionOut]:
                 answer_key=question.answer_key,
                 explanation=question.explanation,
                 rubric=question.rubric,
+                accepted_answers=question.accepted_answers or [],
                 source=question.source,
                 topic=topic,
                 topic_name_snapshot=question.topic_name_snapshot,
@@ -150,7 +151,8 @@ def _apply(db: Session, question: Question, payload: QuestionInput) -> None:
     question.answer_key = payload.answer_key
     question.explanation = payload.explanation
     question.rubric = payload.rubric
-    current = _effective_topics(db, {question.topic_id} if question.topic_id else set())
+    question.accepted_answers = payload.accepted_answers or None
+    current = effective_topics(db, {question.topic_id} if question.topic_id else set())
     same_topic = question.topic_id in current and current[question.topic_id][0] == payload.topic_id
     if not same_topic and payload.topic_id != question.topic_id:
         question.topic_id = payload.topic_id

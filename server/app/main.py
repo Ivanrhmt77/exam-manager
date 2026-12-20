@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.academic import calendar, classes, courses, me
 from app.auth.router import router as auth_router
 from app.config import settings
+from app.exams.router import router as exams_router
+from app.exams.sets import router as question_sets_router
 from app.generation import run as generation_run
 from app.generation.router import router as generation_router
 from app.materials import pipeline
@@ -46,6 +48,8 @@ api_router.include_router(materials_router)
 api_router.include_router(topics_router)
 api_router.include_router(questions_router)
 api_router.include_router(generation_router)
+api_router.include_router(question_sets_router)
+api_router.include_router(exams_router)
 app.include_router(api_router)
 
 

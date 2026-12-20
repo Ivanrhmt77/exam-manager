@@ -46,6 +46,7 @@ type AnswerContent = {
   question_type: QuestionType
   options: { content: string; is_correct: boolean }[]
   answer_key: string | null
+  accepted_answers?: string[]
   rubric: string | null
 }
 
@@ -75,7 +76,22 @@ export function Answer({ question }: { question: AnswerContent }) {
     )
   }
   if (question.question_type === "true_false") return <Section title="Kunci jawaban">{trueFalseLabel(question.answer_key)}</Section>
-  if (question.question_type === "short_answer") return <Section title="Kunci jawaban">{question.answer_key}</Section>
+  if (question.question_type === "short_answer") {
+    return (
+      <>
+        <Section title="Kunci jawaban">{question.answer_key}</Section>
+        {question.accepted_answers && question.accepted_answers.length > 0 && (
+          <Section title="Jawaban alternatif">
+            <ul className="list-inside list-disc">
+              {question.accepted_answers.map((answer) => (
+                <li key={answer}>{answer}</li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </>
+    )
+  }
   return (
     <>
       <Section title="Jawaban model">{question.answer_key ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>

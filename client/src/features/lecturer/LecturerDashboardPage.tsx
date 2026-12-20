@@ -7,6 +7,7 @@ import PageHeader from "@/shared/PageHeader"
 import StatCard from "@/shared/StatCard"
 import { Panel } from "@/shared/Table"
 import { lecturerApi } from "@/features/lecturer/api"
+import UpcomingExamsPanel from "@/features/exams/UpcomingExamsPanel"
 
 export default function LecturerDashboardPage() {
   const user = useCurrentUser()
@@ -41,6 +42,7 @@ export default function LecturerDashboardPage() {
           <StatCard icon={UserRound} label="Mahasiswa di kelas aktif" value={classes.data ? students : "–"} />
         </div>
       )}
+      <UpcomingExamsPanel />
       <div className="flex flex-wrap gap-3">
         <Link to="/courses" className="type-label-lg text-primary-700 hover:underline">
           Lihat mata kuliah saya

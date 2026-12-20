@@ -13,7 +13,16 @@ describe("validateUserForm", () => {
 })
 
 describe("validateCourseForm", () => {
-  const valid = { code: "IF-101", name: "Basis Data", description: "", credits: "3", category: "MW", delivery_type: "theoretical" }
+  const valid = {
+    code: "IF-101",
+    name: "Basis Data",
+    description: "",
+    credits: "3",
+    category: "MW",
+    delivery_type: "theoretical",
+    study_program: "",
+    department: "",
+  }
 
   it("accepts a complete course", () => {
     expect(validateCourseForm(valid)).toEqual({})

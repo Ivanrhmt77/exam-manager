@@ -68,7 +68,7 @@ export function CourseImportModal(props: ModalBaseProps) {
     <ImportModal<CourseImportRow>
       {...props}
       title="Impor mata kuliah"
-      description="Unggah file CSV atau JSON berisi kolom kode, nama, sks, kategori, dan jenis (deskripsi opsional). Dosen pengampu ditambahkan setelahnya."
+      description="Unggah file CSV atau JSON berisi kolom kode, nama, sks, kategori, dan jenis (deskripsi, prodi, dan departemen opsional). Dosen pengampu ditambahkan setelahnya."
       noun="mata kuliah"
       templateName="template-impor-mata-kuliah.csv"
       templateCsv={COURSE_TEMPLATE}

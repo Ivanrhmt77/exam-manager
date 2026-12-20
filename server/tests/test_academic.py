@@ -185,7 +185,7 @@ def test_create_class_rejects_unknown_course_or_non_lecturer(
 
 def test_import_courses(client, admin_headers, course):
     rows = [
-        {"line": 2, "code": " IF-201 ", "name": "Basis Data", "credits": "3", "category": "mw", "delivery_type": "Practicum", "description": " Dasar SQL "},
+        {"line": 2, "code": " IF-201 ", "name": "Basis Data", "credits": "3", "category": "mw", "delivery_type": "Practicum", "description": " Dasar SQL ", "study_program": " D4 Teknik Informatika ", "department": " "},
         {"line": 3, "code": "IF-202", "name": "Jaringan", "credits": "2", "category": "MPI", "delivery_type": "theoretical"},
         {"line": 4, "code": "", "name": "Tanpa Kode", "credits": "2", "category": "MW", "delivery_type": "theoretical"},
         {"line": 5, "code": "IF-203", "name": "", "credits": "2", "category": "MW", "delivery_type": "theoretical"},
@@ -203,6 +203,7 @@ def test_import_courses(client, admin_headers, course):
         ("IF-201", "MW", "practicum", "Dasar SQL"),
         ("IF-202", "MPI", "theoretical", None),
     ]
+    assert [(c["study_program"], c["department"]) for c in created] == [("D4 Teknik Informatika", None), (None, None)]
     assert res.json()["skipped"] == [
         {"line": 4, "reason": "missing_code"},
         {"line": 5, "reason": "missing_name"},

@@ -54,6 +54,8 @@ class Course(Base):
     credits = Column(Integer, nullable=False)
     category = Column(str_enum(CourseCategory, 10), nullable=False)
     delivery_type = Column(str_enum(CourseDeliveryType, 20), nullable=False)
+    study_program = Column(String(255), nullable=True)
+    department = Column(String(255), nullable=True)
     created_at, updated_at = timestamps()
 
     lecturers = relationship(

@@ -20,7 +20,7 @@ flowchart LR
 | **3a. Pipeline materi (M3–M5)** | Porting hasil PoC-1 dan PoC-2, upload materi, ekstraksi, segmentasi, topik, chunk | Materi menjadi topik dan chunk di UI |
 | **M6** | Bank soal manual (tidak bergantung AI) | Bank soal berjalan |
 | **3b. Generasi (M7)** | Generasi, review, retrieval berbasis topik | Alur materi → soal → bank soal end-to-end |
-| **3c. Tahap Ujian (M8–M10, D-46)** | Paket ujian manual/otomatis + unduh naskah (M8), ujian online + penilaian PG/BS/isian singkat (M9), PoC-3 notebook 04 penilaian esai, penilaian esai LLM (M10) | Alur bank soal → paket ujian → naskah/ujian online → nilai terbit berjalan end-to-end |
+| **3c. Tahap Ujian (M8–M10, D-46)** | Paket soal manual/otomatis, ujian dari paket + unduh naskah (M8, D-47), ujian online + penilaian PG/BS/isian singkat (M9), PoC-3 notebook 04 penilaian esai, penilaian esai LLM (M10) | Alur bank soal → paket soal → ujian → naskah/ujian online → nilai terbit berjalan end-to-end |
 | **4. Integrasi & evaluasi (M11)** | Pengujian end-to-end, evaluasi terhadap tujuan | Skenario demo dan data evaluasi |
 
 **Aturan gerbang:**
@@ -291,7 +291,7 @@ flowchart LR
 | M5 | Materi menjadi topik dan chunk, dikoreksi dosen | L |
 | M6 | Bank soal manual dengan filter | M |
 | M7 | Generasi soal (mode `topic`), review, simpan | L |
-| M8 | Dosen menyusun paket ujian (manual/otomatis) dari bank soal dan mengunduh naskah PDF/DOCX dengan template institusi (D-46; nomor M8 lama dihapus oleh D-33) | M–L |
+| M8 | Dosen menyusun paket soal (manual/otomatis) dari bank soal, membuat ujian dari paket, dan mengunduh naskah PDF/DOCX dengan template institusi (D-46; nomor M8 lama dihapus oleh D-33) | M–L |
 | M9 | Mahasiswa mengerjakan ujian online; PG/BS/isian singkat dinilai otomatis; dosen meninjau dan menerbitkan nilai (D-46) | L |
 | PoC-3 | Notebook 04 + keputusan penilaian esai (D-46) | S–M |
 | M10 | Penilaian esai LLM (skor 0–5) dengan tinjauan dosen (D-46) | M |
@@ -407,18 +407,19 @@ flowchart LR
   - Tes: pytest 325 (28 generasi + 5 CHECK enum), Vitest 83. Migration diuji upgrade → downgrade → upgrade dan tanpa selisih model (`alembic check`).
   - Belum: kalibrasi tingkat kesulitan di prompt (D-32 butir 9; perlu run LLM nyata dan penilaian dosen, versi berikutnya `gen-C-v5`); pencocokan kriteria esai ES1–ES9 dengan panduan Puspendik (D-32 butir 10); uji manual di browser dengan LLM nyata.
 
-### M8 — Paket ujian dan unduh naskah (D-46)
+### M8 — Paket soal, ujian, dan unduh naskah (D-46, D-47)
 
 Nomor M8 dipakai ulang (D-46). M8 lama (embedding chunk dan mode retrieval `topic_vector`) dihapus oleh D-33 (2026-12-17) karena di PoC-2 tidak berbeda terukur dari mode `topic`.
 
-- **Tujuan:** dosen menyusun paket ujian dari bank soal secara manual atau otomatis dan mengunduh naskah sesuai template institusi.
-- **Fitur:** EXM-1..7, PRN-1..2, BANK-5, ADM-10.
-- **Perubahan DB:** migration `exams` (termasuk `assembly_rules`), `exam_classes`, `exam_questions`; kolom `questions.accepted_answers`, `courses.study_program`, `courses.department` (DATABASE_DESIGN §13).
-- **Backend:** modul `exams` (models, schemas, router): CRUD paket, ganti daftar soal (salin isi soal + bobot + urutan), susun otomatis (`assembly.py`: jumlah tersedia per baris, pilihan acak tanpa duplikat, dahulukan soal yang belum pernah dipakai paket lain, 422 bila kurang), tetapkan kelas (kelas dosen pada mata kuliah dan periode paket); `document.py` membuat DOCX dengan `python-docx` (logo di `app/exams/assets/`) dan mengonversi ke PDF dengan LibreOffice seperti pratinjau materi (D-36); `accepted_answers` di skema dan validasi bank soal (hanya isian singkat, ≤ 10 alternatif, masing-masing ≤ 255 karakter); `study_program`/`department` di skema mata kuliah dan impor CSV/JSON.
-- **Frontend:** menu **Ujian** `/courses/:courseId/exams` (daftar), form paket, detail paket (tab Info, Soal, Kelas): tab Soal berisi daftar bernomor dengan bobot dan total, **Pilih dari bank soal** (modal dengan filter Bank Soal), **Susun otomatis** (modal tabel distribusi dengan jumlah tersedia per baris, hasil sebagai usulan, Acak ulang), menu **Urutkan** (acak, per tipe, per topik, per kesulitan) dan tombol naik/turun; menu **Unduh** (Naskah PDF, Naskah DOCX, Kunci PDF, Kunci DOCX) dan pratinjau PDF dengan komponen pratinjau materi; isian jawaban alternatif di form soal isian singkat (bank soal dan review generasi); isian program studi dan departemen di form mata kuliah admin.
-- **Tes:** pytest akses (dosen lain, mata kuliah lain → 404), salinan soal tidak berubah saat soal bank diedit/dihapus, susun otomatis (jumlah per baris, tanpa duplikat, soal belum dipakai didahulukan, 422 bila kurang), validasi kelas/periode, bobot > 0, isi DOCX (kop, label periode, bobot persen) dibaca ulang dengan `python-docx`; Vitest fungsi urutan (per tipe/topik/kesulitan) dan persentase bobot.
-- **Kriteria:** naskah PDF/DOCX sesuai contoh template institusi; edit/hapus soal bank tidak mengubah paket; susun otomatis memenuhi distribusi persis.
+- **Tujuan:** dosen menyusun paket soal yang dapat dipakai berulang dari bank soal (manual atau otomatis), membuat ujian dari paket dengan info pelaksanaan, dan mengunduh naskah sesuai template institusi.
+- **Fitur:** SET-1, EXM-1..7, PRN-1..2, BANK-5, ADM-10.
+- **Kriteria:** naskah PDF/DOCX sesuai contoh template institusi; edit soal bank terlihat di paket tetapi tidak mengubah ujian yang sudah dibuat sampai diambil ulang; susun otomatis memenuhi distribusi persis.
 - **Dibutuhkan dari pengguna:** berkas logo (PNG/SVG), nama dan alamat kampus final.
+- **Status:** selesai (2026-12-20), kecuali berkas logo dan uji manual di browser (lihat Belum). Versi pertama (paket ujian dengan tanggal dan kelas) diganti sebelum di-commit oleh D-47.
+  - Backend: migration `a6d2c8e4f1b3` (`question_sets`, `question_set_items`, `exams` tanpa kolom M9 dengan `question_set_id`, `exam_classes`, `exam_questions`, kolom `courses.study_program`/`department`, `questions.accepted_answers` + CHECK). Modul `exams`: `sets.py` (router paket soal: CRUD, `PUT /question-sets/{id}/items` mengganti daftar `{question_id, points}` berurutan, `POST /question-sets/{id}/assemble` usulan + simpan `assembly_rules`), `router.py` (ujian: `POST /courses/{id}/exams` dengan `question_set_id` menyalin soal paket, `PUT /exams/{id}` mengganti info utuh, `POST /exams/{id}/sync-questions`, `GET /exams/{id}/participants`, `GET /exams/{id}/document`, `GET /me/upcoming-exams`, `GET /me/classes/{id}/exams`), `assembly.py`, `document.py` (DOCX `python-docx`, PDF lewat LibreOffice; gagal → 503; tata letak PDF dicek visual dengan LibreOffice di image `api`). Jadwal diisi berdua, bertimezone, durasi muat di rentang; `class_ids` wajib dikirim bersama info ujian, periode mengikuti kelas, hanya kelas Aktif (D-48). `study_program`/`department` di form dan impor mata kuliah (kolom opsional `prodi`, `departemen`); `accepted_answers` di bank soal.
+  - Frontend: menu **Paket Soal** (`features/question-sets/`: daftar, detail dengan editor daftar soal lokal + Simpan/Batalkan + konfirmasi saat meninggalkan halaman, modal Tambah dari bank soal, Susun otomatis, Urutkan, tombol **Pakai untuk ujian**) dan menu **Ujian** (`features/exams/`: daftar dengan paket asal, form ujian dengan pilihan kelas peserta, detail satu halaman dengan info, panel Peserta, salinan soal read-only, **Ambil ulang dari paket soal**, Unduh naskah dengan pratinjau PDF memakai `shared/PdfPreview.tsx` yang diekstrak dari pratinjau materi). Isian Jawaban alternatif di form bank soal (tidak di review generasi); Program studi dan Departemen di form mata kuliah admin.
+  - Tes: pytest 361 (31 paket soal/ujian/naskah + CHECK enum M8 + impor prodi/departemen), Vitest 100 (bobot, persen, urutan, editor paket, baris distribusi, jadwal WIB, form ujian, kelompok kelas peserta, status ujian, nama berkas, jawaban alternatif). Migration diuji upgrade → downgrade → upgrade dan tanpa selisih model (`alembic check`).
+  - Belum: berkas logo `server/app/exams/assets/logo.png` (kop tanpa logo sampai berkas tersedia); uji manual di browser; image `api` perlu dibangun ulang dan `alembic upgrade head` dijalankan pada database dev.
 
 ### M9 — Ujian online dan penilaian tanpa LLM (D-46)
 
@@ -427,7 +428,7 @@ Nomor M8 dipakai ulang (D-46). M8 lama (embedding chunk dan mode retrieval `topi
 - **Perubahan DB:** migration `exam_attempts`, `exam_answers` (tanpa kolom LLM); `exams.status`, `exams.results_published_at`.
 - **Backend:** terbit/batal terbit; endpoint mahasiswa (daftar, detail, mulai, simpan jawaban, kumpulkan, hasil); batas waktu dihitung server, pengerjaan yang lewat batas difinalisasi saat dibaca dan saat startup; `exams/grading.py` (cocok kunci PG/BS; isian singkat: normalisasi + kunci/alternatif); esai → `needs_review`; ubah nilai dan umpan balik per jawaban; rekap; terbitkan nilai.
 - **Frontend:** mahasiswa `/student/exams`, `/student/exams/:examId`, ruang ujian `/student/exams/:examId/attempt` (sisa waktu, navigasi nomor dengan tanda terjawab, status tersimpan, konfirmasi Kumpulkan), `/student/results/:attemptId`; dosen: tab Peserta & Nilai di detail paket, halaman tinjau jawaban per mahasiswa.
-- **Tes:** mahasiswa bukan peserta kelas → 404; mulai di luar jendela atau dua kali → 409; simpan jawaban setelah batas → 409; kunci tidak terkirim sebelum nilai terbit; tabel kasus normalisasi dan jawaban alternatif isian singkat; paket yang sudah dikerjakan tidak dapat diubah/dihapus (409); hapus mahasiswa yang punya pengerjaan → 409.
+- **Tes:** mahasiswa bukan peserta kelas → 404; mulai di luar jendela atau dua kali → 409; simpan jawaban setelah batas → 409; kunci tidak terkirim sebelum nilai terbit; tabel kasus normalisasi dan jawaban alternatif isian singkat; ujian yang sudah dikerjakan tidak dapat diubah, diambil ulang dari paket, atau dihapus (409); hapus mahasiswa yang punya pengerjaan → 409.
 - **Kriteria:** skenario demo: dosen menerbitkan → mahasiswa mengerjakan → PG/BS/isian dinilai otomatis, esai dinilai dosen → nilai terbit → mahasiswa melihat hasil.
 
 ### M10 — Penilaian esai LLM (D-46, setelah PoC-3)

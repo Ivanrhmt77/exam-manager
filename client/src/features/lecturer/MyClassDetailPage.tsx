@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
 import PageHeader from "@/shared/PageHeader"
 import { Panel } from "@/shared/Table"
 import { lecturerApi } from "@/features/lecturer/api"
+import ClassExamsPanel from "@/features/exams/ClassExamsPanel"
 
 export default function MyClassDetailPage() {
   const { id = "" } = useParams()
@@ -43,6 +44,7 @@ export default function MyClassDetailPage() {
               <ClassStudentsTable students={students.data ?? []} />
             )}
           </Panel>
+          {item && <ClassExamsPanel classId={item.id} courseId={item.course.id} />}
         </>
       )}
     </div>

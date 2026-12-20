@@ -24,6 +24,7 @@ const question = (overrides: Partial<Question> = {}): Question => ({
   bloom_level: null,
   question_text: "Soal",
   answer_key: null,
+  accepted_answers: [],
   explanation: null,
   rubric: null,
   source: "manual",
@@ -84,6 +85,22 @@ describe("question drafts", () => {
     ])
     const essay = draftToInput(draft({ question_type: "essay", answer_key: " ", rubric: " Rubrik ", bloom_level: "apply" }))
     expect(essay).toMatchObject({ options: [], answer_key: null, rubric: "Rubrik", bloom_level: "apply" })
+  })
+
+  it("validates and sends alternative short answers", () => {
+    const short = (accepted_answers: string) =>
+      draft({ question_type: "short_answer", answer_key: "SQL", accepted_answers })
+    expect(validateDraft(short("structured query language\n\n  sql bahasa  "))).toEqual({})
+    expect(validateDraft(short("abc\nABC ")).accepted_answers).toBe("Jawaban alternatif tidak boleh sama.")
+    expect(validateDraft(short("sql")).accepted_answers).toBe("Jawaban alternatif tidak boleh sama dengan kunci jawaban.")
+    expect(validateDraft(short(Array.from({ length: 11 }, (_, i) => `j${i}`).join("\n"))).accepted_answers).toBe(
+      "Jawaban alternatif maksimal 10.",
+    )
+    expect(draftToInput(short(" a \n\nb")).accepted_answers).toEqual(["a", "b"])
+    expect(draftToInput(draft({ question_type: "essay", accepted_answers: "a" })).accepted_answers).toEqual([])
+    expect(draftFromQuestion(question({ question_type: "short_answer", accepted_answers: ["x", "y"] })).accepted_answers).toBe(
+      "x\ny",
+    )
   })
 
   it("clears the answer when switching to or from true/false", () => {

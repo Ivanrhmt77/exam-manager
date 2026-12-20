@@ -136,6 +136,7 @@ export function draftFromCandidate(candidate: Candidate, type: QuestionType): Qu
     question_type: type,
     question_text: candidate.question_text,
     answer_key: candidate.answer_key ?? "",
+    accepted_answers: "",
     explanation: candidate.explanation ?? "",
     rubric: candidate.rubric ?? "",
     options: multipleChoice ? candidate.options.map((option) => option.content) : emptyDraft().options,

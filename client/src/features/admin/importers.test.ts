@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { parseImportFile } from "@/features/admin/importFile"
-import { COURSE_FIELDS, previewCourseRows, previewUserRows, userFields, userReasonLabels } from "@/features/admin/importers"
+import { COURSE_FIELDS, COURSE_TEMPLATE, previewCourseRows, previewUserRows, userFields, userReasonLabels } from "@/features/admin/importers"
 
 describe("user import", () => {
   it("uses nip for lecturers and nrp/nim for students", () => {
@@ -77,5 +77,10 @@ describe("course import", () => {
 
   it("does not require a description column", () => {
     expect(parseImportFile(COURSE_FIELDS, "a.csv", "kode,nama,sks,kategori,jenis\nX,Y,2,MW,Teori").error).toBeNull()
+  })
+
+  it("reads study program and department from the template", () => {
+    const [row] = parseImportFile(COURSE_FIELDS, "a.csv", COURSE_TEMPLATE).rows
+    expect([row.study_program, row.department]).toEqual(["D4 Teknik Informatika", "Teknik Informatika dan Komputer"])
   })
 })
