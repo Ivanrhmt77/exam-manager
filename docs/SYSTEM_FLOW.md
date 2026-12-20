@@ -273,3 +273,75 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
 | `materials` | pending, extracting, segmenting, chunking, ready, failed | ready, failed |
 | `question_generations` | pending, processing, completed, failed | completed, failed |
 | `generated_questions` (`review_status`) | pending, accepted, rejected | accepted, rejected |
+
+## 13. Tahap Ujian **[rencana, D-46]**
+
+Belum diimplementasikan; dikerjakan di M8–M10. Tabel: DATABASE_DESIGN §13. Naskah dan penilaian: SYSTEM_ARCHITECTURE §9.4.
+
+### 13.1 Menyusun paket dan mengunduh naskah (EXM, PRN; M8)
+
+1. Dosen membuat paket di menu **Ujian** mata kuliah: jenis, judul, periode (default periode berjalan), sifat, jadwal, durasi, catatan.
+2. Dosen menyusun soal dengan salah satu atau gabungan cara berikut, lalu menyimpan:
+   - **Manual:** memilih soal dari bank soal (filter seperti Bank Soal) dan mengisi bobot.
+   - **Otomatis:** mengisi tabel distribusi (topik atau semua, tipe, kesulitan atau semua, jumlah, bobot per soal). Sistem menampilkan jumlah tersedia per baris; baris yang kekurangan ditandai. Sistem memilih soal secara acak tanpa duplikat antarbaris dan mendahulukan soal yang belum pernah dipakai di paket lain; hasilnya usulan yang dapat diubah (tambah, hapus, ganti) atau diacak ulang.
+   - **Urutan:** manual (naik/turun), acak, per tipe soal (PG → B/S → isian singkat → esai), per topik, atau per kesulitan (mudah → sulit), acak di dalam kelompok.
+   Saat disimpan, isi soal disalin ke `exam_questions`; perubahan bank soal setelahnya tidak memengaruhi paket.
+3. Dosen memilih kelas peserta (kelas miliknya pada mata kuliah dan periode paket).
+4. **Unduh:** Naskah atau Kunci jawaban, dalam PDF atau DOCX. Server membuat DOCX lalu PDF saat diminta.
+
+| Bagian naskah | Sumber |
+|---|---|
+| Logo, nama kampus, alamat | Tetap di kode (A-18) |
+| Program studi, departemen | `courses.study_program`, `courses.department` (diisi admin); baris tidak dicetak bila kosong |
+| Judul kop | Jenis: `uts` → Ujian Tengah Semester, `uas` → Ujian Akhir Semester, `quiz` → Kuis, `other` → judul paket; lalu "Semester ‹label periode›" memakai label periode aplikasi (`odd` → Ganjil, `even` → Genap, `odd_short`/`even_short` → Antara Ganjil/Genap) dan "Tahun Akademik ‹tahun›/‹tahun+1›" |
+| Mata Kuliah, Dosen, Kelas | Mata kuliah, nama dosen pemilik paket, nama kelas peserta |
+| Sifat, Durasi, Hari/tanggal | `nature`, `duration_minutes` + jam `starts_at`–`ends_at`, tanggal `starts_at` |
+| "Awali dengan membaca doa / Semoga diberikan kemudahan", Catatan | Teks tetap + `instructions` |
+| Soal | Nomor, teks, bobot persen (bobot ÷ total × 100), opsi A, B, C… untuk PG, pilihan Benar/Salah untuk BS |
+| Penutup | "Kerjakan dengan jujur / Semoga sukses" |
+
+### 13.2 Mengerjakan ujian online (ATT; M9)
+
+```mermaid
+sequenceDiagram
+    participant M as Mahasiswa
+    participant F as Frontend
+    participant A as API
+    participant D as PostgreSQL
+    M->>F: buka Ujian
+    F->>A: GET /student/exams
+    A->>D: ujian published untuk kelas mahasiswa
+    A-->>F: daftar + status (akan datang, berlangsung, selesai)
+    M->>F: Mulai (konfirmasi: hanya sekali)
+    F->>A: POST /student/exams/{id}/start
+    A->>D: cek peserta, jendela, belum pernah mulai; INSERT exam_attempts (deadline_at) + exam_answers kosong
+    A-->>F: soal tanpa kunci + deadline_at
+    loop setiap jawaban berubah
+        F->>A: PUT /student/attempts/{id}/answers/{qid}
+        A->>D: cek now ≤ deadline_at; UPDATE exam_answers
+    end
+    M->>F: Kumpulkan
+    F->>A: POST /student/attempts/{id}/submit
+    A->>D: submitted_at; nilai PG/BS/isian singkat
+    A-->>F: 200
+    A->>A: M10: BackgroundTasks penilaian esai LLM
+```
+
+- Sisa waktu di layar hanya tampilan; batas ditegakkan server. Jawaban setelah `deadline_at` → 409.
+- Pengerjaan yang lewat batas tetapi belum dikumpulkan difinalisasi (`submitted_at = deadline_at`, lalu dinilai) ketika dibaca mahasiswa atau dosen, dan saat startup. Tidak ada timer latar.
+- Sebelum nilai terbit, mahasiswa hanya melihat status "Dikumpulkan".
+
+### 13.3 Penilaian dan penerbitan nilai (GRD; M9–M10)
+
+1. Saat dikumpulkan: PG/BS dan isian singkat dinilai langsung (`auto_graded`; isian singkat cocok dengan kunci/alternatif → penuh, selain itu 0). Esai menjadi `needs_review` (M9) atau `ungraded` lalu dinilai task latar LLM (M10).
+2. M10: esai → skor 0–5 + alasan (`auto_graded`); kegagalan → `failed` (dosen dapat menilai ulang atau menilai manual).
+3. Dosen membuka **Peserta & Nilai**, menyaring "perlu ditinjau", melihat jawaban, nilai/usulan, dan alasan, lalu mengubah nilai dan memberi umpan balik (`reviewed`, `method=manual`).
+4. **Terbitkan nilai** (`results_published_at`) hanya bila tidak ada jawaban `ungraded`, `needs_review`, atau `failed`. Setelah itu mahasiswa melihat nilai akhir, skor per soal, kunci, dan umpan balik. Mengubah nilai setelah terbit tetap boleh dan langsung terlihat.
+
+### 13.4 Status Tahap Ujian
+
+| Objek | Status | Terminal |
+|---|---|---|
+| `exams` | draft, published | — |
+| `exam_attempts` (dihitung dari `submitted_at`) | mengerjakan, dikumpulkan | dikumpulkan |
+| `exam_answers` | ungraded, auto_graded, needs_review, reviewed, failed | auto_graded, reviewed |

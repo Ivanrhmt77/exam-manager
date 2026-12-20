@@ -20,6 +20,14 @@ Admin menyiapkan data → Dosen unggah materi → sistem mengekstrak, segmentasi
 → Dosen review (edit/terima/tolak) → Bank soal
 ```
 
+**Alur Tahap Ujian** (D-46, dikerjakan setelah alur utama):
+
+```text
+Dosen menyusun paket ujian dari bank soal → unduh naskah PDF/DOCX (template institusi) dan/atau terbitkan ke kelas
+→ Mahasiswa mengerjakan online → sistem menilai (PG/BS dengan kunci, isian singkat dengan jawaban alternatif, esai LLM)
+→ Dosen meninjau dan menerbitkan nilai → Mahasiswa melihat hasil
+```
+
 ## 1. Core MVP
 
 ID dipakai di `DEVELOPMENT_PLAN.md` untuk menelusuri fitur ke milestone.
@@ -94,9 +102,47 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | BANK-3 | Buat soal manual (4 tipe) | Dikerjakan **sebelum** generasi agar bank bisa diuji mandiri |
 | BANK-4 | Edit dan hapus soal | |
 
-### 1.7 Peran Mahasiswa pada MVP
+### 1.7 Peran Mahasiswa
 
-Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1). Tidak ada fitur ujian.
+Sampai M8: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1). Mulai M9 (D-46): mengerjakan ujian online dan melihat hasil (§1.9, §1.10).
+
+Bagian §1.8–§1.10 adalah **Tahap Ujian** (D-46), dikerjakan setelah alur utama. Bila waktu habis, bagian ini dipotong dari belakang sesuai D-46 (penilaian esai LLM, lalu ujian online); M8 diselesaikan lebih dulu.
+
+### 1.8 Paket ujian dan unduh naskah — milestone M8
+
+| ID | Fitur | Catatan |
+|---|---|---|
+| EXM-1 | Daftar paket ujian per mata kuliah: judul, jenis, periode, jumlah soal, total bobot, jadwal, status | Milik dosen sendiri |
+| EXM-2 | Buat/ubah paket: jenis (UTS, UAS, Kuis, Lainnya), judul, periode (default periode berjalan), sifat (Terbuka/Tertutup), jadwal mulai–selesai, durasi, catatan | |
+| EXM-3 | Susun soal **manual**: pilih dari bank soal (filter yang sama dengan Bank Soal), bobot per soal | Isi soal disalin ke paket (D-46); edit/hapus di bank tidak mengubah paket |
+| EXM-6 | Susun soal **otomatis**: tabel distribusi (topik atau semua, tipe, kesulitan atau semua, jumlah, bobot per soal), jumlah tersedia per baris, pilihan acak tanpa duplikat yang mendahulukan soal belum pernah dipakai, Acak ulang; hasil dapat diubah manual | Distribusi terakhir disimpan di paket |
+| EXM-7 | Urutan soal: manual (naik/turun), acak, per tipe soal, per topik, per kesulitan (acak di dalam kelompok) | Sama untuk semua mahasiswa dan naskah |
+| EXM-4 | Tetapkan kelas peserta: kelas dosen pada mata kuliah dan periode paket | |
+| EXM-5 | Hapus paket | Ditolak (409) bila sudah ada pengerjaan |
+| PRN-1 | Unduh naskah soal **PDF** dan **DOCX** dengan template institusi: logo, kop (jenis ujian, semester Ganjil/Genap dan tahun akademik dari periode paket, program studi, departemen, kampus, alamat), tabel info (Mata Kuliah, Dosen, Kelas, Sifat, Durasi, Hari/tanggal), "Awali dengan membaca doa", Catatan, soal bernomor dengan bobot persen, penutup | Dibuat server (`python-docx` + LibreOffice, sudah ada) |
+| PRN-2 | Unduh kunci jawaban PDF/DOCX (kunci, jawaban alternatif, rubrik) | |
+| BANK-5 | Jawaban alternatif untuk soal isian singkat di form bank soal | Dipakai penilaian isian singkat (GRD-2) dan kunci jawaban |
+| ADM-10 | Program studi dan departemen pada form mata kuliah (admin) | Dipakai di kop naskah; kampus, alamat, logo tetap (A-18) |
+
+### 1.9 Ujian online — milestone M9
+
+| ID | Fitur | Catatan |
+|---|---|---|
+| ATT-1 | Dosen menerbitkan ujian ke kelas peserta dan membatalkan terbit | Batal terbit hanya bila belum ada pengerjaan |
+| ATT-2 | Mahasiswa melihat daftar ujian kelasnya (akan datang, berlangsung, selesai) dan detailnya (jadwal, durasi, sifat, catatan) | |
+| ATT-3 | Ruang ujian: mulai sekali, sisa waktu dari server, navigasi nomor soal, simpan otomatis per jawaban, kumpulkan; berakhir otomatis saat waktu habis | Batas waktu ditegakkan server |
+| ATT-4 | Dosen memantau peserta: belum mulai, mengerjakan, dikumpulkan | |
+
+### 1.10 Penilaian — milestone M9 (tanpa LLM), M10 (esai LLM, setelah PoC-3)
+
+| ID | Fitur | Milestone |
+|---|---|---|
+| GRD-1 | PG dan B/S dinilai otomatis dengan kunci | M9 |
+| GRD-2 | Isian singkat dinilai otomatis tanpa LLM: normalisasi lalu cocok dengan kunci atau jawaban alternatif (BANK-5); tidak cocok → 0, dapat diubah dosen | M9 |
+| GRD-4 | Esai: LLM few-shot skor 0–5 berdasarkan deskripsi rubrik, kunci, dan rubrik soal (± kecocokan kata kunci), mengikuti PA Salsabilla | M10 |
+| GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan, ubah nilai, umpan balik; filter "perlu ditinjau" (esai) | M9 (manual), M10 (usulan AI) |
+| GRD-6 | Rekap nilai per ujian (nilai per mahasiswa, rata-rata, terendah, tertinggi) dan **Terbitkan nilai** | M9 |
+| GRD-7 | Mahasiswa melihat hasil setelah nilai terbit: nilai akhir, skor per soal, kunci, umpan balik | M9 |
 
 ## 2. Fitur pendukung
 
@@ -116,24 +162,28 @@ Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1
 | TOP-3 | Gabung dua topik (materi topik asal menjadi bagian topik tujuan; nama hasil: nama tujuan, nama asal, atau nama baru); topik mencatat topik yang digabung ke dalamnya dan dapat **dipisahkan** kembali | M5, D-39, D-40 |
 | COM-1 | Pagination, loading/empty/error state, toast, konfirmasi hapus | tiap milestone |
 | OPS-1 | Seed data demo (`python -m app.seed`) | sudah ada |
-| EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode segmentasi | M9 |
+| EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode segmentasi | M11 |
+| DASH-4 | Dashboard mahasiswa: ujian yang sedang berlangsung dan akan datang | M9 (D-46) |
+| GRD-8 | Ekspor rekap nilai ujian (CSV) | M10 (D-46) |
 
 ## 3. Ditunda (setelah Core, bila waktu ada)
 
-Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpoint, atau menu aktif untuk fitur ini selama MVP.
+Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpoint, atau menu aktif untuk fitur ini.
 
 | ID | Fitur | Prasyarat | Catatan |
 |---|---|---|---|
-| D-1 | Penyusunan paket ujian (manual dan otomatis berdasarkan distribusi), simpan dan pakai ulang | Bank soal | Tabel dirancang ulang ([`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §13) |
-| D-2 | Ekspor/cetak paket ujian (PDF) | D-1 | |
-| D-3 | Penugasan ujian ke kelas + mahasiswa mengerjakan online + autosave + penilaian otomatis soal objektif | D-1 | Membutuhkan antarmuka mahasiswa |
-| D-4 | Penilaian esai berbantuan LLM (few-shot + rubrik), ditinjau dosen | D-3 | Inti integrasi dari proposal; dosen tetap penentu nilai akhir |
-| D-5 | Statistik nilai dasar | D-3 | |
+| D-1 | ~~Penyusunan paket ujian~~ | — | Manual dan otomatis dipindah ke §1.8 (EXM-3, EXM-6; D-46); pakai ulang paket → D-12 |
+| D-2 | ~~Ekspor/cetak paket ujian~~ | — | Dipindah ke §1.8 (PRN-1, PRN-2; D-46) |
+| D-3 | ~~Ujian online + penilaian objektif~~ | — | Dipindah ke §1.9–§1.10 (D-46) |
+| D-4 | ~~Penilaian esai berbantuan LLM~~ | — | Dipindah ke §1.10 (GRD-4; D-46) |
+| D-5 | Statistik nilai lanjutan (distribusi nilai, analisis butir soal: tingkat kesukaran, daya beda) | GRD-6 | Rekap dasar per ujian sudah di GRD-6 (D-46) |
 | D-6 | Generate ulang satu soal (per kandidat) | GEN-4 | Cukup dengan membuat generasi baru |
 | D-7 | Feed "Aktivitas terbaru" | — | Butuh sumber data (gabungan `created_at` beberapa tabel atau tabel log) |
 | D-8 | Halaman Pengaturan, notifikasi, pencarian global di header | — | |
-| D-9 | Distribusi otomatis berdasarkan Bloom | D-1 | |
-| D-10 | Input jawaban ujian cetak | D-3 | |
+| D-9 | Distribusi otomatis berdasarkan Bloom | EXM-6 | Distribusi EXM-6 hanya topik, tipe, kesulitan |
+| D-10 | Input jawaban ujian cetak | ATT-3 | Ujian cetak dinilai dosen di luar aplikasi |
+| D-11 | Acak urutan soal dan opsi per mahasiswa | ATT-3 | EXM-7 mengacak urutan sekali untuk semua mahasiswa |
+| D-12 | Duplikat/pakai ulang paket ujian | EXM-3 | |
 
 ## 4. Tidak dikerjakan
 
@@ -153,6 +203,9 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 | Aplikasi mobile, multi-bahasa antarmuka | Antarmuka Bahasa Indonesia saja |
 | Multi-tenant / multi-institusi | Satu institusi |
 | Admin mengakses/mengubah materi atau soal dosen | Pemisahan tanggung jawab (PROJECT_CONTEXT §3.1) |
+| Pengawasan ujian anti-curang (mode layar penuh, deteksi pindah tab, proctoring kamera) | Di luar tujuan penelitian (D-46, A-19) |
+| Penilaian esai dengan model yang dilatih sendiri (IndoBERT) | Butuh pelatihan dan GPU; PA Salsabilla menunjukkan hasilnya di bawah LLM few-shot (D-46) |
+| Penilaian isian singkat dengan LLM atau kemiripan karakter | Jawaban alternatif dari dosen cukup (D-46) |
 
 ## Aturan perubahan scope
 

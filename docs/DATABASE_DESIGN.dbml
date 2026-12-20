@@ -399,3 +399,103 @@ Table question_options {
     // UNIQUE (question_id) WHERE is_correct -> migration
   }
 }
+
+// Rencana Tahap Ujian (D-46): belum ada migration. Dibuat per milestone M8-M10 (DATABASE_DESIGN.md §13).
+// Kolom rencana pada tabel yang ada: courses.study_program, courses.department varchar(255) (M8);
+// questions.accepted_answers jsonb (M8, khusus short_answer); questions.keywords jsonb (M10, bersyarat PoC-3, khusus essay).
+
+Table exams [note: 'RENCANA D-46, migration M8 (status, results_published_at: M9)'] {
+  id uuid [pk]
+  course_id uuid [not null, ref: > courses.id]          // ON DELETE RESTRICT
+  created_by_user_id uuid [not null, ref: > users.id]   // ON DELETE RESTRICT. Pemilik
+  title varchar(255) [not null]
+  exam_type varchar(10) [not null, note: 'uts | uas | quiz | other']
+  academic_year integer [not null]
+  term varchar(20) [not null, note: 'odd | even | odd_short | even_short']
+  nature varchar(10) [not null, default: 'closed', note: 'open | closed']
+  starts_at timestamptz [note: 'wajib sebelum terbit']
+  ends_at timestamptz [note: 'CHECK ends_at > starts_at']
+  duration_minutes smallint [not null, note: '1-600']
+  instructions text
+  assembly_rules jsonb [note: 'distribusi susun otomatis terakhir']
+  status varchar(10) [not null, default: 'draft', note: 'draft | published (M9)']
+  results_published_at timestamptz [note: 'M9']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (course_id, created_by_user_id)
+  }
+}
+
+Table exam_classes [note: 'RENCANA D-46, migration M8'] {
+  id uuid [pk]
+  exam_id uuid [not null, ref: > exams.id]     // ON DELETE CASCADE
+  class_id uuid [not null, ref: > classes.id]  // ON DELETE CASCADE
+
+  indexes {
+    (exam_id, class_id) [unique]
+    class_id
+  }
+}
+
+Table exam_questions [note: 'RENCANA D-46, migration M8. Salinan isi soal'] {
+  id uuid [pk]
+  exam_id uuid [not null, ref: > exams.id]      // ON DELETE CASCADE
+  question_id uuid [ref: > questions.id]        // ON DELETE SET NULL
+  position smallint [not null]
+  points "numeric(5,2)" [not null, note: '> 0']
+  question_type varchar(20) [not null, note: 'question_type']
+  difficulty varchar(10) [not null, note: 'difficulty_level']
+  topic_name varchar(255)
+  question_text text [not null]
+  options jsonb [note: 'PG: [{content, is_correct}]']
+  answer_key text
+  accepted_answers jsonb
+  rubric text
+  explanation text
+  keywords jsonb [note: 'M10, bersyarat PoC-3']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (exam_id, position) [unique]
+    question_id
+  }
+}
+
+Table exam_attempts [note: 'RENCANA D-46, migration M9'] {
+  id uuid [pk]
+  exam_id uuid [not null, ref: > exams.id]              // ON DELETE RESTRICT
+  student_user_id uuid [not null, ref: > users.id]      // ON DELETE RESTRICT
+  started_at timestamptz [not null]
+  deadline_at timestamptz [not null, note: 'min(started_at + durasi, exams.ends_at)']
+  submitted_at timestamptz
+
+  indexes {
+    (exam_id, student_user_id) [unique]
+    student_user_id
+  }
+}
+
+Table exam_answers [note: 'RENCANA D-46, migration M9 (kolom LLM: M10)'] {
+  id uuid [pk]
+  attempt_id uuid [not null, ref: > exam_attempts.id]          // ON DELETE CASCADE
+  exam_question_id uuid [not null, ref: > exam_questions.id]   // ON DELETE RESTRICT
+  selected_position smallint
+  answer_text text
+  status varchar(15) [not null, default: 'ungraded', note: 'ungraded | auto_graded | needs_review | reviewed | failed']
+  method varchar(15) [note: 'key | exact | alternative | llm | manual']
+  score "numeric(5,2)"
+  ai_score smallint [note: 'M10, 0-5, esai']
+  keyword_score "numeric(3,2)" [note: 'M10, bersyarat PoC-3']
+  ai_reason text [note: 'M10']
+  prompt_version varchar(30) [note: 'M10']
+  feedback text
+  graded_by_user_id uuid [ref: > users.id]                     // ON DELETE SET NULL
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (attempt_id, exam_question_id) [unique]
+  }
+}

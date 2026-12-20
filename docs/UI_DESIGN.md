@@ -97,9 +97,8 @@ Sidebar berubah menjadi konteks satu mata kuliah.
 | Topik | `topics` | ✔ |
 | Generasi Soal | `generations` (riwayat + form), `generations/:generationId` (review) | ✔ |
 | Bank Soal | `bank` | ✔ |
-| Penyusunan Ujian | `assembly` | ✘ ditunda |
-| Paket Ujian | `packages` | ✘ ditunda |
-| Penilaian (+detail attempt/esai) | `grading…` | ✘ ditunda |
+| Ujian (penyusunan + paket + penilaian) | `exams`, `exams/:examId` (Info, Soal, Kelas, Peserta & Nilai), `exams/:examId/attempts/:attemptId` (tinjau jawaban) | rencana M8–M10 (D-46); menu prototype Penyusunan Ujian, Paket Ujian, dan Penilaian digabung |
+| Unduh naskah | menu Unduh di detail paket (PDF/DOCX, naskah/kunci) + pratinjau PDF | rencana M8 (D-46) |
 | Statistik Nilai | `stats` | ✘ ditunda |
 
 ### 5.4 Navigasi Mahasiswa (`/student`)
@@ -107,8 +106,8 @@ Sidebar berubah menjadi konteks satu mata kuliah.
 | Item | Route | MVP |
 |---|---|---|
 | Dashboard | `/student` | ✔ (ringkas: kelas yang diikuti) |
-| Ujian, Detail Ujian | `/student/exams`, `/:id` | ✘ ditunda |
-| Hasil, Detail Hasil | `/student/results`, `/:id` | ✘ ditunda |
+| Ujian, Detail Ujian, Ruang ujian | `/student/exams`, `/:examId`, `/:examId/attempt` | rencana M9 (D-46) |
+| Hasil, Detail Hasil | `/student/results`, `/:attemptId` | rencana M9 (D-46) |
 | Profil | `/student/profile` | ✔ |
 
 ### 5.5 Navigasi Admin (`/admin`)
@@ -119,9 +118,10 @@ Dashboard `/admin`, Dosen `/admin/lecturers`, Mahasiswa `/admin/students`, Mata 
 
 | Elemen prototype | Keputusan | Alasan |
 |---|---|---|
-| Penilaian (global & per mata kuliah), Statistik Nilai | Sembunyikan, tidak diportasi | Ujian online & penilaian ditunda (D-16) |
-| Penyusunan Ujian, Paket Ujian | Sembunyikan | Ditunda; tabel tidak ada |
-| Halaman Ujian/Hasil mahasiswa, ruang ujian | Tidak diportasi | Ditunda |
+| Penilaian (global & per mata kuliah) | Rencana: tab Peserta & Nilai di detail ujian (M9); tanpa halaman penilaian global | D-46 |
+| Statistik Nilai | Sembunyikan, tidak diportasi | Ditunda (D-5) |
+| Penyusunan Ujian, Paket Ujian | Rencana: satu menu **Ujian** per mata kuliah (M8) | D-46 |
+| Halaman Ujian/Hasil mahasiswa, ruang ujian | Rencana: diportasi di M9 | D-46 |
 | Pengaturan, notifikasi, pencarian global (topbar) | Sembunyikan kontrol | Ditunda |
 | Aktivitas terbaru di dashboard | Tidak ditampilkan | Ditunda (butuh sumber data baru) |
 | Kartu dashboard "Paket Ujian" | Ganti "Total Materi" (atau "Total Soal") | Data tersedia di MVP |
@@ -444,11 +444,17 @@ Beberapa route demonstrasi menggunakan query parameter seperti `?state=loading`,
 4. **Review**: tiap kandidat dapat diedit, ditolak, atau diterima; "Terima semua" dan "Tolak semua" tersedia. AI ditampilkan sebagai bantuan; dosen pengambil keputusan akhir.
 5. **Bank Soal**: melihat/menyaring (topik, tipe, kesulitan, sumber, kata kunci), menambah soal manual, mengubah, menghapus. Soal yang materi/topiknya sudah dihapus tetap menampilkan namanya dengan badge "materi dihapus"/"topik dihapus", dan topik tanpa segmen diberi badge "tidak ada di materi" (D-31); materi dan topik soal dapat diganti di form edit soal.
 
-Penyusunan paket ujian, penilaian, dan statistik tidak ada pada MVP (Ditunda).
+Lanjutan **[rencana, D-46, M8–M10]**:
+
+6. **Ujian**: membuat paket (jenis UTS/UAS/Kuis/Lainnya, judul, periode, sifat, jadwal, durasi, catatan); tab **Soal** menampilkan daftar bernomor dengan tipe, kesulitan, topik, bobot (dapat diubah), persen, dan total bobot. Tombol **Pilih dari bank soal** (modal dengan filter Bank Soal dan kotak centang), **Susun otomatis** (modal tabel distribusi: baris topik/tipe/kesulitan/jumlah/bobot, kolom "Tersedia" yang memerah bila kurang, tombol Tambah baris; hasil tampil sebagai usulan dengan **Acak ulang** dan **Pakai**), menu **Urutkan** (Acak, Per tipe soal, Per topik, Per kesulitan) dan tombol naik/turun per soal; tab **Kelas** untuk kelas peserta; tombol **Terbitkan**.
+7. **Unduh**: menu Unduh (Naskah PDF, Naskah DOCX, Kunci jawaban PDF, Kunci jawaban DOCX) dan pratinjau PDF naskah. Admin mengisi Program studi dan Departemen di form mata kuliah.
+8. **Peserta & Nilai**: status peserta, nilai, filter "Perlu ditinjau"; layar tinjau jawaban per mahasiswa menampilkan jawaban, kunci/alternatif/rubrik, nilai otomatis atau usulan + alasan (badge AI untuk esai), isian nilai dan umpan balik; tombol **Terbitkan nilai** dengan modal konfirmasi.
+
+Statistik nilai tetap ditunda.
 
 ### 10.2 Mahasiswa
 
-Login (dan ganti password awal), melihat kelas yang diikuti, mengelola profil. Alur ujian (daftar ujian, ruang ujian, hasil) **ditunda**; rancangan visualnya tetap tersimpan di prototype dan arsip.
+Login (dan ganti password awal), melihat kelas yang diikuti, mengelola profil. **[rencana, D-46, M9]** Daftar ujian (akan datang, berlangsung, selesai); detail ujian dengan tombol **Mulai** (modal konfirmasi: hanya sekali, waktu langsung berjalan); ruang ujian (sisa waktu, navigasi nomor dengan tanda terjawab, status "Tersimpan", konfirmasi **Kumpulkan**, otomatis selesai saat waktu habis); hasil setelah nilai terbit (nilai akhir, skor per soal, kunci, umpan balik).
 
 ### 10.3 Admin
 

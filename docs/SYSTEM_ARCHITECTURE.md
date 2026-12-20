@@ -56,6 +56,8 @@ Sejak M4 yang **[ada]**: `features/lecturer/CourseLayout.tsx` (memuat mata kulia
 
 Sejak M5 yang **[ada]**: `features/materials/` `TopicModeFields` (pilihan Otomatis/Manual + daftar nama topik, dipakai modal unggah dan Atur ulang topik), `ReorganizeTopicsModal`, `MaterialTopics` (topik materi berurutan + "Juga di N materi lain", aksi topik, isi chunk), `ChunkList`; `features/topics/` (`api.ts`, `topics.ts`, `TopicsPage` dengan mode Pilih dan hapus massal, `TopicMaterials` (materi + isi chunk per topik), `TopicActions` dan `useTopicDialogs` (Ubah/Gabungkan/Pisahkan, dipakai halaman Topik dan detail materi), `TopicFormModal`, `MergeTopicModal`, `SplitTopicModal`); menu Topik di `courseNavigation()`; varian `warning` pada `shared/Alert`.
 
+**[rencana, D-46]** Tahap Ujian menambah `features/exams/` (dosen: daftar paket, form, susun soal manual dan otomatis, urutan, kelas peserta, unduh naskah dengan pratinjau PDF memakai komponen pratinjau materi, peserta & nilai, tinjau jawaban) dan halaman ujian di `features/student/` (daftar ujian, detail, ruang ujian, hasil). Fungsi urutan soal (acak, per tipe, per topik, per kesulitan) adalah fungsi murni yang diuji Vitest. Naskah dibuat di server; tanpa library PDF di frontend.
+
 ### 2.2 Routing dan akses
 
 Struktur rute mengikuti prototype Figma (UI_DESIGN §5) dengan nama rute berbahasa Inggris (D-23). Pada MVP hanya rute berikut yang aktif:
@@ -105,6 +107,7 @@ server/
    ├─ topics/          # models, schemas, router
    ├─ questions/       # models, schemas, router   (bank soal + options)
    ├─ generation/      # models, schemas, router, retrieval.py, prompts.py, rules.py, run.py
+   ├─ exams/           # [rencana D-46] models, schemas, router (dosen), student.py (mahasiswa), assembly.py, document.py, grading.py, assets/ (logo); M10: prompts.py, run.py
    └─ seed.py
 ```
 
@@ -121,13 +124,14 @@ Sejak M0 yang **[ada]**: `config.py`, `database.py` (+ `get_or_404`, `commit_or_
 | `topics` | daftar, koreksi (ubah nama, tambah, hapus, pindah segmen, gabung) | sedikit |
 | `questions` | bank soal: daftar+filter, CRUD manual, validasi per tipe | validasi tipe |
 | `generation` | permintaan generasi, retrieval, prompt, parsing, review (edit/terima/tolak) | **ya** |
+| `exams` **[rencana, D-46]** | paket ujian (manual dan otomatis), salinan soal, kelas peserta, naskah DOCX/PDF, pengerjaan mahasiswa, penilaian, rekap, terbit nilai | **ya** (`assembly`, `document`, `grading`; M10: `prompts`, `run` penilaian esai latar) |
 
 Aturan:
 
 - CRUD sederhana ditulis langsung di router dengan `Session` dari `Depends(get_db)`. Duplikasi ditangani oleh unique index dan `IntegrityError` → HTTP 409.
 - Skema `*Update` (PATCH) menolak `null` untuk kolom NOT NULL (validator `reject_null` di `app/validators.py`) sehingga hasilnya 422, bukan `IntegrityError` → 409. Kolom yang boleh kosong (mis. `description`, `room`) tetap menerima `null`.
 - File `service`/pipeline dibuat **hanya** ketika ada logika multi-langkah (materi, generasi). Tidak ada kelas repository, factory, atau manager.
-- Dependency antar modul: `materials`, `topics`, `questions`, `generation` boleh mengimpor model `academic`; tidak sebaliknya. `generation` boleh mengimpor model `materials`, `topics`, `questions`.
+- Dependency antar modul: `materials`, `topics`, `questions`, `generation` boleh mengimpor model `academic`; tidak sebaliknya. `generation` boleh mengimpor model `materials`, `topics`, `questions`. `exams` (rencana) boleh mengimpor model `academic` dan `questions`.
 - Logika yang dipakai ≥ 2 tempat dijadikan fungsi bantu (contoh: `get_or_404`).
 
 ### 3.3 Endpoint
@@ -145,6 +149,9 @@ Awalan `/api/v1` (D-17). **[ada]** = sudah di kode; sisanya rencana.
 | topics | `GET /courses/{id}/topics` (array topik aktif + `material_count`, `chunk_count`, `question_count`, `materials` [judul, jumlah chunk, rentang halaman per materi], `merged` [topik yang digabung ke dalamnya: id, nama, judul materi]; diurutkan menurut kemunculan pertama di materi, topik tanpa materi di akhir), `GET /topics/{id}/chunks` (chunk dikelompokkan per materi), `PATCH/DELETE /topics/{id}` (hapus: bagian materi dan chunk-nya ikut terhapus, D-38; nama topik efektif disalin ke `questions.topic_name_snapshot` lebih dahulu, D-31), `POST /courses/{id}/topics/bulk-delete` (`{topic_ids}` 1–500 → `{deleted}`; ada id yang bukan milik dosen di mata kuliah itu → 404 tanpa menghapus apa pun), `POST /topics/{id}/merge` (`{target_topic_id, name?}`; topik asal dan riwayatnya disembunyikan di bawah tujuan, lalu nama tujuan diganti bila `name` diisi; → 204), `POST /topics/{id}/split` (`{merged_topic_id, name}` → 200 topik yang dikembalikan; bukan bagian gabungan itu → 422) [ada]. Topik tersembunyi (D-40) → 404 pada semua endpoint topik. Topik hanya dibuat dari pemrosesan materi dan Pisahkan (D-39). Nama kembar per mata kuliah dan dosen (tanpa membedakan huruf besar/kecil) → 409; gabung ke diri sendiri atau ke topik mata kuliah lain → 422; topik milik dosen lain → 404 | dosen |
 | questions | `GET /courses/{id}/questions` (filter `topic_id` [topik efektif, termasuk topik yang digabung ke dalamnya, D-40], `material_id`, `question_type`, `difficulty`, `source`, `q` [`ILIKE` pada teks soal]; paginasi `page`, `page_size` ≤ 100 → `{items, total, page, page_size}`, terbaru dahulu), `POST /courses/{id}/questions` (→ 201, `source=manual`), `GET/PUT/DELETE /questions/{id}` (`PUT` menerima isi soal lengkap dan mengganti opsi; `source` tidak berubah), `POST /courses/{id}/questions/bulk-delete` (`{question_ids}` 1–500 → `{deleted}`; ada id yang bukan milik dosen di mata kuliah itu → 404 tanpa menghapus apa pun) [ada]. Respons memuat `options`, `topic` (topik efektif + `in_materials`), `material`, dan salinan nama D-31. Validasi per tipe: PG 2–10 opsi unik dengan tepat satu benar dan tanpa `answer_key`; BS `answer_key` `true`/`false`; isian singkat `answer_key` wajib ≤ 255 karakter; opsi hanya untuk PG, rubrik hanya untuk esai → 422. `topic_id`/`material_id` harus milik dosen di mata kuliah itu (topik tersembunyi D-40 ditolak) → 422. Soal dosen lain → 404 | dosen |
 | generation | `POST /courses/{id}/generations` (`{topic_id`, `question_type`, `difficulty`, `bloom_level?`, `question_count` 1–10`}` → 202, D-45), `GET /courses/{id}/generations` (riwayat milik dosen, terbaru dahulu, dengan jumlah kandidat/diterima/ditolak), `GET /generations/{id}` (detail + kandidat + peringatan), `DELETE /generations/{id}` (→ 204; generasi berjalan → 409; kandidat ikut terhapus, soal bank tetap), `POST /generations/{id}/accept-all` (→ `{accepted}`), `POST /generations/{id}/reject-all` (→ `{rejected}`), `PUT /generated-questions/{id}` (edit isi lengkap; validasi aturan bank soal), `POST /generated-questions/{id}/accept`, `POST /generated-questions/{id}/reject` [ada]. Topik bukan milik dosen di mata kuliah itu atau topik tersembunyi → 422; topik tanpa chunk → 422; generasi/kandidat dosen lain → 404; kandidat yang sudah direview → 409 | dosen |
+| exams **[rencana M8]** | `POST/GET /courses/{id}/exams`, `GET/PATCH/DELETE /exams/{id}`, `PUT /exams/{id}/questions` (`{items: [{question_id, points}]}` berurutan; soal baru disalin dari bank, soal yang sudah ada mempertahankan salinannya), `POST /exams/{id}/assemble` (`{rules: [{topic_id?, question_type, difficulty?, count, points}], dry_run}` → jumlah tersedia per baris, atau usulan `items` acak tanpa duplikat yang mendahulukan soal belum pernah dipakai; menyimpan `assembly_rules`; kurang → 422 dengan jumlah tersedia; daftar soal baru tersimpan lewat `PUT /exams/{id}/questions`), `PUT /exams/{id}/classes` (`{class_ids}`; kelas dosen pada mata kuliah dan periode paket, selain itu 422), `GET /exams/{id}/document?version=questions\|key&format=pdf\|docx` (naskah dibuat saat diminta). Sejak M9, ubah soal/kelas/jadwal dan hapus ditolak 409 bila sudah ada pengerjaan. `courses` menerima `study_program`, `department` (admin) | dosen |
+| exams **[rencana M9–M10]** | `POST /exams/{id}/publish`, `POST /exams/{id}/unpublish` (409 bila sudah ada pengerjaan), `GET /exams/{id}/attempts` (peserta, status, nilai), `GET /attempts/{id}` (jawaban + penilaian), `PATCH /exam-answers/{id}` (`{score, feedback}`), `POST /exams/{id}/publish-results`; M10: `POST /exams/{id}/regrade` (esai; jawaban yang dinilai dosen tidak ditimpa), `GET /exams/{id}/results.csv` | dosen |
+| student exams **[rencana M9]** | `GET /student/exams` (ujian terbit untuk kelas mahasiswa), `GET /student/exams/{id}`, `POST /student/exams/{id}/start` (→ pengerjaan + soal tanpa kunci; di luar jendela atau sudah pernah mulai → 409), `PUT /student/attempts/{id}/answers/{exam_question_id}` (setelah batas → 409), `POST /student/attempts/{id}/submit`, `GET /student/attempts/{id}/result` (setelah nilai terbit). Bukan peserta kelas → 404 | mahasiswa |
 
 Endpoint debug `test-*`, `/test-job`, dan `GET /` dihapus pada M0.
 
@@ -337,6 +344,18 @@ Pemeriksaan tambahan berupa **peringatan** (kandidat tetap disimpan, peringatan 
 ### 9.3 Review dan penerimaan
 
 Dosen mengedit, menolak, atau menerima kandidat. Layar review menampilkan `source_quote` dan chunk sumbernya agar dosen dapat memeriksa kunci terhadap materi. Penerimaan satu transaksi: salin ke `questions` (+ `question_options`; `source=ai`, tipe/kesulitan/Bloom dari generasi, `topic_id` topik generasi, `material_id` materi chunk sumber), tautkan `question_id`, tambah `used_count` dan set `last_used_at` pada chunk sumber soal (D-43; DATABASE_DESIGN §12.3). Edit kandidat memakai validasi bank soal yang sama dan menandai `is_edited` bila isi berubah. **Terima semua** dan **Tolak semua** memproses semua kandidat yang belum direview. AI tidak pernah menulis langsung ke bank soal.
+
+### 9.4 Naskah dan penilaian jawaban **[rencana, D-46]**
+
+**Naskah (`exams/document.py`, M8).** DOCX disusun dengan `python-docx`: tabel kop tanpa garis (logo dari `app/exams/assets/` di kiri; di kanan jenis ujian + "Semester Ganjil/Genap Tahun Akademik ‹tahun›/‹tahun+1›" dari label periode aplikasi, program studi dan departemen dari mata kuliah, nama dan alamat kampus tetap), tabel info, baris doa, catatan, soal bernomor dengan bobot persen, penutup. Versi kunci menambahkan kunci, alternatif, dan rubrik. PDF dibuat dengan mengonversi DOCX memakai LibreOffice di image `api`, sama dengan pratinjau materi (D-36). Berkas dibuat saat diminta dan tidak disimpan.
+
+**Penilaian** bukan RAG: masukannya salinan soal (teks, kunci, alternatif, rubrik) dan jawaban mahasiswa.
+
+1. **PG/BS** dicocokkan dengan kunci saat dikumpulkan (`method=key`).
+2. **Isian singkat** (`exams/grading.py`, tanpa LLM): normalisasi (huruf kecil, spasi dirapikan, tanda baca di tepi dibuang) → sama dengan kunci (`exact`) atau salah satu `accepted_answers` (`alternative`) → poin penuh; selain itu 0 (`auto_graded`). Dosen dapat mengubah nilai dan menambah alternatif di bank soal untuk ujian berikutnya.
+3. **Esai** (M10, satu-satunya yang memakai LLM): prompt few-shot skor 0–5 berisi deskripsi rubrik per skor, jawaban model (kunci), dan rubrik soal → `{score, reason}`; skor divalidasi bilangan bulat 0–5. Bila PoC-3 memilih gabungan, skor = w1 · kata kunci + w2 · LLM. Poin = skor ÷ 5 × bobot. Sebelum M10, esai berstatus `needs_review` dan dinilai dosen.
+4. Penilaian esai berjalan sebagai task latar setelah pengerjaan dikumpulkan, dengan pola §10 (fungsi `def`, session sendiri, semaphore panggilan AI, gagal → `failed`) dan pemulihan saat startup untuk jawaban `ungraded` pada pengerjaan yang sudah dikumpulkan.
+5. Nilai otomatis adalah usulan. Dosen dapat mengubah nilai (`method=manual`, `graded_by_user_id`) lalu menerbitkan nilai. Varian dan prompt esai akhir mengikuti PoC-3 (DEVELOPMENT_PLAN §3.10).
 
 ## 10. Background Processing (D-06)
 

@@ -23,9 +23,9 @@
 
 | Aktor | Dapat | Tidak dapat |
 |---|---|---|
-| **Admin** | Kelola akun dosen/mahasiswa (tambah, ubah, aktif/nonaktif, reset password, hapus); mata kuliah; penugasan dosen; kelas; peserta kelas; profil sendiri | Melihat/mengelola materi, topik, soal dosen |
+| **Admin** | Kelola akun dosen/mahasiswa (tambah, ubah, aktif/nonaktif, reset password, hapus); mata kuliah; penugasan dosen; kelas; peserta kelas; profil sendiri | Melihat/mengelola materi, topik, soal dosen; rencana D-46: tidak melihat ujian dan nilai |
 | **Dosen** | Pada mata kuliah yang ditugaskan: unggah materi, lihat status pemrosesan, kelola topik, generasi soal, review, kelola bank soal; lihat kelas sendiri; profil | Mengelola akun/mata kuliah; mengakses mata kuliah atau konten dosen lain |
-| **Mahasiswa** | Login, ganti password, profil, melihat kelasnya | Semua fitur dosen/admin. (Ujian online ditunda) |
+| **Mahasiswa** | Login, ganti password, profil, melihat kelasnya | Semua fitur dosen/admin. Rencana Tahap Ujian (D-46): mengerjakan ujian online kelasnya dan melihat hasil setelah nilai terbit |
 
 Tidak ada registrasi mandiri; akun dibuat admin dengan password awal dan `must_change_password`. Login hanya dengan email + password.
 
@@ -37,7 +37,9 @@ Ringkasan; daftar lengkap dengan ID di [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md).
 
 **Pendukung (bila waktu cukup):** dashboard, profil, pelengkap kecil.
 
-**Ditunda (Tahap 2):** paket/penyusunan ujian, ekspor PDF, ujian online dan autograde, penilaian esai AI, statistik, regenerate per soal, feed aktivitas, notifikasi, pencarian global, distribusi Bloom.
+**Tahap Ujian (D-46, rencana M8–M10):** paket ujian dari bank soal (manual atau otomatis berdasarkan distribusi topik, tipe, kesulitan), unduh naskah PDF/DOCX dengan template institusi, ujian online mahasiswa, penilaian otomatis (PG/BS dengan kunci, isian singkat dengan jawaban alternatif, esai LLM skor 0–5 mengikuti PA Salsabilla) yang ditinjau dosen, rekap dan penerbitan nilai.
+
+**Ditunda (Tahap 2):** penyusunan paket otomatis, statistik nilai lanjutan, acak soal, regenerate per soal, feed aktivitas, notifikasi, pencarian global, distribusi Bloom.
 
 **Tidak dikerjakan:** registrasi mandiri, refresh token, Redis/RQ, Qdrant/MinIO, LangChain, multi-provider LLM, OCR, `.ppt/.doc`, realtime, mobile, multi-tenant.
 
@@ -126,7 +128,7 @@ Sudah ada: autentikasi (login, ganti password), CRUD user/mata kuliah/penugasan/
 | `SYSTEM_FLOW.md` | 11 alur proses | memahami perilaku fitur |
 | `DATABASE_DESIGN.md` / `.dbml` | Skema final, migration, aturan integritas | menyentuh data |
 | `UI_DESIGN.md` | Desain visual, halaman, navigasi | mengerjakan frontend |
-| `DEVELOPMENT_PLAN.md` | Urutan fase, rencana PoC notebook, milestone M0–M9 | menentukan langkah berikutnya |
+| `DEVELOPMENT_PLAN.md` | Urutan fase, rencana PoC notebook, milestone M0–M11 | menentukan langkah berikutnya |
 | `QUESTION_CRITERIA.md` | Kriteria kualitas soal dan prompt uji | menilai hasil generasi soal |
 | `PROJECT_AUDIT.md` | Audit kondisi awal, pemetaan keputusan, validasi dokumen | memahami titik awal dan riwayat |
 | `archive/` | Dokumen versi lama | butuh detail fitur Ditunda |
