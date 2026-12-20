@@ -59,7 +59,7 @@ export default function ExamsPage() {
           <EmptyState
             icon={ClipboardList}
             title="Belum ada ujian"
-            description="Ujian dibuat dari paket soal: isi jenis, periode, jadwal, dan sifat, pilih kelas peserta, lalu unduh naskah. Satu paket soal dapat dipakai untuk banyak ujian."
+            description="Ujian dibuat dari paket soal: pilih kelas peserta, isi jenis, jadwal, dan sifat, lalu unduh naskah atau terbitkan untuk dikerjakan online. Satu paket soal dapat dipakai untuk banyak ujian."
             action={createButton}
           />
         ) : (
@@ -122,6 +122,7 @@ export default function ExamsPage() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      disabled={exam.attempt_count > 0}
                       onClick={() => setDeleting(exam)}
                       aria-label={`Hapus ${exam.title}`}
                       title="Hapus"

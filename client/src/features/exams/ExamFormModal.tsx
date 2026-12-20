@@ -11,6 +11,7 @@ import { ClassStatusBadge } from "@/shared/ClassViews"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
 import { formatPeriod, formatSchedule, toOptions, type ClassItem } from "@/shared/academic"
 import { lecturerApi } from "@/features/lecturer/api"
+import AnswerKeyOption from "@/features/exams/AnswerKeyOption"
 import { examsApi } from "@/features/exams/api"
 import {
   EXAM_TYPE_LABELS,
@@ -47,6 +48,7 @@ const EMPTY: ExamFormValues = {
   end_time: "",
   duration_minutes: "90",
   instructions: "",
+  show_answer_key: false,
   class_ids: [],
 }
 
@@ -297,6 +299,12 @@ export default function ExamFormModal({ open, courseId, exam, questionSet = null
             onChange={(value) => update({ instructions: value })}
             hint="Ditampilkan di bawah tabel informasi pada naskah."
             disabled={saving}
+          />
+          <AnswerKeyOption
+            id="exam-answer-key"
+            checked={values.show_answer_key}
+            disabled={saving}
+            onChange={(checked) => update({ show_answer_key: checked })}
           />
         </ModalBody>
         <ModalFooter>

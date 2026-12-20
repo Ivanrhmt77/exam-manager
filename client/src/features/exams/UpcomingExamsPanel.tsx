@@ -12,7 +12,7 @@ export default function UpcomingExamsPanel() {
   const now = useNow()
   const { data, error, loading, reload } = useAsync(examsApi.upcoming, [])
   const exams = (data ?? []).filter((exam) => examStatus(exam, now) !== "finished")
-  const ongoing = exams.filter((exam) => examStatus(exam, now) === "ongoing").length
+  const count = (status: string) => exams.filter((exam) => examStatus(exam, now) === status).length
 
   return (
     <Panel>
@@ -20,7 +20,9 @@ export default function UpcomingExamsPanel() {
         <div>
           <h2 className="type-title-md text-neutral-900">Ujian berlangsung dan terjadwal</h2>
           <p className="type-body-sm text-neutral-500">
-            {data ? `${ongoing} sedang berlangsung · ${exams.length - ongoing} terjadwal` : "Ujian yang Anda buat"}
+            {data
+              ? `${count("ongoing")} berlangsung · ${count("scheduled")} terjadwal · ${count("draft")} belum diterbitkan`
+              : "Ujian yang Anda buat"}
           </p>
         </div>
       </PanelToolbar>

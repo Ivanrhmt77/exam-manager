@@ -2,6 +2,7 @@ import enum
 import uuid
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -13,10 +14,12 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
+    select,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import column_property, relationship
 
 from app.academic.models import Term
 from app.database import Base, enum_check, str_enum, timestamps
@@ -33,6 +36,25 @@ class ExamType(str, enum.Enum):
 class ExamNature(str, enum.Enum):
     OPEN = "open"
     CLOSED = "closed"
+
+
+class ExamStatus(str, enum.Enum):
+    DRAFT = "draft"
+    PUBLISHED = "published"
+
+
+class AnswerStatus(str, enum.Enum):
+    UNGRADED = "ungraded"
+    AUTO_GRADED = "auto_graded"
+    NEEDS_REVIEW = "needs_review"
+    REVIEWED = "reviewed"
+
+
+class GradingMethod(str, enum.Enum):
+    KEY = "key"
+    EXACT = "exact"
+    ALTERNATIVE = "alternative"
+    MANUAL = "manual"
 
 
 class QuestionSet(Base):
@@ -106,6 +128,9 @@ class Exam(Base):
     ends_at = Column(DateTime(timezone=True), nullable=True)
     duration_minutes = Column(SmallInteger, nullable=False)
     instructions = Column(Text, nullable=True)
+    status = Column(str_enum(ExamStatus, 10), nullable=False, server_default="draft", default=ExamStatus.DRAFT)
+    results_published_at = Column(DateTime(timezone=True), nullable=True)
+    show_answer_key = Column(Boolean, nullable=False, server_default=false(), default=False)
     created_at, updated_at = timestamps()
 
     course = relationship("Course")
@@ -125,6 +150,7 @@ class Exam(Base):
         enum_check("exam_type", ExamType, "ck_exams_exam_type"),
         enum_check("term", Term, "ck_exams_term"),
         enum_check("nature", ExamNature, "ck_exams_nature"),
+        enum_check("status", ExamStatus, "ck_exams_status"),
         CheckConstraint("duration_minutes BETWEEN 1 AND 600", name="ck_exams_duration_minutes"),
         CheckConstraint("ends_at > starts_at", name="ck_exams_schedule"),
     )
@@ -171,3 +197,71 @@ class ExamQuestion(Base):
         enum_check("question_type", QuestionType, "ck_exam_questions_question_type"),
         enum_check("difficulty", Difficulty, "ck_exam_questions_difficulty"),
     )
+
+
+class ExamAttempt(Base):
+    __tablename__ = "exam_attempts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    exam_id = Column(UUID(as_uuid=True), ForeignKey("exams.id", ondelete="RESTRICT"), nullable=False)
+    student_user_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    started_at = Column(DateTime(timezone=True), nullable=False)
+    deadline_at = Column(DateTime(timezone=True), nullable=False)
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    violation_count = Column(SmallInteger, nullable=False, server_default="0", default=0)
+
+    exam = relationship("Exam")
+    student = relationship("User")
+    answers = relationship("ExamAnswer", cascade="all, delete-orphan", passive_deletes=True)
+
+    __table_args__ = (
+        UniqueConstraint("exam_id", "student_user_id", name="uq_exam_attempts_exam_student"),
+        Index("ix_exam_attempts_student_user_id", "student_user_id"),
+        CheckConstraint("violation_count >= 0", name="ck_exam_attempts_violation_count"),
+    )
+
+
+class ExamAnswer(Base):
+    __tablename__ = "exam_answers"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    attempt_id = Column(
+        UUID(as_uuid=True), ForeignKey("exam_attempts.id", ondelete="CASCADE"), nullable=False
+    )
+    exam_question_id = Column(
+        UUID(as_uuid=True), ForeignKey("exam_questions.id", ondelete="RESTRICT"), nullable=False
+    )
+    selected_position = Column(SmallInteger, nullable=True)
+    answer_text = Column(Text, nullable=True)
+    status = Column(
+        str_enum(AnswerStatus, 15), nullable=False, server_default="ungraded", default=AnswerStatus.UNGRADED
+    )
+    method = Column(str_enum(GradingMethod, 15), nullable=True)
+    score = Column(Numeric(5, 2), nullable=True)
+    feedback = Column(Text, nullable=True)
+    graded_by_user_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at, updated_at = timestamps()
+
+    question = relationship("ExamQuestion")
+
+    __table_args__ = (
+        UniqueConstraint("attempt_id", "exam_question_id", name="uq_exam_answers_attempt_question"),
+        enum_check("status", AnswerStatus, "ck_exam_answers_status"),
+        CheckConstraint(
+            "method IS NULL OR method IN ('key', 'exact', 'alternative', 'manual')", name="ck_exam_answers_method"
+        ),
+        CheckConstraint("score IS NULL OR score >= 0", name="ck_exam_answers_score"),
+    )
+
+
+_attempts = ExamAttempt.__table__
+Exam.attempt_count = column_property(
+    select(func.count(_attempts.c.id))
+    .where(_attempts.c.exam_id == Exam.__table__.c.id)
+    .correlate_except(_attempts)
+    .scalar_subquery()
+)

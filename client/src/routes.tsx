@@ -30,6 +30,13 @@ import ExamDetailPage from "@/features/exams/ExamDetailPage"
 import MyClassesPage from "@/features/lecturer/MyClassesPage"
 import MyClassDetailPage from "@/features/lecturer/MyClassDetailPage"
 import StudentDashboardPage from "@/features/student/StudentDashboardPage"
+import StudentClassesPage from "@/features/student/StudentClassesPage"
+import StudentClassDetailPage from "@/features/student/StudentClassDetailPage"
+import StudentExamsPage from "@/features/student/StudentExamsPage"
+import StudentExamDetailPage from "@/features/student/StudentExamDetailPage"
+import StudentResultPage from "@/features/student/StudentResultPage"
+import ExamRoomPage from "@/features/student/ExamRoomPage"
+import AttemptReviewPage from "@/features/exams/AttemptReviewPage"
 
 function RootLayout() {
   return (
@@ -86,6 +93,7 @@ export const router = createBrowserRouter([
               { path: "question-sets/:setId", element: <QuestionSetDetailPage /> },
               { path: "exams", element: <ExamsPage /> },
               { path: "exams/:examId", element: <ExamDetailPage /> },
+              { path: "exams/:examId/attempts/:attemptId", element: <AttemptReviewPage /> },
             ],
           },
           { path: "classes", element: <MyClassesPage /> },
@@ -112,8 +120,23 @@ export const router = createBrowserRouter([
         element: <ProtectedShell role="student" />,
         children: [
           { index: true, element: <StudentDashboardPage /> },
+          { path: "classes", element: <StudentClassesPage /> },
+          { path: "classes/:id", element: <StudentClassDetailPage /> },
+          { path: "exams", element: <StudentExamsPage /> },
+          { path: "exams/:examId", element: <StudentExamDetailPage /> },
+          { path: "exams/:examId/result", element: <StudentResultPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],
+      },
+      {
+        path: "/student/exams/:examId/attempt",
+        element: (
+          <RequireAuth>
+            <RequireRole role="student">
+              <ExamRoomPage />
+            </RequireRole>
+          </RequireAuth>
+        ),
       },
       { path: "*", element: <NotFoundPage /> },
     ],

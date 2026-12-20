@@ -438,7 +438,7 @@ Table question_set_items [note: 'D-47, migration M8. Merujuk soal bank langsung'
   }
 }
 
-Table exams [note: 'D-46, migration M8 (status, results_published_at: rencana M9)'] {
+Table exams [note: 'D-46, migration M8; status, results_published_at migration M9'] {
   id uuid [pk]
   course_id uuid [not null, ref: > courses.id]          // ON DELETE RESTRICT
   created_by_user_id uuid [not null, ref: > users.id]   // ON DELETE RESTRICT. Pemilik
@@ -452,8 +452,9 @@ Table exams [note: 'D-46, migration M8 (status, results_published_at: rencana M9
   ends_at timestamptz [note: 'CHECK ends_at > starts_at; diisi bersama starts_at']
   duration_minutes smallint [not null, note: '1-600']
   instructions text
-  status varchar(10) [not null, default: 'draft', note: 'RENCANA M9: draft | published']
-  results_published_at timestamptz [note: 'RENCANA M9']
+  status varchar(10) [not null, default: 'draft', note: 'M9: draft | published']
+  results_published_at timestamptz [note: 'M9']
+  show_answer_key boolean [not null, default: false, note: 'M9, D-52']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 
@@ -498,13 +499,14 @@ Table exam_questions [note: 'D-46, migration M8. Salinan isi soal'] {
   }
 }
 
-Table exam_attempts [note: 'RENCANA D-46, migration M9'] {
+Table exam_attempts [note: 'D-46, migration M9'] {
   id uuid [pk]
   exam_id uuid [not null, ref: > exams.id]              // ON DELETE RESTRICT
   student_user_id uuid [not null, ref: > users.id]      // ON DELETE RESTRICT
   started_at timestamptz [not null]
   deadline_at timestamptz [not null, note: 'min(started_at + durasi, exams.ends_at)']
   submitted_at timestamptz
+  violation_count smallint [not null, default: 0, note: 'D-50: keluar layar penuh/pindah jendela/PrintScreen']
 
   indexes {
     (exam_id, student_user_id) [unique]
@@ -512,14 +514,14 @@ Table exam_attempts [note: 'RENCANA D-46, migration M9'] {
   }
 }
 
-Table exam_answers [note: 'RENCANA D-46, migration M9 (kolom LLM: M10)'] {
+Table exam_answers [note: 'D-46, migration M9 (kolom LLM: rencana M10)'] {
   id uuid [pk]
   attempt_id uuid [not null, ref: > exam_attempts.id]          // ON DELETE CASCADE
   exam_question_id uuid [not null, ref: > exam_questions.id]   // ON DELETE RESTRICT
   selected_position smallint
   answer_text text
-  status varchar(15) [not null, default: 'ungraded', note: 'ungraded | auto_graded | needs_review | reviewed | failed']
-  method varchar(15) [note: 'key | exact | alternative | llm | manual']
+  status varchar(15) [not null, default: 'ungraded', note: 'ungraded | auto_graded | needs_review | reviewed (M9); failed (M10)']
+  method varchar(15) [note: 'key | exact | alternative | manual (M9); llm (M10)']
   score "numeric(5,2)"
   ai_score smallint [note: 'M10, 0-5, esai']
   keyword_score "numeric(3,2)" [note: 'M10, bersyarat PoC-3']

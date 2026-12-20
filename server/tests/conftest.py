@@ -16,6 +16,7 @@ from app import llm
 from app.academic import period
 from app.config import settings
 from app.database import get_db
+from app.exams import grading
 from app.generation import run as generation_run
 from app.generation.prompts import GenerationOutput
 from app.main import app
@@ -124,6 +125,7 @@ def client(db, monkeypatch, tmp_path, llm_stub):
     monkeypatch.setattr(db, "close", lambda: None)
     monkeypatch.setattr(pipeline, "SessionLocal", lambda: db)
     monkeypatch.setattr(generation_run, "SessionLocal", lambda: db)
+    monkeypatch.setattr(grading, "SessionLocal", lambda: db)
     monkeypatch.setattr(pipeline, "convert_to_pdf", fake_convert_to_pdf)
     monkeypatch.setattr(period, "today", lambda: TODAY)
     app.dependency_overrides[get_db] = lambda: db

@@ -60,6 +60,7 @@ def require_role(*allowed_roles: UserRole):
 
 
 require_lecturer = require_role(UserRole.LECTURER)
+require_student = require_role(UserRole.STUDENT)
 
 
 def assigned_to(course_id_column, user: User):

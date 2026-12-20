@@ -64,7 +64,11 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
   student: [
     {
       label: "Utama",
-      items: [{ label: "Dashboard", to: "/student", icon: LayoutDashboard, end: true }],
+      items: [
+        { label: "Dashboard", to: "/student", icon: LayoutDashboard, end: true },
+        { label: "Kelas Saya", to: "/student/classes", icon: Users },
+        { label: "Ujian", to: "/student/exams", icon: ClipboardList },
+      ],
     },
     {
       label: "Akun",

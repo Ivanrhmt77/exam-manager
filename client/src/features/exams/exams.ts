@@ -5,6 +5,10 @@ export type ExamType = "uts" | "uas" | "quiz" | "other"
 export type ExamNature = "open" | "closed"
 
 export type ExamClass = { id: string; name: string }
+export type PublishStatus = "draft" | "published"
+export type AttemptState = "not_started" | "in_progress" | "submitted"
+export type AnswerStatus = "ungraded" | "auto_graded" | "needs_review" | "reviewed"
+export type GradingMethod = "key" | "exact" | "alternative" | "manual"
 
 export type ExamSummary = {
   id: string
@@ -20,6 +24,10 @@ export type ExamSummary = {
   question_count: number
   total_points: string
   classes: ExamClass[]
+  status: PublishStatus
+  results_published_at: string | null
+  show_answer_key: boolean
+  attempt_count: number
   created_at: string
   updated_at: string
 }
@@ -61,6 +69,7 @@ export type ExamInput = {
   ends_at: string | null
   duration_minutes: number
   instructions: string | null
+  show_answer_key: boolean
   class_ids: string[]
 }
 
@@ -70,6 +79,73 @@ export type ExamParticipant = {
   nrp: string | null
   class_id: string
   class_name: string
+  attempt_id: string | null
+  state: AttemptState
+  started_at: string | null
+  submitted_at: string | null
+  violation_count: number
+  score: string | null
+  pending_review: number
+}
+
+export type AnsweredQuestion = {
+  id: string
+  question: ExamQuestion
+  selected_position: number | null
+  answer_text: string | null
+  status: AnswerStatus
+  method: GradingMethod | null
+  score: string | null
+  feedback: string | null
+}
+
+export type AttemptReview = {
+  id: string
+  exam_id: string
+  student: { id: string; name: string; nrp: string | null }
+  started_at: string
+  deadline_at: string
+  submitted_at: string | null
+  violation_count: number
+  score: string | null
+  total_points: string
+  answers: AnsweredQuestion[]
+}
+
+export const ATTEMPT_STATE_LABELS: Record<AttemptState, string> = {
+  not_started: "Belum mulai",
+  in_progress: "Mengerjakan",
+  submitted: "Dikumpulkan",
+}
+
+export const ANSWER_STATUS_LABELS: Record<AnswerStatus, string> = {
+  ungraded: "Belum dinilai",
+  auto_graded: "Otomatis",
+  needs_review: "Perlu ditinjau",
+  reviewed: "Dinilai dosen",
+}
+
+export function toGrade(score: string | number, total: string | number) {
+  const max = Number(total)
+  return max > 0 ? Math.round((Number(score) / max) * 10000) / 100 : 0
+}
+
+export function formatGrade(value: number) {
+  return value.toLocaleString("id-ID", { maximumFractionDigits: 1 })
+}
+
+export function gradeRecap(participants: ExamParticipant[], total: string) {
+  const grades = participants
+    .filter((p) => p.state === "submitted" && p.score !== null && p.pending_review === 0)
+    .map((p) => toGrade(p.score as string, total))
+  return {
+    submitted: participants.filter((p) => p.state === "submitted").length,
+    inProgress: participants.filter((p) => p.state === "in_progress").length,
+    pending: participants.reduce((sum, p) => sum + p.pending_review, 0),
+    average: grades.length ? grades.reduce((sum, value) => sum + value, 0) / grades.length : null,
+    lowest: grades.length ? Math.min(...grades) : null,
+    highest: grades.length ? Math.max(...grades) : null,
+  }
 }
 
 export type DocumentVersion = "questions" | "key"
@@ -95,6 +171,12 @@ export function wibParts(iso: string | null) {
   return { date: shifted.slice(0, 10), time: shifted.slice(11, 16) }
 }
 
+export function wibTime(value: string | null) {
+  if (!value) return "-"
+  const { date, time } = wibParts(value)
+  return `${date.split("-").reverse().join("/")} ${time.replace(":", ".")} WIB`
+}
+
 export function wibIso(date: string, time: string) {
   return `${date}T${time}:00${WIB_OFFSET}`
 }
@@ -112,17 +194,17 @@ export function formatSchedule(exam: Pick<ExamSummary, "starts_at" | "ends_at">)
   return `${label} · ${start.time.replace(":", ".")}–${endLabel.replace(":", ".")} WIB`
 }
 
-export type ExamStatus = "unscheduled" | "scheduled" | "ongoing" | "finished"
+export type ExamStatus = "draft" | "scheduled" | "ongoing" | "finished"
 
 export const EXAM_STATUS_LABELS: Record<ExamStatus, string> = {
-  unscheduled: "Belum dijadwalkan",
+  draft: "Draf",
   scheduled: "Terjadwal",
   ongoing: "Berlangsung",
   finished: "Selesai",
 }
 
-export function examStatus(exam: Pick<ExamSummary, "starts_at" | "ends_at">, now: Date): ExamStatus {
-  if (!exam.starts_at || !exam.ends_at) return "unscheduled"
+export function examStatus(exam: Pick<ExamSummary, "status" | "starts_at" | "ends_at">, now: Date): ExamStatus {
+  if (exam.status !== "published" || !exam.starts_at || !exam.ends_at) return "draft"
   if (now < new Date(exam.starts_at)) return "scheduled"
   return now < new Date(exam.ends_at) ? "ongoing" : "finished"
 }
@@ -137,6 +219,7 @@ export type ExamFormValues = {
   end_time: string
   duration_minutes: string
   instructions: string
+  show_answer_key: boolean
   class_ids: string[]
 }
 
@@ -159,6 +242,7 @@ export function formFromExam(exam: Exam): ExamFormValues {
     end_time: end.time,
     duration_minutes: String(exam.duration_minutes),
     instructions: exam.instructions ?? "",
+    show_answer_key: exam.show_answer_key,
     class_ids: exam.classes.map((cls) => cls.id),
   }
 }
@@ -218,6 +302,7 @@ export function formToInput(values: ExamFormValues): ExamInput {
     ends_at: scheduled ? wibIso(values.date, values.end_time) : null,
     duration_minutes: Number(values.duration_minutes),
     instructions: values.instructions.trim() || null,
+    show_answer_key: values.show_answer_key,
     class_ids: values.class_ids,
   }
 }
@@ -230,3 +315,10 @@ export function documentFilename(exam: Exam, version: DocumentVersion, format: D
   return `${stem.replace(/[\\/:*?"<>|]+/g, " ").trim()}.${format}`
 }
 
+export function scoreError(value: string, points: string) {
+  const score = Number(value.replace(",", "."))
+  if (value.trim() === "" || Number.isNaN(score)) return "Isi nilai."
+  if (score < 0 || score > Number(points)) return `Nilai 0–${Number(points).toLocaleString("id-ID")}.`
+  if (Math.round(score * 100) !== score * 100) return "Maksimal dua angka desimal."
+  return undefined
+}

@@ -421,7 +421,7 @@ Nomor M8 dipakai ulang (D-46). M8 lama (embedding chunk dan mode retrieval `topi
   - Tes: pytest 361 (31 paket soal/ujian/naskah + CHECK enum M8 + impor prodi/departemen), Vitest 100 (bobot, persen, urutan, editor paket, baris distribusi, jadwal WIB, form ujian, kelompok kelas peserta, status ujian, nama berkas, jawaban alternatif). Migration diuji upgrade → downgrade → upgrade dan tanpa selisih model (`alembic check`).
   - Belum: berkas logo `server/app/exams/assets/logo.png` (kop tanpa logo sampai berkas tersedia); uji manual di browser; image `api` perlu dibangun ulang dan `alembic upgrade head` dijalankan pada database dev.
 
-### M9 — Ujian online dan penilaian tanpa LLM (D-46)
+### M9 — Ujian online dan penilaian tanpa LLM (D-46) — selesai (D-50, D-51)
 
 - **Tujuan:** mahasiswa mengerjakan ujian di aplikasi; PG/BS/isian singkat dinilai otomatis; esai dinilai dosen; dosen menerbitkan nilai.
 - **Fitur:** ATT-1..4, GRD-1, GRD-2, GRD-5 (manual), GRD-6, GRD-7, DASH-4.
@@ -430,6 +430,11 @@ Nomor M8 dipakai ulang (D-46). M8 lama (embedding chunk dan mode retrieval `topi
 - **Frontend:** mahasiswa `/student/exams`, `/student/exams/:examId`, ruang ujian `/student/exams/:examId/attempt` (sisa waktu, navigasi nomor dengan tanda terjawab, status tersimpan, konfirmasi Kumpulkan), `/student/results/:attemptId`; dosen: tab Peserta & Nilai di detail paket, halaman tinjau jawaban per mahasiswa.
 - **Tes:** mahasiswa bukan peserta kelas → 404; mulai di luar jendela atau dua kali → 409; simpan jawaban setelah batas → 409; kunci tidak terkirim sebelum nilai terbit; tabel kasus normalisasi dan jawaban alternatif isian singkat; ujian yang sudah dikerjakan tidak dapat diubah, diambil ulang dari paket, atau dihapus (409); hapus mahasiswa yang punya pengerjaan → 409.
 - **Kriteria:** skenario demo: dosen menerbitkan → mahasiswa mengerjakan → PG/BS/isian dinilai otomatis, esai dinilai dosen → nilai terbit → mahasiswa melihat hasil.
+- **Status:** selesai (2026-12-20) dengan penjagaan ruang ujian D-50 dan rincian D-51; uji manual di browser belum.
+  - Backend: migration `c4f7a1e9b2d6` + `e2a9d4b7c3f8` [`exams.show_answer_key`, D-52] (`exams.status`, `exams.results_published_at`, `exam_attempts` + `violation_count`, `exam_answers` tanpa kolom LLM, CHECK). `exams/grading.py` (normalisasi isian singkat, nilai otomatis, finalisasi pengerjaan lewat batas saat dibaca dan saat startup), `exams/attempts.py` (peserta + status pengerjaan + nilai, tinjau, nilai manual), `exams/student.py` (daftar/detail ujian mahasiswa, mulai, lanjutkan, simpan jawaban, kumpulkan, catat pelanggaran, hasil), `academic/student.py` (Kelas Saya mahasiswa); `router.py` ditambah terbit/batal terbit/terbitkan nilai dan kunci 409 setelah ada pengerjaan; `require_student`.
+  - Frontend: mahasiswa `features/student/` (Kelas Saya + detail, Ujian, detail ujian, ruang ujian `ExamRoomPage` dengan `useExamGuard` [masuk layar penuh langsung saat Mulai], hasil, dashboard); dosen: Terbitkan/Batalkan terbit, panel Peserta dan nilai (polling 15 detik, rekap, Terbitkan nilai), `AttemptReviewPage`, `AnswerCard`.
+  - Tes: pytest 378 (17 di di `test_exam_attempts.py`: normalisasi, aturan terbit, visibilitas mahasiswa, mulai sekali di dalam jendela, batas waktu dibatasi `ends_at`, validasi + penilaian jawaban, finalisasi lewat batas saat dibaca dan saat startup, status peserta, kunci 409 + hapus mahasiswa 409, nilai manual + terbit nilai + hasil, hasil langsung untuk ujian tanpa esai, nilai manual hanya esai + kunci jawaban opsional [D-52], dosen lain 404), Vitest 108 (fase, aksi mahasiswa, sisa waktu, terjawab, urutan, nilai 0–100, rekap, validasi nilai). Migration diuji upgrade → downgrade → upgrade dan `alembic check`.
+  - Belum: uji manual layar penuh di beberapa browser; screenshot tidak dapat dicegah sepenuhnya (D-50).
 
 ### M10 — Penilaian esai LLM (D-46, setelah PoC-3)
 

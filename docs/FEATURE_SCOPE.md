@@ -104,7 +104,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
 ### 1.7 Peran Mahasiswa
 
-Sampai M8: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1). Mulai M9 (D-46): mengerjakan ujian online dan melihat hasil (§1.9, §1.10).
+Sampai M8: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1). M9 (D-46, D-51, ada): Kelas Saya, Ujian, mengerjakan ujian online, dan melihat hasil (§1.9, §1.10).
 
 Bagian §1.8–§1.10 adalah **Tahap Ujian** (D-46), dikerjakan setelah alur utama. Bila waktu habis, bagian ini dipotong dari belakang sesuai D-46 (penilaian esai LLM, lalu ujian online); M8 diselesaikan lebih dulu.
 
@@ -118,12 +118,12 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | EXM-3 | Susun soal paket **manual**: pilih dari bank soal (pencarian, filter topik/tipe/kesulitan), bobot per soal | Paket merujuk soal bank (D-47): edit soal di bank langsung terlihat; soal yang dihapus dari bank keluar dari paket |
 | EXM-6 | Susun soal paket **otomatis**: baris distribusi (topik atau semua, tipe, kesulitan atau semua, jumlah, bobot per soal), jumlah tersedia per baris, pilihan acak tanpa duplikat yang mendahulukan soal belum ada di paket lain, Acak ulang; hasil dapat diubah manual | Distribusi terakhir disimpan di paket |
 | EXM-7 | Urutan soal paket: manual (naik/turun), acak, per tipe soal, per topik, per kesulitan (acak di dalam kelompok) | Sama untuk semua mahasiswa dan naskah |
-| EXM-1 | Daftar **ujian** per mata kuliah: judul, jenis, periode, jadwal, paket soal asal, jumlah soal, total bobot, kelas peserta | Kolom status terbit ditambah di M9 |
+| EXM-1 | Daftar **ujian** per mata kuliah: judul, jenis, periode, jadwal, paket soal asal, jumlah soal, total bobot, kelas peserta | Status terbit ada sejak M9 (ditampilkan lewat badge status: Draf sampai diterbitkan) |
 | EXM-2 | Buat ujian dari paket soal (**Pakai untuk ujian** di paket, atau Buat ujian + pilih paket) dan ubah info: jenis (UTS, UAS, Kuis, Lainnya), judul, sifat (Terbuka/Tertutup), jadwal mulai–selesai, durasi, catatan | Soal paket disalin ke ujian; **Ambil ulang dari paket soal** memperbarui salinan |
 | EXM-4 | Pilih kelas peserta di form ujian (wajib, minimal satu): hanya kelas Aktif (periode berjalan) dosen pada mata kuliah itu; periode ujian mengikuti kelas terpilih; kelas Mendatang dan Selesai tidak dapat ditambahkan | D-48 |
-| EXM-4a | Daftar peserta di detail ujian: NRP, nama, kelas dari mahasiswa di kelas peserta | Status pengerjaan dan nilai ditambah di M9 |
-| EXM-8 | Status ujian dari jadwal (Belum dijadwalkan, Terjadwal, **Berlangsung**, Selesai) di daftar dan detail ujian; panel Ujian di detail kelas dosen; panel ujian berlangsung dan terjadwal di dashboard dosen | D-49; status terbit/pengerjaan ditambah di M9 |
-| EXM-5 | Hapus ujian | Mulai M9 ditolak (409) bila sudah ada pengerjaan |
+| EXM-4a | Daftar peserta di detail ujian: NRP, nama, kelas dari mahasiswa di kelas peserta | M9: status pengerjaan, jumlah keluar layar, nilai, tautan Tinjau |
+| EXM-8 | Status ujian dari terbit + jadwal (Draf, Terjadwal, **Berlangsung**, Selesai; Berlangsung hanya untuk ujian terbit) di daftar dan detail ujian; panel Ujian di detail kelas dosen; panel ujian berlangsung dan terjadwal di dashboard dosen | D-49; status terbit ditambah di M9 |
+| EXM-5 | Hapus ujian | Ditolak (409) bila sudah ada pengerjaan (M9) |
 | PRN-1 | Unduh naskah soal **PDF** dan **DOCX** dari halaman ujian dengan template institusi: logo, kop (jenis ujian, semester Ganjil/Genap dan tahun akademik dari periode ujian, program studi, departemen, kampus, alamat), tabel info (Mata Kuliah, Dosen, Kelas, Sifat, Durasi, Hari/tanggal), "Awali dengan membaca doa", Catatan, soal bernomor dengan bobot persen, penutup | Dibuat server (`python-docx` + LibreOffice, sudah ada) |
 | PRN-2 | Unduh kunci jawaban PDF/DOCX (kunci, jawaban alternatif, rubrik) | |
 | BANK-5 | Jawaban alternatif untuk soal isian singkat di form bank soal | Dipakai penilaian isian singkat (GRD-2) dan kunci jawaban; tidak ada di form review generasi (diisi setelah soal masuk bank) |
@@ -133,10 +133,12 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| ATT-1 | Dosen menerbitkan ujian ke kelas peserta dan membatalkan terbit | Batal terbit hanya bila belum ada pengerjaan |
+| ATT-1 | Dosen menerbitkan ujian ke kelas peserta dan membatalkan terbit | Jadwal wajib dan belum berakhir; batal terbit hanya bila belum ada pengerjaan (D-51) |
 | ATT-2 | Mahasiswa melihat daftar ujian kelasnya (akan datang, berlangsung, selesai) dan detailnya (jadwal, durasi, sifat, catatan) | |
 | ATT-3 | Ruang ujian: mulai sekali, sisa waktu dari server, navigasi nomor soal, simpan otomatis per jawaban, kumpulkan; berakhir otomatis saat waktu habis | Batas waktu ditegakkan server |
-| ATT-4 | Dosen memantau peserta: belum mulai, mengerjakan, dikumpulkan | |
+| ATT-4 | Dosen memantau peserta: belum mulai, mengerjakan, dikumpulkan, jumlah keluar layar ujian | Diperbarui otomatis tiap 15 detik selama ujian berlangsung |
+| ATT-5 | Penjagaan ruang ujian: wajib layar penuh, soal disembunyikan dan kejadian dicatat saat keluar layar penuh/pindah tab/jendela, ujian Tertutup: layar penuh langsung aktif saat menekan Mulai; ujian Terbuka: tanpa layar penuh, meninggalkan halaman tetap dicatat (D-52); salin-tempel dan klik kanan diblokir, clipboard dikosongkan saat PrintScreen | D-50; screenshot tidak dapat dicegah sepenuhnya dari browser |
+| ATT-6 | Mahasiswa: menu **Kelas Saya** (daftar kelas yang diikuti, detail kelas dengan ujian kelas itu) dan menu **Ujian** | D-51 |
 
 ### 1.10 Penilaian — milestone M9 (tanpa LLM), M10 (esai LLM, setelah PoC-3)
 
@@ -145,9 +147,9 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | GRD-1 | PG dan B/S dinilai otomatis dengan kunci | M9 |
 | GRD-2 | Isian singkat dinilai otomatis tanpa LLM: normalisasi lalu cocok dengan kunci atau jawaban alternatif (BANK-5); tidak cocok → 0, dapat diubah dosen | M9 |
 | GRD-4 | Esai: LLM few-shot skor 0–5 berdasarkan deskripsi rubrik, kunci, dan rubrik soal (± kecocokan kata kunci), mengikuti PA Salsabilla | M10 |
-| GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan, ubah nilai, umpan balik; filter "perlu ditinjau" (esai) | M9 (manual), M10 (usulan AI) |
-| GRD-6 | Rekap nilai per ujian (nilai per mahasiswa, rata-rata, terendah, tertinggi) dan **Terbitkan nilai** | M9 |
-| GRD-7 | Mahasiswa melihat hasil setelah nilai terbit: nilai akhir, skor per soal, kunci, umpan balik | M9 |
+| GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan; nilai dan umpan balik manual hanya untuk esai (D-52); filter "perlu ditinjau" (esai) | M9 (manual), M10 (usulan AI) |
+| GRD-6 | Rekap nilai per ujian (nilai per mahasiswa, rata-rata, terendah, tertinggi) dan **Terbitkan nilai** (hanya ujian berisi esai; ujian tanpa esai langsung terlihat mahasiswa setelah dikumpulkan) | M9 |
+| GRD-7 | Mahasiswa melihat hasil setelah nilai terbit (ujian tanpa esai: setelah dikumpulkan): nilai akhir, soal dan jawaban sendiri (tanpa skor per soal/benar-salah); halaman yang sama berubah menjadi **kunci dan pembahasan** bila diaktifkan dosen, setelah jadwal berakhir (D-52) | M9 |
 
 ## 2. Fitur pendukung
 
@@ -208,7 +210,7 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 | Aplikasi mobile, multi-bahasa antarmuka | Antarmuka Bahasa Indonesia saja |
 | Multi-tenant / multi-institusi | Satu institusi |
 | Admin mengakses/mengubah materi atau soal dosen | Pemisahan tanggung jawab (PROJECT_CONTEXT §3.1) |
-| Pengawasan ujian anti-curang (mode layar penuh, deteksi pindah tab, proctoring kamera) | Di luar tujuan penelitian (D-46, A-19) |
+| Proctoring kamera, aplikasi browser terkunci, pencegahan screenshot di tingkat sistem operasi | Di luar tujuan penelitian dan di luar kemampuan browser; penjagaan browser (layar penuh, deteksi pindah tab, anti-salin) dikerjakan di ATT-5 (D-50) |
 | Penilaian esai dengan model yang dilatih sendiri (IndoBERT) | Butuh pelatihan dan GPU; PA Salsabilla menunjukkan hasilnya di bawah LLM few-shot (D-46) |
 | Penilaian isian singkat dengan LLM atau kemiripan karakter | Jawaban alternatif dari dosen cukup (D-46) |
 

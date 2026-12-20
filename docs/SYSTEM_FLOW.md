@@ -288,7 +288,7 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
    Paket merujuk soal bank: edit soal di bank langsung terlihat di paket; soal yang dihapus dari bank keluar dari paket.
 3. **Ujian.** Dari paket yang sudah tersimpan dan berisi soal, dosen menekan **Pakai untuk ujian** (atau **Buat ujian** di menu Ujian lalu memilih paket) dan mengisi jenis, judul (default judul paket), kelas peserta (wajib; kotak centang kelas Aktif dosen pada mata kuliah itu, dengan jadwal dan jumlah mahasiswa; kelas Mendatang dan Selesai tidak ditawarkan; periode ujian mengikuti kelas terpilih), sifat, jadwal (tanggal + jam mulai–selesai WIB, boleh kosong), durasi (harus muat di rentang jam), catatan. Soal, bobot, dan urutan paket **disalin** ke ujian (`exam_questions`); perubahan bank atau paket setelahnya tidak mengubah ujian sampai dosen menekan **Ambil ulang dari paket soal** (konfirmasi). Satu paket dapat dipakai untuk banyak ujian; menghapus paket tidak menghapus ujian.
 4. Detail ujian menampilkan panel **Peserta**: mahasiswa di kelas peserta (NRP, nama, kelas). Kelas diubah lewat **Ubah informasi**; hanya kelas Aktif yang dapat ditambahkan (D-48). Status pengerjaan dan nilai per peserta ditambah di M9.
-5. Status ujian diturunkan dari jadwal (D-49): Belum dijadwalkan, Terjadwal, **Berlangsung**, Selesai. Status tampil di daftar dan detail ujian, di panel Ujian pada detail kelas dosen, dan di dashboard dosen (ujian berlangsung dan terjadwal lintas mata kuliah).
+5. Status ujian diturunkan dari status terbit dan jadwal (D-49): Draf (belum diterbitkan), lalu untuk ujian terbit Terjadwal, **Berlangsung**, Selesai. Status tampil di daftar dan detail ujian, di panel Ujian pada detail kelas dosen, dan di dashboard dosen (ujian berlangsung dan terjadwal lintas mata kuliah).
 5. **Unduh naskah** (detail ujian): pilih Naskah soal atau Kunci jawaban, lihat pratinjau PDF, lalu unduh PDF atau DOCX. Server membuat DOCX lalu PDF saat diminta.
 
 | Bagian naskah | Sumber |
@@ -302,7 +302,9 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
 | Soal | Nomor, teks, bobot persen (bobot ÷ total × 100), opsi A, B, C… untuk PG, pilihan Benar/Salah untuk BS |
 | Penutup | "Kerjakan dengan jujur / Semoga sukses" |
 
-### 13.2 Mengerjakan ujian online (ATT; M9)
+### 13.2 Mengerjakan ujian online (ATT; M9, D-50, D-51)
+
+Dosen menekan **Terbitkan** di detail ujian (jadwal wajib dan belum berakhir). Mahasiswa menemukan ujian di dashboard, menu **Ujian**, atau detail kelas di **Kelas Saya**, membuka detail ujian, lalu menekan **Mulai ujian** (konfirmasi aturan: waktu berjalan, layar penuh, pencatatan, satu kali).
 
 ```mermaid
 sequenceDiagram
@@ -310,14 +312,15 @@ sequenceDiagram
     participant F as Frontend
     participant A as API
     participant D as PostgreSQL
-    M->>F: buka Ujian
-    F->>A: GET /student/exams
+    M->>F: buka Ujian / detail kelas
+    F->>A: GET /student/exams[?class_id=]
     A->>D: ujian published untuk kelas mahasiswa
     A-->>F: daftar + status (akan datang, berlangsung, selesai)
     M->>F: Mulai (konfirmasi: hanya sekali)
     F->>A: POST /student/exams/{id}/start
     A->>D: cek peserta, jendela, belum pernah mulai; INSERT exam_attempts (deadline_at) + exam_answers kosong
-    A-->>F: soal tanpa kunci + deadline_at
+    A-->>F: soal tanpa kunci + deadline_at + server_time
+    M->>F: Masuk layar penuh (gestur)
     loop setiap jawaban berubah
         F->>A: PUT /student/attempts/{id}/answers/{qid}
         A->>D: cek now ≤ deadline_at; UPDATE exam_answers
@@ -329,16 +332,18 @@ sequenceDiagram
     A->>A: M10: BackgroundTasks penilaian esai LLM
 ```
 
-- Sisa waktu di layar hanya tampilan; batas ditegakkan server. Jawaban setelah `deadline_at` → 409.
+- Sisa waktu di layar hanya tampilan (dikoreksi selisih jam server); batas ditegakkan server. Jawaban setelah `deadline_at` → 409. Saat sisa waktu habis, frontend mengirim jawaban tertunda lalu `submit`; server tetap memfinalisasi bila permintaan itu gagal.
+- Jawaban PG/BS dikirim langsung; isian singkat dan esai dikirim 0,8 detik setelah berhenti mengetik, dan semua jawaban tertunda dikirim sebelum dikumpulkan.
+- Penjagaan (D-50) untuk ujian **Tertutup**; ujian **Terbuka** (D-52) tanpa layar penuh dan tanpa penutup soal, tetapi meninggalkan halaman dan PrintScreen tetap dicatat. Ujian Tertutup: soal hanya tampil dalam layar penuh dengan jendela aktif; keluar layar penuh, pindah tab, jendela kehilangan fokus, atau PrintScreen menyembunyikan soal dan memanggil `POST /student/attempts/{id}/violations`. Layar penuh diminta langsung saat menekan Mulai/Lanjutkan ujian. Salin/tempel/klik kanan diblokir. Membuka ulang halaman ruang ujian (`GET /student/exams/{id}/attempt`) melanjutkan pengerjaan yang sama.
 - Pengerjaan yang lewat batas tetapi belum dikumpulkan difinalisasi (`submitted_at = deadline_at`, lalu dinilai) ketika dibaca mahasiswa atau dosen, dan saat startup. Tidak ada timer latar.
-- Sebelum nilai terbit, mahasiswa hanya melihat status "Dikumpulkan".
+- Ujian tanpa esai: hasil langsung terlihat setelah pengerjaan dikumpulkan. Halaman hasil tidak memuat kunci; bila dosen mengaktifkan "Kunci dan pembahasan" (`exams.show_answer_key`), halaman hasil yang sama berubah menjadi kunci dan pembahasan setelah jadwal ujian berakhir (D-52). Ujian berisi esai: sebelum nilai terbit, mahasiswa hanya melihat status "Menunggu nilai"; mahasiswa yang tidak mulai sampai ujian berakhir melihat "Tidak dikerjakan".
 
 ### 13.3 Penilaian dan penerbitan nilai (GRD; M9–M10)
 
-1. Saat dikumpulkan: PG/BS dan isian singkat dinilai langsung (`auto_graded`; isian singkat cocok dengan kunci/alternatif → penuh, selain itu 0). Esai menjadi `needs_review` (M9) atau `ungraded` lalu dinilai task latar LLM (M10).
+1. Saat dikumpulkan: PG/BS dan isian singkat dinilai langsung (`auto_graded`; isian singkat dinormalisasi lalu dicocokkan dengan kunci [`exact`] atau alternatif [`alternative`] → penuh, selain itu 0, D-51). Esai menjadi `needs_review` (M9) atau `ungraded` lalu dinilai task latar LLM (M10).
 2. M10: esai → skor 0–5 + alasan (`auto_graded`); kegagalan → `failed` (dosen dapat menilai ulang atau menilai manual).
-3. Dosen membuka **Peserta & Nilai**, menyaring "perlu ditinjau", melihat jawaban, nilai/usulan, dan alasan, lalu mengubah nilai dan memberi umpan balik (`reviewed`, `method=manual`).
-4. **Terbitkan nilai** (`results_published_at`) hanya bila tidak ada jawaban `ungraded`, `needs_review`, atau `failed`. Setelah itu mahasiswa melihat nilai akhir, skor per soal, kunci, dan umpan balik. Mengubah nilai setelah terbit tetap boleh dan langsung terlihat.
+3. Dosen membuka panel **Peserta dan nilai** di detail ujian (status pengerjaan, jumlah keluar layar, nilai, jumlah perlu ditinjau; diperbarui tiap 15 detik selama ujian berlangsung), menekan **Tinjau** pada satu mahasiswa, menyaring "Hanya perlu ditinjau", lalu mengisi nilai dan umpan balik per jawaban **esai** (`reviewed`, `method=manual`); PG/BS/isian singkat tetap dari kunci dan tidak dapat diubah (D-52). Nilai esai dapat diubah setelah pengerjaan dikumpulkan.
+4. **Terbitkan nilai** (`results_published_at`) hanya diperlukan untuk ujian berisi esai (ujian tanpa esai langsung terlihat mahasiswa setelah dikumpulkan), hanya setelah jadwal ujian berakhir dan bila tidak ada jawaban `ungraded`, `needs_review`, atau (M10) `failed`. Setelah itu mahasiswa melihat nilai akhir, skor per soal, kunci, dan umpan balik. Mengubah nilai setelah terbit tetap boleh dan langsung terlihat.
 
 ### 13.4 Status Tahap Ujian
 

@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.academic.models import Term
-from app.exams.models import ExamNature, ExamType
+from app.exams.models import AnswerStatus, ExamNature, ExamStatus, ExamType, GradingMethod
 from app.questions.models import Difficulty, QuestionType
 from app.validators import blank_to_none, required_text
 
@@ -41,6 +41,7 @@ class ExamInput(BaseModel):
     ends_at: datetime | None = None
     duration_minutes: int = Field(ge=1, le=600)
     instructions: str | None = None
+    show_answer_key: bool = False
     class_ids: list[UUID] = Field(min_length=1, max_length=100)
 
     _title = field_validator("title")(required_text)
@@ -159,12 +160,25 @@ class ExamClassOut(BaseModel):
     name: str
 
 
+class AttemptState(str, Enum):
+    NOT_STARTED = "not_started"
+    IN_PROGRESS = "in_progress"
+    SUBMITTED = "submitted"
+
+
 class ExamParticipant(BaseModel):
     id: UUID
     name: str
     nrp: str | None = None
     class_id: UUID
     class_name: str
+    attempt_id: UUID | None = None
+    state: AttemptState
+    started_at: datetime | None = None
+    submitted_at: datetime | None = None
+    violation_count: int = 0
+    score: Points | None = None
+    pending_review: int = 0
 
 
 class ExamCourse(BaseModel):
@@ -189,6 +203,10 @@ class ExamSummary(BaseModel):
     question_count: int
     total_points: Points
     classes: list[ExamClassOut]
+    status: ExamStatus
+    results_published_at: datetime | None = None
+    show_answer_key: bool
+    attempt_count: int
     created_at: datetime
     updated_at: datetime
 
@@ -202,3 +220,133 @@ class ExamOut(ExamSummary):
     lecturer_name: str
     instructions: str | None = None
     questions: list[ExamQuestionOut]
+
+
+class AnswerInput(BaseModel):
+    selected_position: int | None = Field(default=None, ge=1, le=10)
+    answer_text: str | None = Field(default=None, max_length=10000)
+
+
+class ExamPublish(BaseModel):
+    show_answer_key: bool
+
+
+class AnswerGrade(BaseModel):
+    score: Points = Field(ge=0, le=999, decimal_places=2)
+    feedback: str | None = Field(default=None, max_length=2000)
+
+    _feedback = field_validator("feedback")(blank_to_none)
+
+
+class StudentAttempt(BaseModel):
+    state: AttemptState
+    started_at: datetime | None = None
+    deadline_at: datetime | None = None
+    submitted_at: datetime | None = None
+    score: Points | None = None
+
+
+class StudentExamSummary(BaseModel):
+    id: UUID
+    title: str
+    exam_type: ExamType
+    nature: ExamNature
+    course: ExamCourse
+    lecturer_name: str
+    class_names: list[str]
+    starts_at: datetime
+    ends_at: datetime
+    duration_minutes: int
+    question_count: int
+    total_points: Points
+    results_published: bool
+    show_answer_key: bool
+    answer_key_available: bool
+    attempt: StudentAttempt
+
+
+class StudentExamOut(StudentExamSummary):
+    instructions: str | None = None
+
+
+class AttemptQuestion(BaseModel):
+    id: UUID
+    position: int
+    points: Points
+    question_type: QuestionType
+    question_text: str
+    options: list[str] = []
+    selected_position: int | None = None
+    answer_text: str | None = None
+
+
+class AttemptOut(BaseModel):
+    id: UUID
+    exam_id: UUID
+    exam_title: str
+    course_name: str
+    nature: ExamNature
+    deadline_at: datetime
+    server_time: datetime
+    violation_count: int
+    questions: list[AttemptQuestion]
+
+
+class ViolationCount(BaseModel):
+    violation_count: int
+
+
+class AnsweredQuestion(BaseModel):
+    id: UUID
+    question: ExamQuestionOut
+    selected_position: int | None = None
+    answer_text: str | None = None
+    status: AnswerStatus
+    method: GradingMethod | None = None
+    score: Points | None = None
+    feedback: str | None = None
+
+
+class ParticipantRef(BaseModel):
+    id: UUID
+    name: str
+    nrp: str | None = None
+
+
+class AttemptReview(BaseModel):
+    id: UUID
+    exam_id: UUID
+    student: ParticipantRef
+    started_at: datetime
+    deadline_at: datetime
+    submitted_at: datetime | None = None
+    violation_count: int
+    score: Points | None = None
+    total_points: Points
+    answers: list[AnsweredQuestion]
+
+
+class ResultAnswer(BaseModel):
+    id: UUID
+    position: int
+    points: Points
+    question_type: QuestionType
+    question_text: str
+    options: list[str] = []
+    selected_position: int | None = None
+    answer_text: str | None = None
+
+
+class ExamResult(BaseModel):
+    exam_id: UUID
+    title: str
+    course: ExamCourse
+    starts_at: datetime
+    ends_at: datetime
+    submitted_at: datetime
+    score: Points
+    total_points: Points
+    show_answer_key: bool
+    answer_key_available: bool
+    answers: list[ResultAnswer]
+    answer_key: list[AnsweredQuestion] = []

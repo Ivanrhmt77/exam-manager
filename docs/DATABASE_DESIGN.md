@@ -35,7 +35,7 @@ Satu database PostgreSQL 16 tanpa ekstensi tambahan (tanpa pgvector, D-33). Isi 
 | Material & RAG | `materials`, `topics`, `material_segments`, `material_chunks` | Baru |
 | AI Generation | `question_generations`, `generated_questions` | Baru |
 | Question Bank | `questions`, `question_options` | Baru |
-| Exams | `question_sets`, `question_set_items`, `exams`, `exam_classes`, `exam_questions` (M8, ada); `exam_attempts`, `exam_answers` (rencana M9–M10) | D-46, D-47, §13; belum termasuk dalam 13 tabel |
+| Exams | `question_sets`, `question_set_items`, `exams`, `exam_classes`, `exam_questions` (M8, ada); `exam_attempts`, `exam_answers` (M9, ada; kolom LLM M10) | D-46, D-47, §13; belum termasuk dalam 13 tabel |
 
 Prinsip:
 
@@ -622,12 +622,12 @@ Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut e
 
 ## 13. Rancangan Tahap Ujian (D-46, D-47)
 
-> **Migration M8 ada** (revisi `a6d2c8e4f1b3`): §13.1 kolom M8, `question_sets`, `question_set_items`, `exams` tanpa `status`/`results_published_at`, `exam_classes`, `exam_questions` tanpa `keywords`. Bagian M9–M10 masih rencana; periksa ulang terhadap keputusan terbaru sebelum menulis migration-nya. Statistik lanjutan, duplikat paket soal, dan input jawaban ujian cetak tetap ditunda dan tidak punya tabel.
+> **Migration M8 ada** (revisi `a6d2c8e4f1b3`): §13.1 kolom M8, `question_sets`, `question_set_items`, `exams`, `exam_classes`, `exam_questions` tanpa `keywords`. **Migration M9 ada** (revisi `c4f7a1e9b2d6`): `exams.status`, `exams.results_published_at`, `exam_attempts` (dengan `violation_count`, D-50), `exam_answers` tanpa kolom LLM; revisi kedua `e2a9d4b7c3f8` menambah `exams.show_answer_key` (D-52). Bagian M10 masih rencana; periksa ulang terhadap keputusan terbaru sebelum menulis migration-nya. Statistik lanjutan, duplikat paket soal, dan input jawaban ujian cetak tetap ditunda dan tidak punya tabel.
 
 Prinsip:
 
 - **Paket soal merujuk, ujian menyalin (D-47).** `question_set_items` merujuk soal bank langsung (CASCADE): edit soal terlihat di paket, soal yang dihapus keluar dari paket. Paket soal tidak punya tanggal, kelas, atau periode dan dapat dipakai untuk banyak ujian. Saat ujian dibuat (atau diambil ulang), soal paket disalin ke `exam_questions` (teks, opsi, kunci, alternatif, rubrik, bobot, urutan); `question_id` hanya rujukan asal (SET NULL). Bank soal dan paket tetap bebas diubah tanpa mengubah ujian maupun jawaban mahasiswa. Menggantikan usulan v1 (`questions.status = archived` + RESTRICT) dan kebutuhan `questions.points`: bobot ada di `exam_questions.points`.
-- **Terkunci setelah dikerjakan.** Begitu ada `exam_attempts`, salinan soal (termasuk ambil ulang dari paket), kelas, dan jadwal tidak dapat diubah, dan ujian tidak dapat dihapus (backend → 409; FK RESTRICT sebagai pengaman).
+- **Terkunci setelah dikerjakan.** Begitu ada `exam_attempts`, info ujian (termasuk kelas dan jadwal) dan salinan soal (termasuk ambil ulang dari paket) tidak dapat diubah, terbit tidak dapat dibatalkan, dan ujian tidak dapat dihapus (backend → 409 `Exam already has attempts`; FK RESTRICT sebagai pengaman).
 - **Periode dan kelas.** Ujian (bukan paket soal) menyimpan `academic_year` + `term` (default periode berjalan, D-42); kelas peserta harus milik dosen (lewat `user_courses`) pada mata kuliah dan periode yang sama. Kop naskah memakai periode ini.
 - **Tanpa kolom turunan.** Nilai akhir pengerjaan = Σ `exam_answers.score` ÷ Σ `exam_questions.points` × 100, dihitung saat dibaca. Status pengerjaan (mengerjakan/dikumpulkan) diturunkan dari `submitted_at`. Urutan soal hanya `exam_questions.position`; mode urutan (acak, per tipe, …) adalah aksi di UI, tidak disimpan.
 
@@ -669,7 +669,7 @@ Index `ix_question_sets_course_owner (course_id, created_by_user_id)`.
 
 Unique `(question_set_id, position)` dan `(question_set_id, question_id)`; index `question_id`; CHECK `ck_question_set_items_points` (`points > 0`). Daftar diganti utuh saat disimpan (≤ 200 soal, backend).
 
-### 13.2 `exams` *(M8 ada; `status`, `results_published_at` rencana M9)*
+### 13.2 `exams` *(M8; `status`, `results_published_at` M9)*
 
 | Kolom | Tipe | Null | Default | Keterangan |
 |---|---|---|---|---|
@@ -687,10 +687,11 @@ Unique `(question_set_id, position)` dan `(question_set_id, question_id)`; index
 | `duration_minutes` | `smallint` | NOT NULL | | 1–600 |
 | `instructions` | `text` | NULL | | Catatan di naskah dan halaman ujian |
 | `status` | `varchar(10)` | NOT NULL | `'draft'` | `draft`, `published` |
-| `results_published_at` | `timestamptz` | NULL | | Terisi saat dosen menerbitkan nilai; mahasiswa melihat hasil setelahnya |
+| `show_answer_key` | `boolean` | NOT NULL | `false` | D-52: kunci jawaban dan pembahasan ditampilkan ke mahasiswa setelah jadwal berakhir (M9, revisi `e2a9d4b7c3f8`) |
+| `results_published_at` | `timestamptz` | NULL | | Terisi saat dosen menerbitkan nilai (hanya setelah `ends_at` lewat dan tanpa jawaban `ungraded`/`needs_review`); mahasiswa melihat hasil setelahnya. Ujian tanpa esai tidak memakai kolom ini: hasil terlihat begitu pengerjaan dikumpulkan |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | | |
 
-CHECK `ck_exams_exam_type`, `ck_exams_term`, `ck_exams_nature`, `ck_exams_duration_minutes` (1–600), `ck_exams_schedule` (`ends_at > starts_at`). Backend juga mewajibkan `starts_at`/`ends_at` diisi bersama dan durasi muat di rentangnya. Terbit (M9) mensyaratkan jadwal, ≥ 1 soal, dan ≥ 1 kelas (backend). Index `ix_exams_course_owner (course_id, created_by_user_id)` dan `ix_exams_question_set_id`. Ujian dibuat hanya dari paket soal yang berisi ≥ 1 soal (backend).
+CHECK `ck_exams_exam_type`, `ck_exams_term`, `ck_exams_nature`, `ck_exams_duration_minutes` (1–600), `ck_exams_schedule` (`ends_at > starts_at`). Backend juga mewajibkan `starts_at`/`ends_at` diisi bersama dan durasi muat di rentangnya. Terbit (M9) mensyaratkan jadwal yang belum berakhir; soal dan kelas sudah dijamin ada sejak ujian dibuat (backend). CHECK `ck_exams_status`. Index `ix_exams_course_owner (course_id, created_by_user_id)` dan `ix_exams_question_set_id`. Ujian dibuat hanya dari paket soal yang berisi ≥ 1 soal (backend).
 
 ### 13.3 `exam_classes` *(M8)*
 
@@ -735,10 +736,11 @@ Unique `(exam_id, position)`; index `question_id`. CHECK `points > 0`, `question
 | `started_at` | `timestamptz` | NOT NULL | |
 | `deadline_at` | `timestamptz` | NOT NULL | min(`started_at` + durasi, `exams.ends_at`) |
 | `submitted_at` | `timestamptz` | NULL | Saat dikumpulkan; = `deadline_at` bila difinalisasi setelah batas lewat |
+| `violation_count` | `smallint` | NOT NULL, default 0 | Jumlah kejadian keluar layar penuh, pindah tab/jendela, atau PrintScreen selama pengerjaan (D-50); CHECK ≥ 0 |
 
-Unique `(exam_id, student_user_id)` (satu pengerjaan, A-19); index `student_user_id`.
+Unique `(exam_id, student_user_id)` (satu pengerjaan, A-19); index `student_user_id`. Tanpa `created_at`: `started_at` adalah waktu dibuat.
 
-### 13.6 `exam_answers` *(M9; kolom LLM M10)*
+### 13.6 `exam_answers` *(M9; kolom LLM rencana M10)*
 
 Satu baris per soal dibuat saat pengerjaan dimulai, sehingga simpan otomatis cukup `UPDATE`.
 
@@ -749,8 +751,8 @@ Satu baris per soal dibuat saat pengerjaan dimulai, sehingga simpan otomatis cuk
 | `exam_question_id` | `uuid` FK → `exam_questions.id` | NOT NULL | | RESTRICT |
 | `selected_position` | `smallint` | NULL | | PG: posisi opsi yang dipilih |
 | `answer_text` | `text` | NULL | | BS `true`/`false`, isian singkat, esai |
-| `status` | `varchar(15)` | NOT NULL | `'ungraded'` | `ungraded`, `auto_graded`, `needs_review`, `reviewed`, `failed` |
-| `method` | `varchar(15)` | NULL | | `key`, `exact`, `alternative`, `llm`, `manual` |
+| `status` | `varchar(15)` | NOT NULL | `'ungraded'` | `ungraded`, `auto_graded`, `needs_review`, `reviewed` (M9); `failed` ditambah M10 |
+| `method` | `varchar(15)` | NULL | | `key` (PG/BS), `exact` (isian singkat dibandingkan dengan kunci, termasuk tidak cocok → 0), `alternative`, `manual` (M9); `llm` ditambah M10 |
 | `score` | `numeric(5,2)` | NULL | | Poin final, 0 ≤ `score` ≤ `points` (backend) |
 | `ai_score` | `smallint` | NULL | | M10: skor esai 0–5 dari LLM |
 | `keyword_score` | `numeric(3,2)` | NULL | | M10, bersyarat PoC-3: skor kata kunci 0–5 |
@@ -760,7 +762,7 @@ Satu baris per soal dibuat saat pengerjaan dimulai, sehingga simpan otomatis cuk
 | `graded_by_user_id` | `uuid` FK → `users.id` | NULL | | Dosen yang menilai/mengubah; NULL = otomatis; SET NULL |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | | |
 
-Unique `(attempt_id, exam_question_id)`.
+Unique `(attempt_id, exam_question_id)`. CHECK `ck_exam_answers_status`, `ck_exam_answers_method`, `ck_exam_answers_score` (`score >= 0`); batas atas `score ≤ points` dijaga backend.
 
 ### 13.7 Perilaku `ON DELETE`
 
@@ -797,7 +799,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` (`ux_question_options_correct`); kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31). Revisi `e5f1a9c3d7b2` | — |
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id` (unique `uq_generated_questions_question_id`); `source_quote`, `source_chunk_id` (D-32); CHECK enum dan `question_count`. Revisi `f3b8d2a6c4e9` | — |
 | M8 | `question_sets`, `question_set_items`, `exams` (dengan `question_set_id`), `exam_classes`, `exam_questions`; `questions.accepted_answers`; `courses.study_program`, `courses.department` | §13.1–§13.4 (tanpa kolom M9/M10) + CHECK `exam_type`, `term`, `nature`, `duration_minutes`, `question_type`, `difficulty`, `points > 0`, `ends_at > starts_at`, `ck_questions_accepted_answers_short_answer`. Revisi `a6d2c8e4f1b3` | — |
-| M9 (rencana) | `exam_attempts`, `exam_answers`; `exams.status`, `exams.results_published_at` | §13.2, §13.5, §13.6 tanpa kolom LLM + CHECK `status`, `method` | — |
+| M9 | `exam_attempts` (+ `violation_count`, D-50), `exam_answers`; `exams.status`, `exams.results_published_at` | §13.2, §13.5, §13.6 tanpa kolom LLM + CHECK `status`, `method`, `score`, `violation_count`. Revisi `c4f7a1e9b2d6`; `exams.show_answer_key` revisi `e2a9d4b7c3f8` (D-52) | — |
 | M10 (rencana) | Kolom LLM `exam_answers`; `questions.keywords` + `exam_questions.keywords` bila dipilih PoC-3 | §13.1, §13.6 | — |
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore. D-33 (2026-12-17) mengganti `pgvector/pgvector:pg16` → `postgres:16` tanpa reset volume: keduanya Debian dengan PostgreSQL 16 yang sama, dan tidak ada database yang memasang ekstensi `vector`.

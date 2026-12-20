@@ -6,6 +6,7 @@ import type {
   ExamInput,
   ExamParticipant,
   ExamSummary,
+  AttemptReview,
   UpcomingExam,
 } from "@/features/exams/exams"
 
@@ -19,6 +20,14 @@ export const examsApi = {
   update: (id: string, input: ExamInput) => api.put<Exam>(`/exams/${id}`, input).then((r) => r.data),
   remove: (id: string) => api.delete(`/exams/${id}`),
   syncQuestions: (id: string) => api.post<Exam>(`/exams/${id}/sync-questions`).then((r) => r.data),
+  publish: (id: string, showAnswerKey: boolean) =>
+    api.post<Exam>(`/exams/${id}/publish`, { show_answer_key: showAnswerKey }).then((r) => r.data),
+  unpublish: (id: string) => api.post<Exam>(`/exams/${id}/unpublish`).then((r) => r.data),
+  publishResults: (id: string) => api.post<Exam>(`/exams/${id}/publish-results`).then((r) => r.data),
+  attempt: (examId: string, attemptId: string) =>
+    api.get<AttemptReview>(`/exams/${examId}/attempts/${attemptId}`).then((r) => r.data),
+  gradeAnswer: (examId: string, attemptId: string, answerId: string, input: { score: number; feedback: string | null }) =>
+    api.put<AttemptReview>(`/exams/${examId}/attempts/${attemptId}/answers/${answerId}`, input).then((r) => r.data),
   participants: (id: string) => api.get<ExamParticipant[]>(`/exams/${id}/participants`).then((r) => r.data),
   document: (id: string, version: DocumentVersion, format: DocumentFormat) =>
     api

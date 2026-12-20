@@ -4,10 +4,13 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.academic import calendar, classes, courses, me
+from app.academic import calendar, classes, courses, me, student
 from app.auth.router import router as auth_router
 from app.config import settings
+from app.exams import grading
+from app.exams.attempts import router as exam_attempts_router
 from app.exams.router import router as exams_router
+from app.exams.student import router as student_exams_router
 from app.exams.sets import router as question_sets_router
 from app.generation import run as generation_run
 from app.generation.router import router as generation_router
@@ -24,6 +27,7 @@ logging.basicConfig(level=logging.INFO)
 async def lifespan(_: FastAPI):
     pipeline.fail_interrupted()
     generation_run.fail_interrupted()
+    grading.close_overdue_on_startup()
     yield
 
 
@@ -50,6 +54,9 @@ api_router.include_router(questions_router)
 api_router.include_router(generation_router)
 api_router.include_router(question_sets_router)
 api_router.include_router(exams_router)
+api_router.include_router(exam_attempts_router)
+api_router.include_router(student.router)
+api_router.include_router(student_exams_router)
 app.include_router(api_router)
 
 

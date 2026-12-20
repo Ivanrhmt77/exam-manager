@@ -1,7 +1,7 @@
 import Badge from "@/shared/Badge"
 import { EXAM_STATUS_LABELS, type ExamStatus } from "@/features/exams/exams"
 
-const TONES = { unscheduled: "warning", scheduled: "primary", ongoing: "success", finished: "neutral" } as const
+const TONES = { draft: "neutral", scheduled: "primary", ongoing: "success", finished: "violet" } as const
 
 export default function ExamStatusBadge({ status }: { status: ExamStatus }) {
   return (

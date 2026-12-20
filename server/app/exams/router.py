@@ -9,12 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.academic.models import Class, ClassStatus, ClassStudent, Course, UserCourse
+from app.academic.models import Class, ClassStatus, Course, UserCourse
 from app.academic.period import class_status, current_period
 from app.database import get_db
 from app.deps import assigned_to, require_course_access, require_lecturer
 from app.exams import document
-from app.exams.models import Exam, ExamClass, ExamQuestion, QuestionSet
+from app.exams import grading
+from app.exams.models import Exam, ExamAttempt, ExamClass, ExamQuestion, ExamStatus, QuestionSet
 from app.exams.schemas import (
     DocumentFormat,
     DocumentVersion,
@@ -24,7 +25,7 @@ from app.exams.schemas import (
     ExamInput,
     ExamOption,
     ExamOut,
-    ExamParticipant,
+    ExamPublish,
     ExamQuestionOut,
     ExamSummary,
     QuestionSetRef,
@@ -45,6 +46,12 @@ NO_QUESTION_SET = "Exam has no source question set"
 CLASS_OUTSIDE_PERIOD = "class_ids must reference your classes of this course in the exam period"
 CLASS_NOT_ACTIVE = "class_ids must reference active classes"
 CONVERSION_FAILED = "PDF conversion failed"
+EXAM_LOCKED = "Exam already has attempts"
+PUBLISH_UNSCHEDULED = "Exam must be scheduled before publishing"
+PUBLISH_ENDED = "Exam schedule has already ended"
+NOT_PUBLISHED = "Exam is not published"
+EXAM_NOT_ENDED = "Exam has not ended"
+ANSWERS_PENDING = "Some answers still need review"
 MEDIA_TYPES = {
     DocumentFormat.PDF: "application/pdf",
     DocumentFormat.DOCX: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -59,7 +66,7 @@ EXAM_OPTIONS = (
 )
 
 
-def _get_exam(db: Session, user: User, exam_id: UUID) -> Exam:
+def owned_exam(db: Session, user: User, exam_id: UUID) -> Exam:
     exam = db.scalar(
         select(Exam)
         .join(UserCourse, assigned_to(Exam.course_id, user))
@@ -73,7 +80,7 @@ def _get_exam(db: Session, user: User, exam_id: UUID) -> Exam:
 
 def _reload(db: Session, user: User, exam_id: UUID) -> Exam:
     db.expire_all()
-    return _get_exam(db, user, exam_id)
+    return owned_exam(db, user, exam_id)
 
 
 def _summary_fields(exam: Exam) -> dict:
@@ -92,6 +99,10 @@ def _summary_fields(exam: Exam) -> dict:
         "question_count": len(exam.questions),
         "total_points": sum((Decimal(q.points) for q in exam.questions), Decimal(0)),
         "classes": [ExamClassOut(id=cls.id, name=cls.name) for cls in exam.classes],
+        "status": exam.status,
+        "results_published_at": exam.results_published_at,
+        "show_answer_key": exam.show_answer_key,
+        "attempt_count": exam.attempt_count,
         "created_at": exam.created_at,
         "updated_at": exam.updated_at,
     }
@@ -101,7 +112,7 @@ def _summary(exam: Exam) -> ExamSummary:
     return ExamSummary(**_summary_fields(exam))
 
 
-def _course(course: Course) -> ExamCourse:
+def course_out(course: Course) -> ExamCourse:
     return ExamCourse(
         id=course.id,
         code=course.code,
@@ -114,28 +125,34 @@ def _course(course: Course) -> ExamCourse:
 def _out(exam: Exam) -> ExamOut:
     return ExamOut(
         **_summary_fields(exam),
-        course=_course(exam.course),
+        course=course_out(exam.course),
         lecturer_name=exam.creator.name,
         instructions=exam.instructions,
-        questions=[
-            ExamQuestionOut(
-                id=q.id,
-                question_id=q.question_id,
-                position=q.position,
-                points=q.points,
-                question_type=q.question_type,
-                difficulty=q.difficulty,
-                topic_name=q.topic_name,
-                question_text=q.question_text,
-                options=[ExamOption(**option) for option in q.options or []],
-                answer_key=q.answer_key,
-                accepted_answers=q.accepted_answers or [],
-                rubric=q.rubric,
-                explanation=q.explanation,
-            )
-            for q in exam.questions
-        ],
+        questions=[question_out(q) for q in exam.questions],
     )
+
+
+def question_out(q: ExamQuestion) -> ExamQuestionOut:
+    return ExamQuestionOut(
+        id=q.id,
+        question_id=q.question_id,
+        position=q.position,
+        points=q.points,
+        question_type=q.question_type,
+        difficulty=q.difficulty,
+        topic_name=q.topic_name,
+        question_text=q.question_text,
+        options=[ExamOption(**option) for option in q.options or []],
+        answer_key=q.answer_key,
+        accepted_answers=q.accepted_answers or [],
+        rubric=q.rubric,
+        explanation=q.explanation,
+    )
+
+
+def _ensure_unlocked(exam: Exam) -> None:
+    if exam.attempt_count:
+        raise HTTPException(status.HTTP_409_CONFLICT, EXAM_LOCKED)
 
 
 def _apply(exam: Exam, payload: ExamInput) -> None:
@@ -190,7 +207,7 @@ def list_upcoming_exams(user: User = Depends(require_lecturer), db: Session = De
         .options(*LIST_OPTIONS, selectinload(Exam.course))
         .order_by(Exam.starts_at, Exam.id)
     ).all()
-    return [UpcomingExam(**_summary_fields(exam), course=_course(exam.course)) for exam in exams]
+    return [UpcomingExam(**_summary_fields(exam), course=course_out(exam.course)) for exam in exams]
 
 
 @router.get("/me/classes/{class_id}/exams", response_model=list[ExamSummary])
@@ -245,7 +262,7 @@ def create_exam(
 
 @router.get("/exams/{exam_id}", response_model=ExamOut)
 def get_exam(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
-    return _out(_get_exam(db, user, exam_id))
+    return _out(owned_exam(db, user, exam_id))
 
 
 @router.put("/exams/{exam_id}", response_model=ExamOut)
@@ -255,7 +272,8 @@ def update_exam(
     user: User = Depends(require_lecturer),
     db: Session = Depends(get_db),
 ):
-    exam = _get_exam(db, user, exam_id)
+    exam = owned_exam(db, user, exam_id)
+    _ensure_unlocked(exam)
     assigned = {cls.id for cls in exam.classes}
     class_ids = _check_classes(db, user, exam.course_id, payload, assigned)
     _apply(exam, payload)
@@ -268,8 +286,54 @@ def update_exam(
 
 @router.delete("/exams/{exam_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_exam(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
-    db.delete(_get_exam(db, user, exam_id))
+    exam = owned_exam(db, user, exam_id)
+    _ensure_unlocked(exam)
+    db.delete(exam)
     db.commit()
+
+
+@router.post("/exams/{exam_id}/publish", response_model=ExamOut)
+def publish_exam(
+    exam_id: UUID, payload: ExamPublish, user: User = Depends(require_lecturer), db: Session = Depends(get_db)
+):
+    exam = owned_exam(db, user, exam_id)
+    if exam.starts_at is None or exam.ends_at is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, PUBLISH_UNSCHEDULED)
+    if exam.ends_at <= grading.utcnow():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, PUBLISH_ENDED)
+    exam.status = ExamStatus.PUBLISHED
+    exam.show_answer_key = payload.show_answer_key
+    db.commit()
+    return _out(_reload(db, user, exam_id))
+
+
+@router.post("/exams/{exam_id}/unpublish", response_model=ExamOut)
+def unpublish_exam(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
+    exam = owned_exam(db, user, exam_id)
+    _ensure_unlocked(exam)
+    exam.status = ExamStatus.DRAFT
+    db.commit()
+    return _out(_reload(db, user, exam_id))
+
+
+@router.post("/exams/{exam_id}/publish-results", response_model=ExamOut)
+def publish_results(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
+    exam = owned_exam(db, user, exam_id)
+    if exam.status != ExamStatus.PUBLISHED:
+        raise HTTPException(status.HTTP_409_CONFLICT, NOT_PUBLISHED)
+    now = grading.utcnow()
+    if exam.ends_at > now:
+        raise HTTPException(status.HTTP_409_CONFLICT, EXAM_NOT_ENDED)
+    attempts = db.scalars(
+        select(ExamAttempt).where(ExamAttempt.exam_id == exam.id).options(grading.attempt_answers())
+    ).all()
+    grading.close_overdue(list(attempts), now)
+    if any(grading.pending_review(attempt) for attempt in attempts):
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, ANSWERS_PENDING)
+    exam.results_published_at = now
+    db.commit()
+    return _out(_reload(db, user, exam_id))
 
 
 def _snapshot(question: Question, topic_name: str | None) -> ExamQuestion:
@@ -300,7 +364,8 @@ def _copy_questions(db: Session, question_set: QuestionSet) -> list[ExamQuestion
 
 @router.post("/exams/{exam_id}/sync-questions", response_model=ExamOut)
 def sync_exam_questions(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
-    exam = _get_exam(db, user, exam_id)
+    exam = owned_exam(db, user, exam_id)
+    _ensure_unlocked(exam)
     if exam.question_set_id is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, NO_QUESTION_SET)
     question_set = db.scalar(
@@ -316,23 +381,6 @@ def sync_exam_questions(exam_id: UUID, user: User = Depends(require_lecturer), d
     return _out(_reload(db, user, exam_id))
 
 
-@router.get("/exams/{exam_id}/participants", response_model=list[ExamParticipant])
-def list_participants(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
-    exam = _get_exam(db, user, exam_id)
-    rows = db.execute(
-        select(User, Class)
-        .join(ClassStudent, ClassStudent.user_id == User.id)
-        .join(Class, Class.id == ClassStudent.class_id)
-        .join(ExamClass, ExamClass.class_id == Class.id)
-        .where(ExamClass.exam_id == exam.id)
-        .order_by(Class.name, User.nrp, User.name)
-    ).all()
-    return [
-        ExamParticipant(id=student.id, name=student.name, nrp=student.nrp, class_id=cls.id, class_name=cls.name)
-        for student, cls in rows
-    ]
-
-
 @router.get("/exams/{exam_id}/document")
 def download_document(
     exam_id: UUID,
@@ -341,7 +389,7 @@ def download_document(
     user: User = Depends(require_lecturer),
     db: Session = Depends(get_db),
 ):
-    exam = _get_exam(db, user, exam_id)
+    exam = owned_exam(db, user, exam_id)
     key = version == DocumentVersion.KEY
     content = document.build_docx(exam, key)
     if format == DocumentFormat.PDF:

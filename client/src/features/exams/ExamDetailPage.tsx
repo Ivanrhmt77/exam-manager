@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router"
-import { Download, Pencil, RefreshCw, Trash2 } from "lucide-react"
+import { Download, EyeOff, Pencil, RefreshCw, Send, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAsync } from "@/lib/useAsync"
 import { useNow } from "@/lib/useNow"
+import Alert from "@/shared/Alert"
 import BackLink from "@/shared/BackLink"
 import Badge from "@/shared/Badge"
 import ConfirmDialog from "@/shared/ConfirmDialog"
@@ -17,12 +18,21 @@ import { DIFFICULTY_LABELS, QUESTION_TYPE_LABELS, QUESTION_TYPE_TONES } from "@/
 import { formatPercent, formatPoints, parsePoints } from "@/features/question-sets/questionSets"
 import { examsApi } from "@/features/exams/api"
 import DownloadModal from "@/features/exams/DownloadModal"
+import AnswerKeyOption from "@/features/exams/AnswerKeyOption"
 import ExamFormModal from "@/features/exams/ExamFormModal"
 import ExamParticipants from "@/features/exams/ExamParticipants"
 import ExamStatusBadge from "@/features/exams/ExamStatusBadge"
-import { EXAM_TYPE_LABELS, NATURE_LABELS, examStatus, formatSchedule, type Exam } from "@/features/exams/exams"
+import {
+  EXAM_TYPE_LABELS,
+  NATURE_LABELS,
+  examStatus,
+  formatSchedule,
+  type Exam,
+} from "@/features/exams/exams"
 
-type Dialog = "edit" | "delete" | "download" | "sync" | null
+type Dialog = "edit" | "delete" | "download" | "sync" | "publish" | "unpublish" | null
+
+const LOCKED_TITLE = "Ujian sudah dikerjakan mahasiswa"
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -41,6 +51,7 @@ export default function ExamDetailPage() {
   const { data, error, loading, reload } = useAsync(() => examsApi.get(examId), [examId])
   const [exam, setExam] = useState<Exam | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [publishKey, setPublishKey] = useState(false)
   const now = useNow()
   const listPath = `/courses/${course.id}/exams`
 
@@ -72,6 +83,19 @@ export default function ExamDetailPage() {
     toast("Soal diambil ulang dari paket soal.")
   }
 
+  const locked = exam.attempt_count > 0
+  const published = exam.status === "published"
+
+  const publish = async () => {
+    setExam(await examsApi.publish(exam.id, publishKey))
+    toast("Ujian diterbitkan untuk mahasiswa.")
+  }
+
+  const unpublish = async () => {
+    setExam(await examsApi.unpublish(exam.id))
+    toast("Terbit ujian dibatalkan.")
+  }
+
   const remove = async () => {
     await examsApi.remove(exam.id)
     toast("Ujian dihapus.")
@@ -86,17 +110,45 @@ export default function ExamDetailPage() {
         description={`${EXAM_TYPE_LABELS[exam.exam_type]} · ${formatPeriod(exam.academic_year, exam.term)}`}
         actions={
           <>
-            <Button onClick={() => setDialog("download")}>
+            {published ? (
+              <Button
+                variant="outline"
+                onClick={() => setDialog("unpublish")}
+                disabled={locked}
+                title={locked ? LOCKED_TITLE : undefined}
+              >
+                <EyeOff aria-hidden="true" />
+                Batalkan terbit
+              </Button>
+            ) : (
+              <Button
+                onClick={() => {
+                  setPublishKey(exam.show_answer_key)
+                  setDialog("publish")
+                }}
+              >
+                <Send aria-hidden="true" />
+                Terbitkan
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setDialog("download")}>
               <Download aria-hidden="true" />
               Unduh naskah
             </Button>
-            <Button variant="outline" onClick={() => setDialog("edit")}>
+            <Button
+              variant="outline"
+              onClick={() => setDialog("edit")}
+              disabled={locked}
+              title={locked ? LOCKED_TITLE : undefined}
+            >
               <Pencil aria-hidden="true" />
               Ubah informasi
             </Button>
             <Button
               variant="outline"
               onClick={() => setDialog("delete")}
+              disabled={locked}
+              title={locked ? LOCKED_TITLE : undefined}
               className="text-danger-700 hover:bg-danger-50 hover:text-danger-700"
             >
               <Trash2 aria-hidden="true" />
@@ -105,6 +157,12 @@ export default function ExamDetailPage() {
           </>
         }
       />
+      {locked && (
+        <Alert variant="info">
+          Ujian sudah dikerjakan {exam.attempt_count} mahasiswa. Info, kelas, dan soal ujian dikunci agar jawaban dan
+          nilai tetap utuh.
+        </Alert>
+      )}
       <Panel className="p-5">
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
           <Info label="Status">
@@ -113,6 +171,9 @@ export default function ExamDetailPage() {
           <Info label="Jadwal">{formatSchedule(exam)}</Info>
           <Info label="Durasi">{exam.duration_minutes} menit</Info>
           <Info label="Sifat">{NATURE_LABELS[exam.nature]}</Info>
+          <Info label="Kunci dan pembahasan">
+            {exam.show_answer_key ? "Ditampilkan setelah jadwal berakhir" : "Tidak ditampilkan"}
+          </Info>
           <Info label="Kelas peserta">
             {exam.classes.length ? (
               exam.classes.map((cls) => cls.name).join(", ")
@@ -129,7 +190,7 @@ export default function ExamDetailPage() {
           )}
         </dl>
       </Panel>
-      <ExamParticipants exam={exam} />
+      <ExamParticipants exam={exam} onExamChange={setExam} />
       <Panel>
         <PanelToolbar>
           <div>
@@ -152,8 +213,8 @@ export default function ExamDetailPage() {
             variant="outline"
             className="ml-auto"
             onClick={() => setDialog("sync")}
-            disabled={!exam.question_set}
-            title={exam.question_set ? undefined : "Paket soal asal sudah dihapus"}
+            disabled={!exam.question_set || locked}
+            title={locked ? LOCKED_TITLE : exam.question_set ? undefined : "Paket soal asal sudah dihapus"}
           >
             <RefreshCw aria-hidden="true" />
             Ambil ulang dari paket soal
@@ -194,6 +255,32 @@ export default function ExamDetailPage() {
         onSaved={saved("Informasi ujian diperbarui.")}
       />
       <DownloadModal open={dialog === "download"} exam={exam} onClose={() => setDialog(null)} />
+      <ConfirmDialog
+        open={dialog === "publish"}
+        title="Terbitkan ujian"
+        tone="primary"
+        description={
+          <div className="space-y-3">
+            <p>
+              Ujian tampil untuk mahasiswa di kelas peserta dan dapat dikerjakan sesuai jadwal. Setelah ada mahasiswa yang
+              mulai mengerjakan, info, kelas, soal, dan pilihan kunci jawaban tidak dapat diubah.
+            </p>
+            <AnswerKeyOption id="publish-answer-key" checked={publishKey} onChange={setPublishKey} />
+          </div>
+        }
+        confirmLabel="Terbitkan"
+        onConfirm={publish}
+        onClose={() => setDialog(null)}
+      />
+      <ConfirmDialog
+        open={dialog === "unpublish"}
+        title="Batalkan terbit"
+        tone="primary"
+        description="Ujian disembunyikan kembali dari mahasiswa."
+        confirmLabel="Batalkan terbit"
+        onConfirm={unpublish}
+        onClose={() => setDialog(null)}
+      />
       <ConfirmDialog
         open={dialog === "sync"}
         title="Ambil ulang soal"

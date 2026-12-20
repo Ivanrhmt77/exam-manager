@@ -1,0 +1,177 @@
+import { useEffect, useState, type FormEvent } from "react"
+import { useParams } from "react-router"
+import { Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { getApiErrorMessage } from "@/lib/api"
+import { useAsync } from "@/lib/useAsync"
+import Alert from "@/shared/Alert"
+import BackLink from "@/shared/BackLink"
+import { ErrorState, LoadingRows } from "@/shared/DataState"
+import FormField from "@/shared/FormField"
+import PageHeader from "@/shared/PageHeader"
+import { Panel } from "@/shared/Table"
+import { useToast } from "@/shared/Toast"
+import { useCourse } from "@/features/lecturer/CourseLayout"
+import { TextArea } from "@/features/questions/QuestionFields"
+import { formatPoints } from "@/features/question-sets/questionSets"
+import { examsApi } from "@/features/exams/api"
+import AnswerCard from "@/features/exams/AnswerCard"
+import { formatGrade, scoreError, toGrade, wibTime, type AnsweredQuestion, type AttemptReview } from "@/features/exams/exams"
+
+function GradeForm({
+  answer,
+  onSave,
+}: {
+  answer: AnsweredQuestion
+  onSave: (score: number, feedback: string | null) => Promise<void>
+}) {
+  const [score, setScore] = useState(answer.score ?? "")
+  const [feedback, setFeedback] = useState(answer.feedback ?? "")
+  const [fieldError, setFieldError] = useState<string | undefined>()
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    setScore(answer.score ?? "")
+    setFeedback(answer.feedback ?? "")
+  }, [answer.score, answer.feedback])
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const found = scoreError(String(score), answer.question.points)
+    setFieldError(found)
+    if (found) return
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave(Number(String(score).replace(",", ".")), feedback.trim() || null)
+    } catch (err) {
+      setError(getApiErrorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-3 border-t border-neutral-100 pt-4">
+      {error && <Alert variant="error">{error}</Alert>}
+      <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <FormField
+          id={`score-${answer.id}`}
+          label={`Nilai (maks. ${formatPoints(answer.question.points)})`}
+          inputMode="decimal"
+          value={String(score)}
+          onChange={(event) => {
+            setScore(event.target.value)
+            setFieldError(undefined)
+          }}
+          error={fieldError}
+          disabled={saving}
+        />
+        <TextArea
+          id={`feedback-${answer.id}`}
+          label="Umpan balik"
+          value={feedback}
+          onChange={setFeedback}
+          disabled={saving}
+        />
+      </div>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={saving}>
+          {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
+          Simpan nilai
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export default function AttemptReviewPage() {
+  const course = useCourse()
+  const { examId = "", attemptId = "" } = useParams()
+  const toast = useToast()
+  const { data, error, loading, reload } = useAsync(() => examsApi.attempt(examId, attemptId), [examId, attemptId])
+  const [review, setReview] = useState<AttemptReview | null>(null)
+  const [onlyPending, setOnlyPending] = useState(false)
+  const back = <BackLink to={`/courses/${course.id}/exams/${examId}`}>Detail ujian</BackLink>
+
+  useEffect(() => {
+    if (data) setReview(data)
+  }, [data])
+
+  if (!review)
+    return (
+      <div className="space-y-5 p-6">
+        {back}
+        <Panel>{error && !loading ? <ErrorState error={error} onRetry={reload} /> : <LoadingRows rows={4} />}</Panel>
+      </div>
+    )
+
+  const pending = review.answers.filter((answer) => answer.status === "needs_review").length
+  const shown = onlyPending ? review.answers.filter((answer) => answer.status === "needs_review") : review.answers
+
+  const save = (answer: AnsweredQuestion) => async (score: number, feedback: string | null) => {
+    setReview(await examsApi.gradeAnswer(examId, attemptId, answer.id, { score, feedback }))
+    toast(`Nilai soal ${answer.question.position} disimpan.`)
+  }
+
+  return (
+    <div className="space-y-5 p-6">
+      {back}
+      <PageHeader
+        title={review.student.name}
+        description={`${review.student.nrp ?? "-"} · Mulai ${wibTime(review.started_at)} · ${
+          review.submitted_at ? `Dikumpulkan ${wibTime(review.submitted_at)}` : `Batas ${wibTime(review.deadline_at)}`
+        }`}
+      />
+      <Panel className="flex flex-wrap items-center gap-8 p-5">
+        <div>
+          <p className="type-label-md text-neutral-500">Nilai</p>
+          <p className="type-headline-md text-neutral-900 tabular-nums">
+            {review.score === null ? "–" : formatGrade(toGrade(review.score, review.total_points))}
+          </p>
+        </div>
+        <div>
+          <p className="type-label-md text-neutral-500">Skor</p>
+          <p className="type-title-lg text-neutral-900 tabular-nums">
+            {review.score === null ? "–" : formatPoints(review.score)} / {formatPoints(review.total_points)}
+          </p>
+        </div>
+        <div>
+          <p className="type-label-md text-neutral-500">Keluar layar ujian</p>
+          <p className="type-title-lg text-neutral-900 tabular-nums">{review.violation_count} kali</p>
+        </div>
+        <label className="ml-auto flex items-center gap-2 type-body-md text-neutral-700">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary-600"
+            checked={onlyPending}
+            onChange={(event) => setOnlyPending(event.target.checked)}
+          />
+          Hanya perlu ditinjau ({pending})
+        </label>
+      </Panel>
+      {!review.submitted_at && (
+        <Alert variant="warning">Mahasiswa masih mengerjakan. Jawaban esai dapat dinilai setelah dikumpulkan.</Alert>
+      )}
+      <div className="space-y-4">
+        {shown.map((answer) => (
+          <AnswerCard
+            key={answer.id}
+            answer={answer}
+            footer={
+              review.submitted_at && answer.question.question_type === "essay" ? (
+                <GradeForm answer={answer} onSave={save(answer)} />
+              ) : undefined
+            }
+          />
+        ))}
+        {shown.length === 0 && (
+          <Panel className="p-5">
+            <p className="type-body-md text-neutral-600">Tidak ada jawaban yang perlu ditinjau.</p>
+          </Panel>
+        )}
+      </div>
+    </div>
+  )
+}

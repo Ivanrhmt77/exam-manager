@@ -1,25 +1,48 @@
 import { Link } from "react-router"
-import { UserRound } from "lucide-react"
+import { CalendarClock } from "lucide-react"
 import { useCurrentUser } from "@/lib/auth"
+import { useAsync } from "@/lib/useAsync"
+import { useNow } from "@/lib/useNow"
+import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
 import PageHeader from "@/shared/PageHeader"
+import { Panel, PanelToolbar } from "@/shared/Table"
+import { studentApi } from "@/features/student/api"
+import StudentExamTable from "@/features/student/StudentExamTable"
+import { examPhase, sortByPhase } from "@/features/student/studentExams"
 
 export default function StudentDashboardPage() {
   const user = useCurrentUser()
+  const now = useNow()
+  const { data, error, loading, reload } = useAsync(() => studentApi.exams(), [])
+  const exams = sortByPhase((data ?? []).filter((exam) => examPhase(exam, now) !== "closed"), now)
 
   return (
     <div className="space-y-5 p-6">
-      <PageHeader title={`Selamat datang, ${user.name}`} description="Ringkasan akun mahasiswa Anda." />
-      <div className="rounded-xl border border-neutral-200 bg-white p-5">
-        <p className="type-body-md text-neutral-600">
-          Fitur ujian online belum tersedia pada versi ini. Anda dapat melihat data akun dan mengganti password
-          melalui halaman profil.
-        </p>
-        <Link
-          to="/student/profile"
-          className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 px-4 type-label-lg text-neutral-700 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
-        >
-          <UserRound className="size-4" aria-hidden="true" />
-          Buka profil
+      <PageHeader title={`Selamat datang, ${user.name}`} description="Ujian yang sedang berlangsung dan akan datang." />
+      <Panel>
+        <PanelToolbar>
+          <h2 className="type-title-md text-neutral-900">Ujian berlangsung dan akan datang</h2>
+        </PanelToolbar>
+        {loading && !data ? (
+          <LoadingRows rows={3} />
+        ) : error ? (
+          <ErrorState error={error} onRetry={reload} />
+        ) : exams.length === 0 ? (
+          <EmptyState
+            icon={CalendarClock}
+            title="Tidak ada ujian berlangsung atau akan datang"
+            description="Ujian yang diterbitkan dosen untuk kelas Anda tampil di sini."
+          />
+        ) : (
+          <StudentExamTable exams={exams} now={now} />
+        )}
+      </Panel>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/student/classes" className="type-label-lg text-primary-700 hover:underline">
+          Lihat kelas saya
+        </Link>
+        <Link to="/student/exams" className="type-label-lg text-primary-700 hover:underline">
+          Lihat semua ujian
         </Link>
       </div>
     </div>

@@ -3,6 +3,11 @@ import {
   documentFilename,
   examClassGroups,
   examStatus,
+  formatGrade,
+  gradeRecap,
+  scoreError,
+  toGrade,
+  type ExamParticipant,
   formFromExam,
   formToInput,
   formatSchedule,
@@ -28,6 +33,10 @@ const exam = (overrides: Partial<Exam> = {}): Exam => ({
   question_count: 0,
   total_points: "0",
   classes: [],
+  status: "draft",
+  results_published_at: null,
+  show_answer_key: false,
+  attempt_count: 0,
   created_at: "",
   updated_at: "",
   course: { id: "c1", code: "IF-101", name: "Basis Data", study_program: null, department: null },
@@ -47,6 +56,7 @@ const form = (overrides: Partial<ExamFormValues> = {}): ExamFormValues => ({
   end_time: "09:40",
   duration_minutes: "90",
   instructions: "",
+  show_answer_key: false,
   class_ids: ["k1"],
   ...overrides,
 })
@@ -91,6 +101,7 @@ describe("exam form", () => {
       ends_at: "2026-10-12T09:40:00+07:00",
       duration_minutes: 90,
       instructions: null,
+      show_answer_key: false,
       class_ids: ["k1"],
     })
     expect(formToInput(form({ date: "" }))).toMatchObject({ starts_at: null, ends_at: null })
@@ -122,9 +133,10 @@ describe("examClassGroups", () => {
 
 
 describe("examStatus", () => {
-  it("derives the status from the schedule", () => {
-    const schedule = { starts_at: "2026-10-12T01:00:00Z", ends_at: "2026-10-12T02:40:00Z" }
-    expect(examStatus({ starts_at: null, ends_at: null }, new Date())).toBe("unscheduled")
+  it("is ongoing only when published and inside the schedule", () => {
+    const schedule = { status: "published" as const, starts_at: "2026-10-12T01:00:00Z", ends_at: "2026-10-12T02:40:00Z" }
+    expect(examStatus({ ...schedule, starts_at: null, ends_at: null }, new Date())).toBe("draft")
+    expect(examStatus({ ...schedule, status: "draft" }, new Date("2026-10-12T01:30:00Z"))).toBe("draft")
     expect(examStatus(schedule, new Date("2026-10-12T00:59:00Z"))).toBe("scheduled")
     expect(examStatus(schedule, new Date("2026-10-12T01:00:00Z"))).toBe("ongoing")
     expect(examStatus(schedule, new Date("2026-10-12T02:40:00Z"))).toBe("finished")
@@ -138,5 +150,52 @@ describe("documentFilename", () => {
     expect(documentFilename(exam({ exam_type: "other", title: "Ujian Praktikum" }), "questions", "pdf")).toBe(
       "Ujian Praktikum - Basis Data.pdf",
     )
+  })
+})
+
+
+describe("grades", () => {
+  const participant = (overrides: Partial<ExamParticipant>): ExamParticipant => ({
+    id: "s",
+    name: "Ani",
+    nrp: null,
+    class_id: "k",
+    class_name: "A",
+    attempt_id: null,
+    state: "not_started",
+    started_at: null,
+    submitted_at: null,
+    violation_count: 0,
+    score: null,
+    pending_review: 0,
+    ...overrides,
+  })
+
+  it("converts scores to a 0-100 grade", () => {
+    expect(toGrade("55.50", "100.00")).toBe(55.5)
+    expect(toGrade("15", "20")).toBe(75)
+    expect(formatGrade(55.5)).toBe("55,5")
+  })
+
+  it("summarises only fully graded submissions", () => {
+    const recap = gradeRecap(
+      [
+        participant({ state: "submitted", score: "80" }),
+        participant({ state: "submitted", score: "40" }),
+        participant({ state: "submitted", score: "10", pending_review: 2 }),
+        participant({ state: "in_progress" }),
+        participant({}),
+      ],
+      "100",
+    )
+    expect(recap).toEqual({ submitted: 3, inProgress: 1, pending: 2, average: 60, lowest: 40, highest: 80 })
+    expect(gradeRecap([], "100").average).toBeNull()
+  })
+
+  it("validates a manual score against the question points", () => {
+    expect(scoreError("7,5", "10")).toBeUndefined()
+    expect(scoreError("", "10")).toBe("Isi nilai.")
+    expect(scoreError("11", "10")).toBe("Nilai 0–10.")
+    expect(scoreError("1.234", "10")).toBe("Maksimal dua angka desimal.")
   })
 })
