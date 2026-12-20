@@ -192,8 +192,8 @@ sequenceDiagram
     participant T as Task latar
     participant L as LLM
     participant D as DB
-    U->>A: POST /courses/{id}/generations (topik, tipe, kesulitan, jumlah, instruksi)
-    A->>A: Validasi (jumlah 1-20, topik milik dosen pada mata kuliah, ada chunk)
+    U->>A: POST /courses/{id}/generations (satu topik, tipe, kesulitan, jumlah, Bloom?)
+    A->>A: Validasi (jumlah 1-10, topik milik dosen pada mata kuliah, ada chunk)
     A->>D: INSERT question_generations status=pending, params
     A-->>U: 202 id
     A->>T: add_task jalankan generasi
@@ -204,8 +204,8 @@ sequenceDiagram
         T->>L: Prompt + konteks
         L-->>T: JSON soal
         T->>T: Parse dan validasi per tipe
+        T->>D: INSERT generated_questions (pending), context, raw_output; COMMIT
     end
-    T->>D: INSERT generated_questions (pending)
     T->>D: status=completed (atau failed + error_message)
     loop polling
         U->>A: GET /generations/{id}
@@ -213,14 +213,16 @@ sequenceDiagram
     end
 ```
 
-Jika tidak ada chunk pada topik terpilih, permintaan ditolak 422 sebelum membuat generasi. Kandidat yang gagal validasi dibuang; jumlah kurang dari diminta tetap `completed` dengan catatan. Kandidat yang lolos tetapi melanggar pemeriksaan tambahan (SYSTEM_ARCHITECTURE §9.2) disimpan dengan peringatan untuk layar review.
+Jika tidak ada chunk pada topik terpilih, permintaan ditolak 422 sebelum membuat generasi. Kandidat yang gagal validasi dibuang; jumlah kurang dari diminta tetap `completed` dengan catatan (jumlah dibuat, alasan pembuangan, catatan model). Kandidat disimpan per batch, sehingga layar review menampilkannya bertahap selama status `processing`. Bila panggilan LLM tetap gagal setelah retry, batch berikutnya tidak dijalankan: generasi `completed` dengan catatan bila sudah ada kandidat, selain itu `failed`. Generasi `pending`/`processing` saat server restart menjadi `failed` (D-43). Agar soal bervariasi, setiap batch menyertakan daftar soal yang sudah ada (batch sebelumnya, bank soal, dan kandidat generasi lain pada topik yang sama) di prompt, dan kandidat yang mirip ≥ 85 % dengan salah satunya dibuang (D-44). Kandidat yang lolos tetapi melanggar pemeriksaan tambahan (SYSTEM_ARCHITECTURE §9.2) disimpan dengan peringatan untuk layar review.
+
+Riwayat generasi dapat dihapus dari tabel riwayat atau layar review setelah modal konfirmasi (D-45): `DELETE /generations/{id}` menghapus generasi beserta kandidatnya; generasi yang masih berjalan ditolak 409; soal yang sudah diterima tetap ada di bank soal.
 
 ## 9. Retrieval RAG
 
 ```mermaid
 flowchart TD
-    A["Input: topic_ids, material_ids?, question_count"] --> B["k = 5 chunk per batch 5 soal (D-32)"]
-    B --> D["Chunk dari segmen topik terpilih ORDER BY used_count, last_used_at NULLS FIRST, random LIMIT k"]
+    A["Input: topic_id, question_count (D-45)"] --> B["k = 5 chunk per batch 5 soal (D-32)"]
+    B --> D["Chunk dari segmen topik efektif terpilih ORDER BY used_count, last_used_at NULLS FIRST, random LIMIT k"]
     D --> I["Konteks: daftar chunk bernomor"]
     I --> J["Simpan ke question_generations.context"]
 ```
@@ -231,16 +233,17 @@ flowchart TD
 flowchart TD
     A[Dosen buka hasil generasi] --> B[Daftar kandidat pending]
     B --> C{Aksi per kandidat}
-    C -->|Edit| D["PATCH: ubah teks, opsi, kunci, pembahasan"]
+    C -->|Edit| D["PUT: ubah teks, opsi, kunci, pembahasan, rubrik"]
     D --> E{Validasi tipe}
     E -->|gagal| F[422]
     E -->|lolos| B
     C -->|Tolak| G["review_status=rejected"]
     C -->|Terima| H[Alur 11]
-    C -->|"Terima semua yang valid"| H
+    C -->|"Terima semua"| H
+    C -->|"Tolak semua"| G
 ```
 
-Kandidat hanya dapat berubah status dari `pending`; kandidat `accepted` tidak dapat diedit dari layar ini (edit lewat bank soal).
+Kandidat hanya dapat berubah status dari `pending` (selain itu 409); kandidat `accepted` tidak dapat diedit dari layar ini (edit lewat bank soal). Edit divalidasi dengan aturan bank soal (M6) dan menandai `is_edited` bila isinya berubah. Peringatan (SYSTEM_ARCHITECTURE §9.2) dihitung ulang setiap kali hasil generasi dibuka. **Terima semua** dan **Tolak semua** memproses semua kandidat `pending` dalam satu transaksi (D-44).
 
 ## 11. Simpan ke bank soal (GEN-5, BANK-1..4)
 
@@ -252,10 +255,10 @@ sequenceDiagram
     U->>A: POST /generated-questions/{id}/accept
     A->>A: Cek akses mata kuliah, kepemilikan, dan status pending
     A->>D: BEGIN
-    A->>D: INSERT questions (course_id, topic_id, source=ai, created_by_user_id)
+    A->>D: INSERT questions (course_id, topic_id, material_id chunk sumber, source=ai, created_by_user_id)
     A->>D: INSERT question_options (hanya multiple_choice, dari generated_questions.options)
     A->>D: UPDATE generated_questions review_status=accepted, question_id
-    A->>D: UPDATE material_chunks used_count+1, last_used_at=now() (chunk di context)
+    A->>D: UPDATE material_chunks used_count+1, last_used_at=now() (chunk sumber soal, D-43)
     A->>D: COMMIT
     A-->>U: 200 soal
 ```

@@ -1,0 +1,246 @@
+import json
+import logging
+import time
+from collections import Counter
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy import select, update
+
+from app import llm
+from app.academic.models import Course
+from app.config import settings
+from app.database import SessionLocal
+from app.generation import retrieval
+from app.generation.models import GeneratedQuestion, GenerationStatus, QuestionGeneration
+from app.generation.prompts import PROMPT_VERSION, TEMPERATURE, GenerationOutput, build_prompt
+from app.generation.rules import norm, rejections, similar
+from app.questions.models import Question, QuestionType
+from app.topics.models import Topic
+
+logger = logging.getLogger(__name__)
+
+BATCH_SIZE = 5
+EXISTING_LIMIT = 40
+EXISTING_TEXT_MAX = 200
+DUPLICATE = "mirip soal yang sudah ada"
+LLM_PROVIDER = "gemini"
+RUNNING = (GenerationStatus.PENDING, GenerationStatus.PROCESSING)
+LLM_FAILED = "Layanan AI tidak merespons atau hasilnya tidak valid. Buat generasi baru untuk mencoba lagi."
+NO_CHUNKS = "Topik terpilih tidak lagi memiliki chunk materi."
+UNEXPECTED = "Terjadi kesalahan saat membuat soal. Buat generasi baru untuk mencoba lagi."
+INTERRUPTED = "Terhenti karena server restart. Buat generasi baru untuk mencoba lagi."
+NONE_VALID = "Tidak ada soal yang lolos validasi."
+PARTIAL = "{made} dari {requested} soal dibuat."
+DISCARDED = "{count} kandidat dibuang: {reasons}."
+STOPPED = "Generasi terhenti sebelum selesai: layanan AI tidak merespons."
+MODEL_NOTE = "Catatan AI: {notes}"
+
+
+def batches(count: int) -> list[int]:
+    return [min(BATCH_SIZE, count - start) for start in range(0, count, BATCH_SIZE)]
+
+
+def _options(item, question_type: QuestionType):
+    if question_type != QuestionType.MULTIPLE_CHOICE:
+        return None
+    return [
+        {"position": position, "content": option.content.strip(), "is_correct": option.is_correct}
+        for position, option in enumerate(item.options or [], 1)
+    ]
+
+
+def _answer_key(item, question_type: QuestionType):
+    key = (item.answer_key or "").strip() or None
+    if question_type == QuestionType.MULTIPLE_CHOICE:
+        return None
+    if question_type == QuestionType.TRUE_FALSE and key:
+        return key.lower()
+    return key
+
+
+def _existing_line(text: str, answer_key: str | None, question_type: QuestionType) -> str:
+    text = " ".join(text.split())
+    if len(text) > EXISTING_TEXT_MAX:
+        text = text[:EXISTING_TEXT_MAX].rstrip() + "…"
+    if question_type == QuestionType.SHORT_ANSWER and answer_key:
+        return f"{text} (jawaban: {answer_key})"
+    return text
+
+
+def _existing(db, generation: QuestionGeneration, topic_id: UUID) -> list[tuple[str, str]]:
+    topics = select(Topic.id).where(retrieval.effective_topic() == topic_id)
+    bank = db.execute(
+        select(Question.question_text, Question.answer_key, Question.question_type)
+        .where(
+            Question.course_id == generation.course_id,
+            Question.created_by_user_id == generation.requested_by_user_id,
+            Question.topic_id.in_(topics),
+        )
+        .order_by(Question.created_at.desc())
+        .limit(EXISTING_LIMIT)
+    ).all()
+    candidates = db.execute(
+        select(GeneratedQuestion.question_text, GeneratedQuestion.answer_key, QuestionGeneration.question_type)
+        .join(QuestionGeneration, QuestionGeneration.id == GeneratedQuestion.question_generation_id)
+        .where(
+            QuestionGeneration.course_id == generation.course_id,
+            QuestionGeneration.requested_by_user_id == generation.requested_by_user_id,
+            QuestionGeneration.id != generation.id,
+            GeneratedQuestion.question_id.is_(None),
+            GeneratedQuestion.topic_id.in_(topics),
+        )
+        .order_by(GeneratedQuestion.created_at.desc())
+        .limit(EXISTING_LIMIT)
+    ).all()
+    return [
+        (_existing_line(text, key, QuestionType(kind)), norm(text))
+        for text, key, kind in [*bank, *candidates]
+    ]
+
+
+def _summary(made: int, requested: int, discarded: Counter, stopped: bool, notes: list[str]) -> str | None:
+    parts = []
+    if made < requested:
+        parts.append(PARTIAL.format(made=made, requested=requested) if made else NONE_VALID)
+    if discarded:
+        reasons = ", ".join(f"{reason} ({count})" for reason, count in discarded.most_common())
+        parts.append(DISCARDED.format(count=sum(discarded.values()), reasons=reasons))
+    if stopped:
+        parts.append(STOPPED)
+    if notes and made < requested:
+        parts.append(MODEL_NOTE.format(notes=" ".join(notes)))
+    return " ".join(parts) or None
+
+
+def run_generation(generation_id: UUID) -> None:
+    db = SessionLocal()
+    started = time.monotonic()
+    try:
+        generation = db.get(QuestionGeneration, generation_id)
+        if generation is None or generation.status != GenerationStatus.PENDING:
+            return
+        generation.status = GenerationStatus.PROCESSING
+        generation.started_at = datetime.now(timezone.utc)
+        generation.llm_provider = LLM_PROVIDER
+        generation.llm_model = settings.LLM_MODEL or None
+        generation.prompt_version = PROMPT_VERSION
+        db.commit()
+
+        topic_id = UUID(generation.params["topic_ids"][0])
+        topic = db.get(Topic, topic_id)
+        course = db.get(Course, generation.course_id)
+        question_type = QuestionType(generation.question_type)
+        context, raw, notes = [], [], []
+        used: set[UUID] = set()
+        earlier = _existing(db, generation, topic_id)
+        made_now: list[tuple[str, str]] = []
+        discarded = Counter()
+        made = 0
+        stopped = False
+        for batch, count in enumerate(batches(generation.question_count)):
+            chunks = retrieval.select_chunks(db, topic_id, used) if topic else []
+            if not chunks:
+                break
+            used |= {chunk["chunk_id"] for chunk in chunks}
+            prompt = build_prompt(
+                course=course.name,
+                topic=topic.name,
+                question_type=question_type,
+                difficulty=generation.difficulty,
+                bloom_level=generation.bloom_level,
+                count=count,
+                chunks=chunks,
+                existing=[line for line, _ in [*reversed(made_now), *earlier]][:EXISTING_LIMIT],
+            )
+            try:
+                output = llm.generate_json(prompt, GenerationOutput, temperature=TEMPERATURE)
+            except llm.LLMError as exc:
+                logger.warning("generation %s batch %d failed: %s", generation_id, batch + 1, exc)
+                stopped = True
+                break
+            context += [
+                {"chunk_id": str(chunk["chunk_id"]), "position": position, "batch": batch + 1}
+                for position, chunk in enumerate(chunks, 1)
+            ]
+            raw.append(output.model_dump())
+            if output.notes:
+                notes.append(output.notes.strip())
+            for item in output.questions[:count]:
+                errors = rejections(item, question_type, len(chunks))
+                text = norm(item.question_text)
+                if not errors and any(similar(text, other) for _, other in [*made_now, *earlier]):
+                    errors = [DUPLICATE]
+                if errors:
+                    discarded.update(errors)
+                    continue
+                made_now.append((_existing_line(item.question_text, item.answer_key, question_type), text))
+                made += 1
+                source = chunks[item.source_chunk - 1]
+                db.add(
+                    GeneratedQuestion(
+                        question_generation_id=generation.id,
+                        topic_id=topic_id,
+                        position=made,
+                        question_text=item.question_text.strip(),
+                        options=_options(item, question_type),
+                        answer_key=_answer_key(item, question_type),
+                        explanation=item.explanation.strip() or None,
+                        rubric=(item.rubric or "").strip() or None if question_type == QuestionType.ESSAY else None,
+                        source_quote=item.source_quote.strip() or None,
+                        source_chunk_id=source["chunk_id"],
+                    )
+                )
+            generation.context = context
+            generation.raw_output = json.dumps(raw, ensure_ascii=False)
+            db.commit()
+
+        if made == 0:
+            generation.status = GenerationStatus.FAILED
+            if stopped:
+                generation.error_message = LLM_FAILED
+            elif not context:
+                generation.error_message = NO_CHUNKS
+            else:
+                generation.error_message = _summary(made, generation.question_count, discarded, False, notes)
+        else:
+            generation.status = GenerationStatus.COMPLETED
+            generation.error_message = _summary(made, generation.question_count, discarded, stopped, notes)
+        generation.completed_at = datetime.now(timezone.utc)
+        db.commit()
+        logger.info(
+            "generation %s %s in %.1fs (%d/%d questions)",
+            generation_id,
+            generation.status.value,
+            time.monotonic() - started,
+            made,
+            generation.question_count,
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("generation %s failed", generation_id)
+        generation = db.get(QuestionGeneration, generation_id)
+        if generation is not None:
+            generation.status = GenerationStatus.FAILED
+            generation.error_message = UNEXPECTED
+            generation.completed_at = datetime.now(timezone.utc)
+            db.commit()
+    finally:
+        db.close()
+
+
+def fail_interrupted() -> None:
+    db = SessionLocal()
+    try:
+        db.execute(
+            update(QuestionGeneration)
+            .where(QuestionGeneration.status.in_(RUNNING))
+            .values(
+                status=GenerationStatus.FAILED,
+                error_message=INTERRUPTED,
+                completed_at=datetime.now(timezone.utc),
+            )
+        )
+        db.commit()
+    finally:
+        db.close()

@@ -52,6 +52,9 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-40 | Gabung topik mencatat riwayat: topik asal disembunyikan (`topics.merged_into_topic_id`), bukan dihapus; Pisahkan mengembalikan topik yang pernah digabung (menggantikan pisah per materi) |
 | D-41 | Hapus materi massal lewat mode Pilih di halaman Materi; pesan sukses pemrosesan hanya tampil sekali setelah pemrosesan yang diamati di halaman selesai |
 | D-42 | Periode akademik berjalan otomatis menurut tanggal mulai bawaan; admin dapat menjadwalkan tanggal mulai lain per periode; periode tampil di topbar semua role; status kelas dihitung dari periode, kolom `classes.status` dihapus; halaman Ringkasan mata kuliah dan jumlah kelas aktif di kartu mata kuliah |
+| D-43 | Implementasi M7: prompt `gen-C-v3` tanpa kalibrasi baru; batch 5 soal dengan set chunk sendiri; kandidat disimpan per batch; peringatan dihitung saat dibaca; `used_count` hanya pada chunk sumber soal yang diterima; edit kandidat `PUT`; Terima semua |
+| D-44 | Variasi soal: prompt `gen-C-v4` memuat daftar soal yang sudah ada (bank soal, kandidat generasi lain, batch sebelumnya) dan kandidat yang mirip ≥ 85 % dibuang; instruksi tambahan dihapus dari form (generasi berbasis pilihan); Tolak semua |
+| D-45 | Satu generasi = satu topik, tanpa pilihan materi, jumlah 1–10 soal; riwayat generasi dapat dihapus (kandidat ikut terhapus, soal yang sudah diterima tetap di bank soal); tombol kembali ke atas di layar review |
 
 ## 2. Keputusan
 
@@ -457,6 +460,45 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alternatif:** status manual per kelas (sebelumnya); mode Otomatis/Manual dengan periode dipaku admin (ditolak pengguna: periode berhenti berjalan); daftar periode dengan modal per periode (dinilai pengguna terlalu ribet); garis waktu visual.
 - **Konsekuensi:** Status kelas lama yang diisi manual hilang saat migration. Mengubah tanggal mulai langsung mengubah status semua kelas bila periode sekarang berubah. Penugasan ujian ke kelas aktif (bila nanti dikerjakan) memakai aturan yang sama.
 
+### D-43 — Implementasi generasi soal dan review (M7)
+
+- **Keputusan (2026-12-20, implementasi M7):**
+  1. **Prompt `gen-C-v3` dipakai apa adanya.** Teks prompt di `generation/prompts.py` identik dengan sel prompt notebook 03 untuk keempat tipe dan tiga tingkat kesulitan (diuji). Tambahan aplikasi: beberapa topik ditulis berderet di tugas, level Bloom pilihan dosen menggantikan saran Bloom per kesulitan, dan instruksi tambahan dosen menjadi bagian tersendiri sebelum konteks. Kalibrasi tingkat kesulitan (D-32 butir 9) **belum** dilakukan karena perlu run LLM nyata dan penilaian dosen; bila dikerjakan, versinya naik menjadi `gen-C-v4`.
+  2. **Batch dan retrieval.** Permintaan dibagi per 5 soal; tiap batch memilih `k` = 5 chunk sendiri. `k` dibagi merata antartopik dan urutan topik digeser per batch agar topik lain mendapat sisa jatah. Chunk yang sudah dipakai batch sebelumnya dalam generasi yang sama diletakkan paling belakang (dipakai ulang hanya bila chunk topik habis). `context` mencatat `batch` selain `chunk_id` dan `position`; `raw_output` berisi larik JSON keluaran tiap batch.
+  3. **Kandidat disimpan per batch** (commit per batch), sehingga dosen dapat mulai mereview sebelum generasi selesai. Bila panggilan LLM gagal setelah retry, batch berikutnya tidak dijalankan; kandidat yang sudah ada tetap tersimpan dan generasi `completed` dengan catatan, atau `failed` bila belum ada kandidat.
+  4. **Peringatan dihitung saat dibaca** (`GET /generations/{id}`), bukan disimpan di kolom: hasilnya selalu sesuai isi setelah diedit, dan skema tidak bertambah. Kemiripan dihitung antarkandidat yang tidak ditolak; kutipan dicocokkan dengan seluruh chunk `context` yang masih ada.
+  5. **`used_count` hanya pada chunk sumber** (`source_chunk_id`) soal yang diterima, +1 per soal (menggantikan rumusan "semua chunk di `context`" pada DATABASE_DESIGN §12.3 dan memperjelas A-14). Chunk yang ikut di prompt tetapi tidak menjadi sumber soal tetap diprioritaskan pada generasi berikutnya.
+  6. **Edit kandidat `PUT /generated-questions/{id}`** dengan isi lengkap (teks, opsi, kunci, pembahasan, rubrik), divalidasi dengan aturan bank soal yang sama (D-31/M6); `is_edited` hanya menjadi `true` bila isinya berubah. Tipe, kesulitan, Bloom, dan topik mengikuti generasi dan tidak diedit di layar review.
+  7. **Terima semua** (`POST /generations/{id}/accept-all`, GEN-7) menerima semua kandidat yang belum direview; semua kandidat sudah lolos validasi saat dibuat atau diedit, dan modal konfirmasi menyebut jumlah kandidat yang berperingatan.
+  8. Soal diterima: `topic_id` = topik generasi tempat chunk sumber dipilih, `material_id` = materi chunk sumber, `bloom_level` = pilihan generasi (label Bloom dari model tidak dipercaya, D-32).
+  9. Hapus/proses ulang/atur ulang materi ditolak 409 selama generasi `pending`/`processing` milik dosen memakai topik efektif dari materi itu. UI menampilkan pesan 409 tersebut (tombol tidak dinonaktifkan lebih dahulu).
+- **Alasan:** Mengikuti konfigurasi PoC-2 yang sudah diuji tanpa mengubah prompt tanpa evaluasi; menyimpan kemajuan parsial agar panggilan LLM yang lambat tidak membuat dosen menunggu semua batch; menghindari kolom turunan yang bisa basi.
+- **Alternatif:** kalibrasi prompt langsung di M7 tanpa uji (ditolak: tidak terukur); simpan kandidat sekaligus di akhir; kolom `warnings` JSONB; `used_count` untuk semua chunk konteks; Terima semua hanya untuk kandidat tanpa peringatan.
+- **Konsekuensi:** `GET /generations/{id}` sedikit lebih berat (pemeriksaan kutipan dan kemiripan per permintaan, paling banyak 20 kandidat). Kalibrasi kesulitan dan pencocokan ES1–ES9 tetap menjadi tugas terbuka sebelum evaluasi M9.
+
+### D-44 — Variasi soal antarbatch dan antargenerasi; tanpa instruksi tambahan; Tolak semua
+
+- **Keputusan (2026-12-20, permintaan pengguna setelah uji M7):**
+  1. **Prompt `gen-C-v4`** = `gen-C-v3` + bagian **SOAL YANG SUDAH ADA** sebelum konteks, berisi paling banyak 40 soal (masing-masing ≤ 200 karakter; isian singkat disertai jawabannya): soal batch sebelumnya dalam generasi yang sama, soal bank soal milik dosen, dan kandidat generasi lain yang belum masuk bank, semuanya pada topik efektif yang dipilih. Model diminta tidak menanyakan hal yang sama walaupun kalimatnya berbeda. Tanpa soal yang sudah ada, teks prompt tetap identik dengan `gen-C-v3`. Kalibrasi kesulitan (D-32 butir 9) kelak menjadi `gen-C-v5`.
+  2. **Kandidat yang mirip dibuang** (bukan hanya diberi peringatan seperti D-32 butir 8): teks soal yang mirip ≥ 85 % (`difflib.SequenceMatcher` pada teks ternormalisasi) dengan soal yang sudah ada atau kandidat lain dalam generasi yang sama ditolak dengan alasan "mirip soal yang sudah ada" di catatan generasi. Peringatan kemiripan di layar review tetap ada untuk kandidat yang menjadi mirip setelah diedit.
+  3. **Instruksi tambahan dihapus** dari form, API, `params`, dan prompt (GEN-1): generasi sepenuhnya berbasis pilihan (topik, materi, tipe, kesulitan, jumlah, Bloom).
+  4. **Tolak semua** (`POST /generations/{id}/reject-all` → `{rejected}`) melengkapi Terima semua, dengan modal konfirmasi.
+- **Alasan:** Uji 20 soal isian singkat menunjukkan soal tiap batch mirip dengan batch berikutnya: setiap batch dikirim tanpa mengetahui soal sebelumnya, dan topik dengan sedikit chunk memakai chunk yang sama di batch berikutnya. Instruksi bebas sulit dikendalikan dan tidak dibutuhkan pengguna.
+- **Alternatif:** hanya memperingatkan kemiripan (D-32); memperbesar `k` atau memaksa chunk berbeda (tidak mungkin bila chunk topik sedikit); mengirim semua soal yang ada tanpa batas (prompt membengkak).
+- **Konsekuensi:** prompt bertambah paling banyak ± 2.000 token; jumlah soal yang dibuat dapat kurang dari diminta bila topik sudah "habis" (tercatat di catatan generasi). Hasil `gen-C-v4` belum diukur ulang dengan notebook; dampak pada mutu soal perlu dicek saat evaluasi M9. Menggantikan butir 1 (nama versi) dan melengkapi butir 7 D-43.
+
+### D-45 — Satu topik per generasi, tanpa pilihan materi, maks. 10 soal; hapus riwayat generasi
+
+- **Keputusan (2026-12-20, permintaan pengguna):**
+  1. **Satu topik** per generasi: `POST /courses/{id}/generations` menerima `topic_id` (bukan `topic_ids`). Topik harus milik dosen pada mata kuliah itu, aktif, dan punya chunk (422). Retrieval mengambil `k` = 5 chunk dari topik efektif tersebut (D-40) tanpa pembagian `k` antartopik. `params` tetap `{"topic_ids": [id]}` berisi tepat satu id agar baris lama tetap terbaca.
+  2. **Pilihan materi dihapus** dari form, API, dan retrieval: semua materi pada topik terpilih dipakai.
+  3. **Jumlah soal 1–10** di API dan form. CHECK `question_count BETWEEN 1 AND 20` di database tidak diubah (tanpa migration) agar riwayat lama tetap sah.
+  4. **Hapus riwayat generasi**: `DELETE /generations/{id}` → 204, hanya oleh pemilik; generasi `pending`/`processing` → 409. Kandidat ikut terhapus (CASCADE); soal yang sudah diterima tetap di bank soal karena `questions` tidak bergantung pada `generated_questions`. Tombol hapus ada di tabel riwayat dan layar review, dengan modal konfirmasi.
+  5. **Tombol kembali ke atas** (ikon panah, kanan bawah) muncul di layar review setelah halaman digulir lebih dari 400 px.
+- **Alasan:** satu topik membuat konteks dan daftar soal yang sudah ada (D-44) lebih terarah dan form lebih sederhana; filter materi jarang berguna karena topik sudah mengelompokkan materi. Batas 10 menjaga waktu tunggu dan variasi soal per topik. Riwayat percobaan yang tidak berguna perlu dapat dibersihkan.
+- **Alternatif:** tetap banyak topik dengan pembagian `k` (D-43); mengubah CHECK menjadi 1–10 lewat migration (riwayat lama 11–20 soal menjadi tidak sah); soft delete riwayat (bertentangan dengan aturan hard delete).
+- **Konsekuensi:** riwayat yang dihapus hilang dari data evaluasi (waktu respons, jumlah diterima/ditolak, keluaran mentah LLM); peringatan ini ditulis di modal konfirmasi. Menggantikan bagian D-43 tentang beberapa topik di satu prompt dan filter materi, serta batas 1–20 di GEN-1.
+
 ## 3. Asumsi yang belum dikonfirmasi
 
 Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cukup mengubah entri ini dan dokumen yang disebut.
@@ -467,7 +509,7 @@ Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cu
 | A-02 | **Dikonfirmasi (D-26):** provider LLM Google Gemini (ada API embedding, JSON terstruktur, free tier) | Ganti isi `llm.py`, variabel env; periksa A-04 | D-10, SYSTEM_ARCHITECTURE |
 | A-03 | Nama model LLM dan embedding hanya di environment, tidak ditulis di dokumen | — | — |
 | A-04 | **Tidak berlaku (D-33):** sistem tanpa embedding. Hasil PoC-2: dimensi 768, `gemini-embedding-001` | — | — |
-| A-06 | Satu permintaan generasi = satu tipe + satu kesulitan; 1–20 soal | Pindahkan tipe/kesulitan ke `generated_questions`; ubah CHECK | DATABASE_DESIGN §5.10 |
+| A-06 | Satu permintaan generasi = satu topik + satu tipe + satu kesulitan; 1–10 soal (D-45; CHECK DB tetap 1–20) | Pindahkan tipe/kesulitan ke `generated_questions`; ubah CHECK | DATABASE_DESIGN §5.10 |
 | A-07 | Masa berlaku token 8 jam cukup | Ubah `JWT_EXPIRE_MINUTES` | D-05 |
 | A-08 | Hanya dokumen berbasis teks; tanpa OCR dan tabel kompleks. Gambar dideskripsikan LLM (D-32) | Tambah OCR sebagai fitur baru | FEATURE_SCOPE §4 |
 | A-09 | Batas unggah 20 MB per file | Ubah konfigurasi | FEATURE_SCOPE |
@@ -475,7 +517,7 @@ Asumsi ini dipilih dengan prinsip "paling sederhana yang masuk akal". Koreksi cu
 | A-11 | Satu proses uvicorn cukup untuk demo/sidang | Naik ke poller DB (D-06) | SYSTEM_ARCHITECTURE |
 | A-12 | Demo dijalankan di satu mesin dengan Docker Compose, tanpa HTTPS | Tambahkan reverse proxy/TLS | D-20 |
 | A-13 | **Digantikan oleh D-32:** chunk 350 token, overlap kalimat utuh ≤ 50 token (D-29), tidak melewati batas segmen | Ubah parameter | SYSTEM_ARCHITECTURE |
-| A-14 | `used_count` bertambah per soal yang diterima (bukan per generasi) | Ubah sekali per generasi | DATABASE_DESIGN §12.3 |
+| A-14 | `used_count` bertambah per soal yang diterima (bukan per generasi), hanya pada chunk sumbernya (D-43) | Ubah sekali per generasi | DATABASE_DESIGN §12.3 |
 | A-15 | Akun admin dibuat lewat seed/skrip, bukan API | Tambah endpoint terbatas | FEATURE_SCOPE §1.1 |
 | A-16 | **Digantikan oleh D-27:** dokumen materi berbahasa Indonesia (dan istilah Inggris teknis); prompt berbahasa Indonesia | Sesuaikan prompt | SYSTEM_ARCHITECTURE |
 

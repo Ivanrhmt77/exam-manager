@@ -1,9 +1,15 @@
+import type { ReactNode } from "react"
+import { CheckCircle2 } from "lucide-react"
+import { cn } from "@/lib/utils"
 import Badge from "@/shared/Badge"
 import {
   DIFFICULTY_LABELS,
   QUESTION_TYPE_LABELS,
   QUESTION_TYPE_TONES,
+  optionLetter,
+  trueFalseLabel,
   type Question,
+  type QuestionType,
   type SourceLabel,
 } from "@/features/questions/questions"
 
@@ -24,5 +30,56 @@ export function SourceName({ label }: { label: SourceLabel | null }) {
       <span>{label.name}</span>
       {label.note && <Badge tone="warning">{label.note}</Badge>}
     </span>
+  )
+}
+
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="type-label-md text-neutral-500">{title}</h2>
+      <div className="mt-1.5 type-body-md whitespace-pre-line text-neutral-900">{children}</div>
+    </section>
+  )
+}
+
+type AnswerContent = {
+  question_type: QuestionType
+  options: { content: string; is_correct: boolean }[]
+  answer_key: string | null
+  rubric: string | null
+}
+
+export function Answer({ question }: { question: AnswerContent }) {
+  if (question.question_type === "multiple_choice") {
+    return (
+      <ol className="space-y-2">
+        {question.options.map((option, index) => (
+          <li
+            key={index}
+            className={cn(
+              "flex items-start gap-3 rounded-lg border px-3 py-2",
+              option.is_correct ? "border-success-200 bg-success-50" : "border-neutral-200",
+            )}
+          >
+            <span className="type-label-lg text-neutral-500">{optionLetter(index)}.</span>
+            <span className="min-w-0 flex-1 type-body-md whitespace-pre-line text-neutral-900">{option.content}</span>
+            {option.is_correct && (
+              <span className="inline-flex items-center gap-1 type-label-md text-success-700">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                Kunci
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    )
+  }
+  if (question.question_type === "true_false") return <Section title="Kunci jawaban">{trueFalseLabel(question.answer_key)}</Section>
+  if (question.question_type === "short_answer") return <Section title="Kunci jawaban">{question.answer_key}</Section>
+  return (
+    <>
+      <Section title="Jawaban model">{question.answer_key ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
+      <Section title="Rubrik penilaian">{question.rubric ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
+    </>
   )
 }

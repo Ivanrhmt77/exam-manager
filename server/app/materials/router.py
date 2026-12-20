@@ -21,6 +21,8 @@ from app.academic.models import Course, UserCourse
 from app.config import settings
 from app.database import get_db
 from app.deps import assigned_to, require_course_access, require_lecturer
+from app.generation.models import QuestionGeneration
+from app.generation.run import RUNNING
 from app.materials.models import FileType, Material, MaterialChunk, MaterialSegment, MaterialStatus
 from app.materials.pipeline import PROCESSING, process_material
 from app.materials.schemas import (
@@ -42,6 +44,7 @@ Parent = aliased(Topic)
 LEGACY_FORMATS = {".ppt", ".doc"}
 MATERIAL_NOT_FOUND = "Material not found"
 MATERIAL_PROCESSING = "Material is still being processed"
+MATERIAL_GENERATING = "A question generation is using topics from this material"
 FILE_NOT_FOUND = "Material file not found"
 PREVIEW_NOT_AVAILABLE = "Preview not available"
 MEDIA_TYPES = {
@@ -105,6 +108,26 @@ def _snapshot_titles(db: Session, material_ids: set[UUID]) -> None:
 def _ensure_idle(material: Material) -> None:
     if material.status in PROCESSING:
         raise HTTPException(status.HTTP_409_CONFLICT, MATERIAL_PROCESSING)
+
+
+def _ensure_not_generating(db: Session, user: User, material_ids: set[UUID]) -> None:
+    running = db.scalars(
+        select(QuestionGeneration.params).where(
+            QuestionGeneration.requested_by_user_id == user.id,
+            QuestionGeneration.status.in_(RUNNING),
+        )
+    ).all()
+    topic_ids = {UUID(topic_id) for params in running for topic_id in params["topic_ids"]}
+    if topic_ids and db.scalar(
+        select(MaterialSegment.id)
+        .join(Topic, Topic.id == MaterialSegment.topic_id)
+        .where(
+            MaterialSegment.material_id.in_(material_ids),
+            func.coalesce(Topic.merged_into_topic_id, Topic.id).in_(topic_ids),
+        )
+        .limit(1)
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, MATERIAL_GENERATING)
 
 
 @router.post(
@@ -270,6 +293,7 @@ def delete_material(
 ):
     material = _get_material(db, user, material_id)
     _ensure_idle(material)
+    _ensure_not_generating(db, user, {material.id})
     course_id = material.course_id
     _snapshot_titles(db, {material.id})
     db.delete(material)
@@ -296,6 +320,7 @@ def bulk_delete_materials(
         raise HTTPException(status.HTTP_404_NOT_FOUND, MATERIAL_NOT_FOUND)
     for material in materials:
         _ensure_idle(material)
+    _ensure_not_generating(db, user, ids)
     _snapshot_titles(db, ids)
     db.execute(delete(Material).where(Material.id.in_(ids)))
     db.commit()
@@ -318,6 +343,7 @@ def reprocess_material(
 ):
     material = _get_material(db, user, material_id)
     _ensure_idle(material)
+    _ensure_not_generating(db, user, {material.id})
     if payload is not None and "manual_topics" in payload.model_fields_set:
         names = payload.manual_topics
         material.manual_topics = _topic_names(names) if names is not None else None

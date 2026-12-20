@@ -79,7 +79,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| GEN-1 | Form parameter: topik (satu/lebih), tipe soal, tingkat kesulitan, jumlah (1–20), Bloom (opsional), instruksi tambahan | Satu tipe + satu kesulitan per permintaan |
+| GEN-1 | Form parameter: satu topik, tipe soal, tingkat kesulitan, jumlah (1–10), Bloom (opsional) | Satu topik + satu tipe + satu kesulitan per permintaan; tanpa pilihan materi (D-45) dan tanpa instruksi bebas (D-44) |
 | GEN-2 | Generasi asinkron dengan status (pending → processing → completed/failed) dan polling | `BackgroundTasks` |
 | GEN-3 | Retrieval konteks RAG berdasarkan topik: chunk dari topik terpilih, yang paling jarang dipakai lebih dahulu | Satu mode `topic`, tanpa embedding (D-33) |
 | GEN-4 | Layar review: edit, terima (→ bank soal), tolak | Human-in-the-loop |
@@ -111,8 +111,8 @@ Mahasiswa hanya: login, ganti password, melihat profil sendiri (AUTH-1..4, PRO-1
 | ADM-9 | Impor dosen, mahasiswa, dan mata kuliah dari file CSV/JSON (baris valid dibuat, baris bermasalah dilaporkan) | M2 |
 | CLS-1 | "Kelas Saya" dosen dan detail kelas, hanya baca | M2 |
 | CLS-2 | Kartu Mata Kuliah Saya menampilkan jumlah kelas aktif dosen; halaman Ringkasan mata kuliah (info mata kuliah + kelas dosen) | D-42 |
-| GEN-6 | Riwayat generasi per mata kuliah (parameter, status, waktu respons, jumlah diterima) | M7 |
-| GEN-7 | "Simpan semua" pada layar review | M7 |
+| GEN-6 | Riwayat generasi per mata kuliah (parameter, status, waktu respons, jumlah diterima); riwayat dapat dihapus | M7 (hapus riwayat D-45) |
+| GEN-7 | "Simpan semua" pada layar review | M7 (tombol "Terima semua" dan "Tolak semua", D-43, D-44) |
 | TOP-3 | Gabung dua topik (materi topik asal menjadi bagian topik tujuan; nama hasil: nama tujuan, nama asal, atau nama baru); topik mencatat topik yang digabung ke dalamnya dan dapat **dipisahkan** kembali | M5, D-39, D-40 |
 | COM-1 | Pagination, loading/empty/error state, toast, konfirmasi hapus | tiap milestone |
 | OPS-1 | Seed data demo (`python -m app.seed`) | sudah ada |

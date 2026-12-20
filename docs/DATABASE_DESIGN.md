@@ -291,13 +291,13 @@ Satu baris = satu permintaan generasi sekaligus jejak eksperimen. Memakai satu t
 | `question_type` | `varchar(20)` | NOT NULL | | `multiple_choice`, `true_false`, `short_answer`, `essay` |
 | `difficulty` | `varchar(10)` | NOT NULL | | `easy`, `medium`, `hard` |
 | `bloom_level` | `varchar(20)` | NULL | | `remember` … `create` (opsional) |
-| `question_count` | `smallint` | NOT NULL | | CHECK 1–20 |
-| `params` | `jsonb` | NOT NULL | | `{"topic_ids":[…], "material_ids":[…] \| null, "extra_instruction": "…" \| null}`; `topic_ids` minimal satu |
-| `context` | `jsonb` | NULL | | `[{"chunk_id":"…","position":1}, …]`, chunk yang benar-benar masuk prompt |
+| `question_count` | `smallint` | NOT NULL | | CHECK 1–20 (API membatasi 1–10 sejak D-45; CHECK dibiarkan untuk riwayat lama) |
+| `params` | `jsonb` | NOT NULL | | `{"topic_ids":[id]}` berisi tepat satu topik (D-45); baris lama dapat memuat `material_ids`, yang diabaikan |
+| `context` | `jsonb` | NULL | | `[{"chunk_id":"…","position":1,"batch":1}, …]`, chunk yang benar-benar masuk prompt per batch 5 soal (D-43) |
 | `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `processing`, `completed`, `failed` |
 | `llm_provider`, `llm_model` | `varchar` | NULL | | Provider dan model yang dipakai |
 | `prompt_version` | `varchar(50)` | NULL | | Versi template prompt (reproduksibilitas) |
-| `raw_output` | `text` | NULL | | Respons mentah LLM (debug dan evaluasi) |
+| `raw_output` | `text` | NULL | | Keluaran LLM per batch (larik JSON hasil parse skema; debug dan evaluasi) |
 | `error_message` | `text` | NULL | | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `started_at`, `completed_at` | `timestamptz` | NULL | | Selisihnya = waktu respons (kebutuhan non-fungsional kinerja) |
@@ -493,7 +493,7 @@ OR (question_type = 'essay')
 3. Soal pilihan ganda: ≥ 2 opsi dan tepat satu `is_correct`.
 4. Akses dosen: **hanya konten miliknya, pada mata kuliah yang ada di `user_courses` miliknya**. Segmen, chunk, kandidat, dan opsi mengikuti pemilik induknya. Admin mengelola data master, tetapi **tidak** mengakses materi/soal (PROJECT_CONTEXT §3).
 5. Mahasiswa hanya mengakses data dirinya sendiri.
-6. Jumlah soal per generasi 1–20; `params.topic_ids` minimal satu dan semuanya milik dosen peminta pada mata kuliah tersebut.
+6. Jumlah soal per generasi 1–10 di API (CHECK DB 1–20); `params.topic_ids` berisi satu topik milik dosen peminta pada mata kuliah tersebut (D-45).
 7. Penghapusan mata kuliah yang masih memiliki materi atau soal ditolak (`RESTRICT` → endpoint memetakan ke HTTP 409).
 
 ---
@@ -526,8 +526,7 @@ SELECT c.*
 FROM material_chunks c
 JOIN material_segments s ON s.id = c.material_segment_id
 JOIN topics t ON t.id = s.topic_id
-WHERE coalesce(t.merged_into_topic_id, t.id) = ANY(:topic_ids)
-  AND (:material_ids IS NULL OR s.material_id = ANY(:material_ids))
+WHERE coalesce(t.merged_into_topic_id, t.id) = :topic_id
 ORDER BY c.used_count ASC, c.last_used_at ASC NULLS FIRST, random()
 LIMIT :k;
 ```
@@ -610,9 +609,9 @@ Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut e
 3. Dosen: **edit** (`is_edited=true`), **tolak** (`review_status='rejected'`), atau **terima**, dalam satu transaksi:
    - `INSERT questions (source='ai', course_id, topic_id, material_id, …)` + `INSERT question_options` dari `generated_questions.options`;
    - `UPDATE generated_questions SET review_status='accepted', question_id=:id, reviewed_at, reviewed_by_user_id`;
-   - `UPDATE material_chunks SET used_count = used_count + 1, last_used_at = now() WHERE id IN (chunk_id dari question_generations.context)`.
+   - `UPDATE material_chunks SET used_count = used_count + 1, last_used_at = now() WHERE id = :source_chunk_id`.
 
-   Catatan: `used_count` bertambah **per soal diterima**, sehingga satu generasi yang menerima 5 soal menambah 5 pada chunk konteksnya. Jika ini dianggap berlebihan, ubah menjadi sekali per generasi (keputusan implementasi, tidak mengubah skema).
+   Catatan: `used_count` bertambah **per soal diterima**, hanya pada chunk sumber soal itu (D-43). Chunk lain yang ikut di prompt tetapi tidak menjadi sumber soal tetap diprioritaskan pada generasi berikutnya.
 
 ### 12.4 Soal manual
 
@@ -650,7 +649,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M5 | `topics`, `material_segments`, `material_chunks`; kolom materi | `material_segments` tanpa `heading` (D-34). Tambah `materials.segmentation_mode` (termasuk nilai `manual`, D-30), `materials.manual_topics`, `materials.warning` (D-34), dan nilai status `segmenting`, `chunking` (D-35). Revisi `5d2f9a7c3e61`; `9e4b1c7a2f08` menjadikan `material_segments.topic_id` NOT NULL ON DELETE CASCADE (D-38); `c3a8e5d1b7f4` menambah `topics.merged_into_topic_id` dan unique nama parsial (D-40) | Mengganti CHECK `ck_materials_status`; materi `ready` dari M4 belum punya segmen dan perlu Proses ulang |
 | Pra-M6 | `academic_period_starts`; `classes` | Tabel jadwal tanggal mulai periode + CHECK term + unique `(academic_year, term)`; hapus `classes.status` dan `ck_classes_status` (D-42). Revisi `b7d4e2f9a1c6` | Nilai status manual hilang; downgrade mengisi `active` |
 | M6 | `questions`, `question_options` | + CHECK, unique parsial `is_correct` (`ux_question_options_correct`); kolom salinan `topic_name_snapshot`, `material_title_snapshot` (D-31). Revisi `e5f1a9c3d7b2` | — |
-| M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id`; `source_quote`, `source_chunk_id` (D-32) | — |
+| M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id` (unique `uq_generated_questions_question_id`); `source_quote`, `source_chunk_id` (D-32); CHECK enum dan `question_count`. Revisi `f3b8d2a6c4e9` | — |
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore. D-33 (2026-12-17) mengganti `pgvector/pgvector:pg16` → `postgres:16` tanpa reset volume: keduanya Debian dengan PostgreSQL 16 yang sama, dan tidak ada database yang memasang ekstensi `vector`.
 

@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from "react"
 import { useNavigate, useParams } from "react-router"
-import { CheckCircle2, Pencil, Trash2 } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAsync } from "@/lib/useAsync"
-import { cn } from "@/lib/utils"
 import BackLink from "@/shared/BackLink"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { ErrorState, LoadingRows } from "@/shared/DataState"
@@ -13,25 +12,13 @@ import { useCourse } from "@/features/lecturer/CourseLayout"
 import { formatDateTime } from "@/features/materials/materials"
 import { questionsApi } from "@/features/questions/api"
 import QuestionFormModal, { useQuestionSources } from "@/features/questions/QuestionFormModal"
-import { QuestionBadges, SourceName } from "@/features/questions/QuestionMeta"
+import { Answer, QuestionBadges, Section, SourceName } from "@/features/questions/QuestionMeta"
 import {
   BLOOM_LABELS,
   SOURCE_LABELS,
   materialLabel,
-  optionLetter,
   topicLabel,
-  trueFalseLabel,
-  type Question,
 } from "@/features/questions/questions"
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="type-label-md text-neutral-500">{title}</h2>
-      <div className="mt-1.5 type-body-md whitespace-pre-line text-neutral-900">{children}</div>
-    </section>
-  )
-}
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -39,41 +26,6 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
       <dt className="type-label-md text-neutral-500">{label}</dt>
       <dd className="mt-1 type-body-md break-words text-neutral-900">{children}</dd>
     </div>
-  )
-}
-
-function Answer({ question }: { question: Question }) {
-  if (question.question_type === "multiple_choice") {
-    return (
-      <ol className="space-y-2">
-        {question.options.map((option, index) => (
-          <li
-            key={option.id}
-            className={cn(
-              "flex items-start gap-3 rounded-lg border px-3 py-2",
-              option.is_correct ? "border-success-200 bg-success-50" : "border-neutral-200",
-            )}
-          >
-            <span className="type-label-lg text-neutral-500">{optionLetter(index)}.</span>
-            <span className="min-w-0 flex-1 type-body-md whitespace-pre-line text-neutral-900">{option.content}</span>
-            {option.is_correct && (
-              <span className="inline-flex items-center gap-1 type-label-md text-success-700">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-                Kunci
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-    )
-  }
-  if (question.question_type === "true_false") return <Section title="Kunci jawaban">{trueFalseLabel(question.answer_key)}</Section>
-  if (question.question_type === "short_answer") return <Section title="Kunci jawaban">{question.answer_key}</Section>
-  return (
-    <>
-      <Section title="Jawaban model">{question.answer_key ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
-      <Section title="Rubrik penilaian">{question.rubric ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
-    </>
   )
 }
 

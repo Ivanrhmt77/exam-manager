@@ -1,0 +1,96 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.generation.models import GenerationStatus, ReviewStatus
+from app.questions.models import BloomLevel, Difficulty, QuestionType
+from app.questions.schemas import MAX_OPTIONS, OptionIn
+from app.validators import blank_to_none, required_text
+
+MAX_COUNT = 10
+
+
+class GenerationCreate(BaseModel):
+    topic_id: UUID
+    question_type: QuestionType
+    difficulty: Difficulty
+    bloom_level: BloomLevel | None = None
+    question_count: int = Field(ge=1, le=MAX_COUNT)
+
+
+class CandidateInput(BaseModel):
+    question_text: str = Field(min_length=1)
+    answer_key: str | None = None
+    explanation: str | None = None
+    rubric: str | None = None
+    options: list[OptionIn] = Field(default_factory=list, max_length=MAX_OPTIONS)
+
+    _question_text = field_validator("question_text")(required_text)
+    _optional = field_validator("answer_key", "explanation", "rubric")(blank_to_none)
+
+
+class Ref(BaseModel):
+    id: UUID
+    name: str
+
+
+class CandidateOption(BaseModel):
+    position: int
+    content: str
+    is_correct: bool
+
+
+class SourceChunk(BaseModel):
+    id: UUID
+    content: str
+    page_number: int | None = None
+    material: Ref | None = None
+
+
+class CandidateOut(BaseModel):
+    id: UUID
+    position: int
+    question_text: str
+    options: list[CandidateOption]
+    answer_key: str | None = None
+    explanation: str | None = None
+    rubric: str | None = None
+    source_quote: str | None = None
+    source_chunk: SourceChunk | None = None
+    topic: Ref | None = None
+    review_status: ReviewStatus
+    is_edited: bool
+    reviewed_at: datetime | None = None
+    question_id: UUID | None = None
+    warnings: list[str]
+
+
+class GenerationOut(BaseModel):
+    id: UUID
+    course_id: UUID
+    question_type: QuestionType
+    difficulty: Difficulty
+    bloom_level: BloomLevel | None = None
+    question_count: int
+    topic: Ref | None = None
+    status: GenerationStatus
+    error_message: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    candidate_count: int
+    accepted_count: int
+    rejected_count: int
+
+
+class GenerationDetail(GenerationOut):
+    candidates: list[CandidateOut]
+
+
+class AcceptAllResult(BaseModel):
+    accepted: int
+
+
+class RejectAllResult(BaseModel):
+    rejected: int

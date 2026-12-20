@@ -109,7 +109,14 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Cannot merge a topic into itself": "Topik tidak dapat digabungkan dengan dirinya sendiri.",
   "topic_id must reference a topic in the same course": "Topik tujuan harus berada pada mata kuliah yang sama.",
   "merged_topic_id must reference a topic merged into this topic": "Topik yang dipilih bukan bagian dari gabungan ini.",
+  "A question generation is using topics from this material":
+    "Ada generasi soal yang sedang berjalan dari topik materi ini. Tunggu hingga selesai.",
   "Question not found": "Soal tidak ditemukan.",
+  "Generation not found": "Generasi soal tidak ditemukan.",
+  "Generated question not found": "Soal hasil generasi tidak ditemukan.",
+  "Generated question has already been reviewed": "Soal ini sudah direview. Muat ulang halaman.",
+  "Selected topic has no material chunks": "Topik terpilih belum memiliki chunk materi.",
+  "Generation is still running": "Generasi masih berjalan. Tunggu hingga selesai.",
   "topic_id must reference one of your topics in this course": "Topik tidak ditemukan pada mata kuliah ini.",
   "material_id must reference one of your materials in this course": "Materi tidak ditemukan pada mata kuliah ini.",
 }
