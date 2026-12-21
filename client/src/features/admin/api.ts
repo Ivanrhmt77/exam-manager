@@ -1,21 +1,28 @@
 import { api } from "@/lib/api"
 import type { User } from "@/lib/auth"
 import type { ImportResult } from "@/features/admin/importFile"
-import type { CourseImportRow, UserImportRow } from "@/features/admin/importers"
+import type { ClassImportRow, CourseImportRow, UserImportRow } from "@/features/admin/importers"
 import type {
   AcademicYearCalendar,
   ClassItem,
   ClassStudent,
   Course,
+  CourseBrief,
   CourseCategory,
   DeliveryType,
+  Department,
+  StudyProgram,
+  StudyProgramLevel,
   Term,
 } from "@/shared/academic"
 
 export type ManagedRole = "lecturer" | "student"
 
-export type UserInput = { email: string; name: string; nip?: string; nrp?: string }
-export type UserPatch = { name?: string; nip?: string; nrp?: string; is_active?: boolean }
+export type UserUnits = { study_program_id?: string; department_id?: string }
+export type UserInput = UserUnits & { email: string; name: string; nip?: string; nrp?: string }
+export type UserPatch = UserUnits & { name?: string; nip?: string; nrp?: string; is_active?: boolean }
+export type DepartmentInput = { code: string; name: string }
+export type StudyProgramInput = { department_id: string; level: StudyProgramLevel; name: string }
 
 export type CourseInput = {
   code: string
@@ -24,11 +31,9 @@ export type CourseInput = {
   credits: number
   category: CourseCategory
   delivery_type: DeliveryType
-  study_program: string | null
-  department: string | null
 }
 
-export type Assignment = { id: string; course_id: string; user: User }
+export type Assignment = { id: string; course: CourseBrief; user: User; class_count: number }
 
 export type ClassSchedule = {
   schedule_day: string | null
@@ -71,7 +76,12 @@ export const adminApi = {
   users: (role: ManagedRole) => api.get<User[]>("/users", { params: { role } }).then((r) => r.data),
   allUsers: () => api.get<User[]>("/users").then((r) => r.data),
   importUsers: (role: ManagedRole, rows: UserImportRow[]) =>
-    api.post<ImportResult>("/users/import", { role, rows }).then((r) => r.data),
+    api
+      .post<ImportResult>("/users/import", {
+        role,
+        rows: rows.map(({ unit, ...row }) => ({ ...row, [role === "lecturer" ? "department" : "study_program"]: unit })),
+      })
+      .then((r) => r.data),
   importCourses: (rows: CourseImportRow[]) =>
     api.post<ImportResult>("/courses/import", { rows }).then((r) => r.data),
   createUser: (role: ManagedRole, input: UserInput) =>
@@ -84,13 +94,25 @@ export const adminApi = {
   updateCourse: (id: string, input: Partial<CourseInput>) =>
     api.patch<Course>(`/courses/${id}`, input).then((r) => r.data),
   deleteCourse: (id: string) => api.delete(`/courses/${id}`),
-  assignments: (courseId: string) =>
-    api.get<Assignment[]>(`/courses/${courseId}/lecturers`).then((r) => r.data),
-  assignLecturer: (courseId: string, userId: string) =>
-    api.post<Assignment>(`/courses/${courseId}/lecturers`, { user_id: userId }).then((r) => r.data),
-  unassignLecturer: (courseId: string, userId: string) => api.delete(`/courses/${courseId}/lecturers/${userId}`),
+  departments: () => api.get<Department[]>("/departments").then((r) => r.data),
+  createDepartment: (input: DepartmentInput) => api.post<Department>("/departments", input).then((r) => r.data),
+  updateDepartment: (id: string, input: DepartmentInput) =>
+    api.put<Department>(`/departments/${id}`, input).then((r) => r.data),
+  deleteDepartment: (id: string) => api.delete(`/departments/${id}`),
+  studyPrograms: () => api.get<StudyProgram[]>("/study-programs").then((r) => r.data),
+  createStudyProgram: (input: StudyProgramInput) =>
+    api.post<StudyProgram>("/study-programs", input).then((r) => r.data),
+  updateStudyProgram: (id: string, input: StudyProgramInput) =>
+    api.put<StudyProgram>(`/study-programs/${id}`, input).then((r) => r.data),
+  deleteStudyProgram: (id: string) => api.delete(`/study-programs/${id}`),
+  assignments: () => api.get<Assignment[]>("/assignments").then((r) => r.data),
+  createAssignment: (courseId: string, userId: string) =>
+    api.post<Assignment>("/assignments", { course_id: courseId, user_id: userId }).then((r) => r.data),
+  deleteAssignment: (id: string) => api.delete(`/assignments/${id}`),
   classes: () => api.get<ClassItem[]>("/classes").then((r) => r.data),
   classDetail: (id: string) => api.get<ClassItem>(`/classes/${id}`).then((r) => r.data),
+  importClasses: (rows: ClassImportRow[]) =>
+    api.post<ImportResult>("/classes/import", { rows }).then((r) => r.data),
   createClass: (input: ClassCreateInput) => api.post<ClassItem>("/classes", input).then((r) => r.data),
   updateClass: (id: string, patch: ClassPatch) => api.patch<ClassItem>(`/classes/${id}`, patch).then((r) => r.data),
   deleteClass: (id: string) => api.delete(`/classes/${id}`),

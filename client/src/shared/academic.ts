@@ -6,6 +6,24 @@ export type DeliveryType = "theoretical" | "practicum" | "workshop"
 export type Term = "odd" | "even" | "odd_short" | "even_short"
 export type ClassStatus = "active" | "completed" | "upcoming"
 
+export type StudyProgramLevel = "d3" | "str" | "lj"
+export type DepartmentBrief = { id: string; code: string; name: string }
+export type StudyProgramBrief = {
+  id: string
+  level: StudyProgramLevel
+  name: string
+  label: string
+  department: DepartmentBrief
+}
+export type Department = DepartmentBrief & { study_program_count: number }
+export type StudyProgram = StudyProgramBrief & { student_count: number }
+
+export const LEVEL_LABELS: Record<StudyProgramLevel, string> = { d3: "D3", str: "S.Tr.", lj: "LJ" }
+
+export function normalizeLabel(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, " ")
+}
+
 export type LecturerBrief = { id: string; name: string; nip: string | null }
 export type CourseBrief = { id: string; code: string; name: string }
 
@@ -14,8 +32,6 @@ export type Course = CourseBrief & {
   credits: number
   category: CourseCategory
   delivery_type: DeliveryType
-  study_program: string | null
-  department: string | null
   lecturers: LecturerBrief[]
 }
 
@@ -62,6 +78,7 @@ export type ClassItem = {
   schedule_start_time: string | null
   schedule_end_time: string | null
   room: string | null
+  study_programs: StudyProgramBrief[]
   course: CourseBrief
   lecturer: LecturerBrief
   student_count: number
@@ -136,6 +153,10 @@ export function formatSchedule(item: Pick<ClassItem, "schedule_day" | "schedule_
   const time = start && end ? `${start}–${end}` : start ?? end
   const parts = [item.schedule_day, time].filter(Boolean)
   return parts.length > 0 ? parts.join(", ") : "Belum dijadwalkan"
+}
+
+export function programLabels(item: Pick<ClassItem, "study_programs">) {
+  return item.study_programs.map((program) => program.label).join(", ")
 }
 
 export function parseNrpList(text: string) {

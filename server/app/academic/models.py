@@ -38,10 +38,57 @@ def class_label(class_index: int) -> str:
     return label
 
 
+class StudyProgramLevel(str, enum.Enum):
+    D3 = "d3"
+    STR = "str"
+    LJ = "lj"
+
+
+LEVEL_LABELS = {StudyProgramLevel.D3: "D3", StudyProgramLevel.STR: "S.Tr.", StudyProgramLevel.LJ: "LJ"}
+
+
 class ClassStatus(str, enum.Enum):
     ACTIVE = "active"
     COMPLETED = "completed"
     UPCOMING = "upcoming"
+
+
+class Department(Base):
+    __tablename__ = "departments"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code = Column(String(20), nullable=False)
+    name = Column(String(255), nullable=False)
+    created_at, updated_at = timestamps()
+
+    __table_args__ = (
+        Index("ux_departments_code", "code", unique=True),
+        Index("ux_departments_name", "name", unique=True),
+    )
+
+
+class StudyProgram(Base):
+    __tablename__ = "study_programs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    department_id = Column(
+        UUID(as_uuid=True), ForeignKey("departments.id", ondelete="RESTRICT"), nullable=False
+    )
+    level = Column(str_enum(StudyProgramLevel, 10), nullable=False)
+    name = Column(String(255), nullable=False)
+    created_at, updated_at = timestamps()
+
+    department = relationship("Department")
+
+    @property
+    def label(self) -> str:
+        return f"{LEVEL_LABELS[StudyProgramLevel(self.level)]} {self.name}"
+
+    __table_args__ = (
+        Index("ux_study_programs_level_name", "level", "name", unique=True),
+        Index("ix_study_programs_department_id", "department_id"),
+        enum_check("level", StudyProgramLevel, "ck_study_programs_level"),
+    )
 
 
 class Course(Base):
@@ -54,8 +101,6 @@ class Course(Base):
     credits = Column(Integer, nullable=False)
     category = Column(str_enum(CourseCategory, 10), nullable=False)
     delivery_type = Column(str_enum(CourseDeliveryType, 20), nullable=False)
-    study_program = Column(String(255), nullable=True)
-    department = Column(String(255), nullable=True)
     created_at, updated_at = timestamps()
 
     lecturers = relationship(
@@ -108,6 +153,7 @@ class Class(Base):
     created_at, updated_at = timestamps()
 
     user_course = relationship("UserCourse")
+    students = relationship("User", secondary="class_students", viewonly=True)
 
     @property
     def course(self):
@@ -171,5 +217,12 @@ Class.student_count = column_property(
     select(func.count(ClassStudent.id))
     .where(ClassStudent.class_id == Class.id)
     .correlate_except(ClassStudent)
+    .scalar_subquery()
+)
+
+UserCourse.class_count = column_property(
+    select(func.count(Class.id))
+    .where(Class.user_course_id == UserCourse.id)
+    .correlate_except(Class)
     .scalar_subquery()
 )

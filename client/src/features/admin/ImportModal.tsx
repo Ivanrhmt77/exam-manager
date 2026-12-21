@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react"
 import { Download, FileUp, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
@@ -12,7 +12,7 @@ import { Table, Td, Th, Tr } from "@/shared/Table"
 import { IMPORT_BATCH_SIZE, chunk, type ImportResult, type ImportSkipped, type ParseResult } from "@/features/admin/importFile"
 import type { Previewed } from "@/features/admin/importers"
 
-export type ImportColumn<R> = { header: string; value: (row: R) => string; className?: string }
+export type ImportColumn<R> = { header: string; value: (row: R) => string; render?: (row: R) => ReactNode; className?: string }
 
 type ImportModalProps<R extends { line: number }> = {
   open: boolean
@@ -258,7 +258,7 @@ export default function ImportModal<R extends { line: number }>({
                           </Td>
                           {columns.map((column) => (
                             <Td key={column.header} className={column.className ?? "max-w-56 truncate px-3"} title={column.value(row)}>
-                              {column.value(row) || "-"}
+                              {column.render?.(row) ?? (column.value(row) || "-")}
                             </Td>
                           ))}
                         </Tr>

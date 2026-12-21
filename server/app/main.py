@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.academic import calendar, classes, courses, me, student
+from app.academic import assignments, calendar, classes, courses, me, programs, student
 from app.auth.router import router as auth_router
 from app.config import settings
 from app.exams import grading
@@ -44,6 +44,8 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
 api_router.include_router(users_router)
 api_router.include_router(courses.router)
+api_router.include_router(assignments.router)
+api_router.include_router(programs.router)
 api_router.include_router(classes.router)
 api_router.include_router(calendar.router)
 api_router.include_router(me.router)

@@ -156,7 +156,7 @@ Akun admin hanya dibuat lewat seed/skrip, tidak lewat API (sudah demikian di `Us
 
 ### 5.3 `user_courses` *(ada)*
 
-Penugasan dosen ke mata kuliah. **Syarat hak akses**: dosen hanya boleh mengakses konten miliknya pada mata kuliah yang ada di tabel ini.
+Penugasan dosen ke mata kuliah. **Syarat hak akses**: dosen hanya boleh mengakses konten miliknya pada mata kuliah yang ada di tabel ini. Sejak D-53 baris dikelola di halaman Penugasan Dosen dan menjadi syarat membuat kelas (tidak dibuat otomatis oleh kelas).
 
 | Kolom | Tipe | Null | Keterangan |
 |---|---|---|---|
@@ -578,7 +578,7 @@ Konsekuensi per entitas:
 | Question generation | kandidat | — | — (soal bank yang sudah diterima tetap ada) |
 | Question | opsi | — | `generated_questions.question_id` |
 
-> **Perhatian:** menghapus `user_courses` (mencabut penugasan dosen) ikut menghapus **kelas** dosen tersebut dan keanggotaan mahasiswanya, tetapi tidak menghapus materi/soal (tetap milik dosen tersebut dan dapat diakses lagi bila ditugaskan kembali). UI wajib menampilkan *confirmation modal* yang menyebut dampak ini, begitu pula saat menghapus materi (chunk dan jejak RAG hilang).
+> **Perhatian:** menghapus `user_courses` (Lepas penugasan di halaman Penugasan Dosen) ikut menghapus **kelas** dosen tersebut dan keanggotaan mahasiswanya, tetapi tidak menghapus materi/soal (tetap milik dosen tersebut dan dapat diakses lagi bila ditugaskan kembali). UI wajib menampilkan *confirmation modal* yang menyebut dampak ini, begitu pula saat menghapus materi (chunk dan jejak RAG hilang).
 
 ---
 
@@ -590,7 +590,7 @@ Alur lengkap dan diagramnya ada di [`SYSTEM_FLOW.md`](SYSTEM_FLOW.md). Berikut e
 
 1. `INSERT users` (dosen: `role='lecturer'`, `nip`; mahasiswa: `role='student'`, `nrp`; password awal = NIP/NRP, `must_change_password=true`).
 2. `INSERT courses` → `INSERT user_courses (user_id, course_id)`.
-3. `INSERT classes (user_course_id, class_index, academic_year, term, …)` (bila dosen belum mengampu, `user_courses` dibuat dalam transaksi yang sama; `class_index` dihitung otomatis) → `INSERT class_students` (banyak baris).
+3. `INSERT classes (user_course_id, class_index, academic_year, term, …)` (dosen harus sudah ada di `user_courses`, D-53; `class_index` dihitung otomatis) → `INSERT class_students` (banyak baris).
 
 ### 12.2 Upload dan pemrosesan materi
 
@@ -635,8 +635,9 @@ Prinsip:
 
 | Tabel | Kolom | Tipe | Null | Milestone | Keterangan |
 |---|---|---|---|---|---|
-| `courses` | `study_program` | `varchar(255)` | NULL | M8 | Program studi di kop naskah; diisi admin (ADM-10). Baris kop tidak dicetak bila kosong |
-| `courses` | `department` | `varchar(255)` | NULL | M8 | Departemen di kop naskah; diisi admin |
+| `courses` | `study_program`, `department` | `varchar(255)` | — | M8, **dihapus D-54** | Dulu teks kop naskah; kini kop diambil dari program studi kelas peserta ujian |
+| `users` | `study_program_id` | `uuid` FK → `study_programs.id` RESTRICT | NULL | D-54 | Program studi mahasiswa; CHECK `role = 'student' OR study_program_id IS NULL` |
+| `users` | `department_id` | `uuid` FK → `departments.id` RESTRICT | NULL | D-54 | Departemen dosen; CHECK `role = 'lecturer' OR department_id IS NULL` |
 | `questions` | `accepted_answers` | `jsonb` | NULL | M8 | Larik string jawaban alternatif isian singkat (≤ 10, masing-masing ≤ 255 karakter, divalidasi backend). CHECK: NULL bila `question_type <> 'short_answer'` |
 | `questions` | `keywords` | `jsonb` | NULL | M10, **hanya bila PoC-3 memilih gabungan kata kunci** | Larik kata kunci esai; tiap entri larik sinonim, mis. `[["klaster", "cluster"], ["centroid"]]`. CHECK: NULL bila bukan `essay` |
 
@@ -800,6 +801,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M7 | `question_generations`, `generated_questions` | + FK `generated_questions.question_id` (unique `uq_generated_questions_question_id`); `source_quote`, `source_chunk_id` (D-32); CHECK enum dan `question_count`. Revisi `f3b8d2a6c4e9` | — |
 | M8 | `question_sets`, `question_set_items`, `exams` (dengan `question_set_id`), `exam_classes`, `exam_questions`; `questions.accepted_answers`; `courses.study_program`, `courses.department` | §13.1–§13.4 (tanpa kolom M9/M10) + CHECK `exam_type`, `term`, `nature`, `duration_minutes`, `question_type`, `difficulty`, `points > 0`, `ends_at > starts_at`, `ck_questions_accepted_answers_short_answer`. Revisi `a6d2c8e4f1b3` | — |
 | M9 | `exam_attempts` (+ `violation_count`, D-50), `exam_answers`; `exams.status`, `exams.results_published_at` | §13.2, §13.5, §13.6 tanpa kolom LLM + CHECK `status`, `method`, `score`, `violation_count`. Revisi `c4f7a1e9b2d6`; `exams.show_answer_key` revisi `e2a9d4b7c3f8` (D-52) | — |
+| D-54 | `departments`, `study_programs`; `users.study_program_id`, `users.department_id` (prodi kelas diturunkan dari peserta, tanpa kolom); hapus `courses.study_program`, `courses.department` | Unique `departments.code`, `departments.name`, `study_programs (level, name)`; CHECK `level` (`d3`, `str`, `lj`), `ck_users_study_program_student`, `ck_users_department_lecturer`; semua FK RESTRICT. Revisi `b9e3f1a7c5d2` | Teks prodi/departemen mata kuliah hilang |
 | M10 (rencana) | Kolom LLM `exam_answers`; `questions.keywords` + `exam_questions.keywords` bila dipilih PoC-3 | §13.1, §13.6 | — |
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore. D-33 (2026-12-17) mengganti `pgvector/pgvector:pg16` → `postgres:16` tanpa reset volume: keduanya Debian dengan PostgreSQL 16 yang sama, dan tidak ada database yang memasang ekstensi `vector`.

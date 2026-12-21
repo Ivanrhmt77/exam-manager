@@ -1,9 +1,10 @@
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from app.academic.models import AcademicPeriodStart, Class, ClassStatus, Term
+from app.academic.models import AcademicPeriodStart, Class, ClassStatus, ClassStudent, StudyProgram, Term
+from app.users.models import User
 
 WIB = timezone(timedelta(hours=7))
 TERMS = [Term.ODD, Term.ODD_SHORT, Term.EVEN, Term.EVEN_SHORT]
@@ -70,8 +71,25 @@ def class_status(academic_year: int, term: Term, current: Period) -> ClassStatus
     return ClassStatus.COMPLETED if period < now else ClassStatus.UPCOMING
 
 
-def with_status(db: Session, classes: list[Class]) -> list[Class]:
+def class_programs(db: Session, class_ids: list) -> dict:
+    query = (
+        select(ClassStudent.class_id, StudyProgram)
+        .join(User, User.id == ClassStudent.user_id)
+        .join(StudyProgram, StudyProgram.id == User.study_program_id)
+        .where(ClassStudent.class_id.in_(class_ids))
+        .options(selectinload(StudyProgram.department))
+        .distinct()
+    )
+    programs = {}
+    for class_id, program in db.execute(query):
+        programs.setdefault(class_id, []).append(program)
+    return {key: sorted(value, key=lambda program: program.label) for key, value in programs.items()}
+
+
+def with_class_info(db: Session, classes: list[Class]) -> list[Class]:
     current = current_period(db)
+    programs = class_programs(db, [cls.id for cls in classes]) if classes else {}
     for cls in classes:
         cls.status = class_status(cls.academic_year, cls.term, current)
+        cls.study_programs = programs.get(cls.id, [])
     return classes

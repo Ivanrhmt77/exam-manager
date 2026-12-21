@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { useParams } from "react-router"
-import { Loader2 } from "lucide-react"
+import { Loader2, Pencil } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
@@ -21,10 +21,13 @@ import { formatGrade, scoreError, toGrade, wibTime, type AnsweredQuestion, type 
 function GradeForm({
   answer,
   onSave,
+  onCancel,
 }: {
   answer: AnsweredQuestion
   onSave: (score: number, feedback: string | null) => Promise<void>
+  onCancel?: () => void
 }) {
+  const essay = answer.question.question_type === "essay"
   const [score, setScore] = useState(answer.score ?? "")
   const [feedback, setFeedback] = useState(answer.feedback ?? "")
   const [fieldError, setFieldError] = useState<string | undefined>()
@@ -44,7 +47,7 @@ function GradeForm({
     setSaving(true)
     setError(null)
     try {
-      await onSave(Number(String(score).replace(",", ".")), feedback.trim() || null)
+      await onSave(Number(String(score).replace(",", ".")), essay ? feedback.trim() || null : null)
     } catch (err) {
       setError(getApiErrorMessage(err))
     } finally {
@@ -55,7 +58,7 @@ function GradeForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-3 border-t border-neutral-100 pt-4">
       {error && <Alert variant="error">{error}</Alert>}
-      <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+      <div className={essay ? "grid gap-3 sm:grid-cols-[10rem_1fr]" : "max-w-40"}>
         <FormField
           id={`score-${answer.id}`}
           label={`Nilai (maks. ${formatPoints(answer.question.points)})`}
@@ -68,15 +71,22 @@ function GradeForm({
           error={fieldError}
           disabled={saving}
         />
-        <TextArea
-          id={`feedback-${answer.id}`}
-          label="Umpan balik"
-          value={feedback}
-          onChange={setFeedback}
-          disabled={saving}
-        />
+        {essay && (
+          <TextArea
+            id={`feedback-${answer.id}`}
+            label="Umpan balik"
+            value={feedback}
+            onChange={setFeedback}
+            disabled={saving}
+          />
+        )}
       </div>
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
+            Batal
+          </Button>
+        )}
         <Button type="submit" disabled={saving}>
           {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
           Simpan nilai
@@ -93,6 +103,7 @@ export default function AttemptReviewPage() {
   const { data, error, loading, reload } = useAsync(() => examsApi.attempt(examId, attemptId), [examId, attemptId])
   const [review, setReview] = useState<AttemptReview | null>(null)
   const [onlyPending, setOnlyPending] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
   const back = <BackLink to={`/courses/${course.id}/exams/${examId}`}>Detail ujian</BackLink>
 
   useEffect(() => {
@@ -112,6 +123,7 @@ export default function AttemptReviewPage() {
 
   const save = (answer: AnsweredQuestion) => async (score: number, feedback: string | null) => {
     setReview(await examsApi.gradeAnswer(examId, attemptId, answer.id, { score, feedback }))
+    setEditing(null)
     toast(`Nilai soal ${answer.question.position} disimpan.`)
   }
 
@@ -152,20 +164,36 @@ export default function AttemptReviewPage() {
         </label>
       </Panel>
       {!review.submitted_at && (
-        <Alert variant="warning">Mahasiswa masih mengerjakan. Jawaban esai dapat dinilai setelah dikumpulkan.</Alert>
+        <Alert variant="warning">Mahasiswa masih mengerjakan. Nilai dapat diisi atau diubah setelah dikumpulkan.</Alert>
       )}
       <div className="space-y-4">
-        {shown.map((answer) => (
-          <AnswerCard
-            key={answer.id}
-            answer={answer}
-            footer={
-              review.submitted_at && answer.question.question_type === "essay" ? (
-                <GradeForm answer={answer} onSave={save(answer)} />
-              ) : undefined
-            }
-          />
-        ))}
+        {shown.map((answer) => {
+          const scored = answer.score !== null
+          const open = review.submitted_at !== null && (!scored || editing === answer.id)
+          return (
+            <AnswerCard
+              key={answer.id}
+              answer={answer}
+              action={
+                review.submitted_at && scored && !open ? (
+                  <Button variant="outline" size="sm" onClick={() => setEditing(answer.id)}>
+                    <Pencil aria-hidden="true" />
+                    Ubah
+                  </Button>
+                ) : undefined
+              }
+              footer={
+                open ? (
+                  <GradeForm
+                    answer={answer}
+                    onSave={save(answer)}
+                    onCancel={scored ? () => setEditing(null) : undefined}
+                  />
+                ) : undefined
+              }
+            />
+          )
+        })}
         {shown.length === 0 && (
           <Panel className="p-5">
             <p className="type-body-md text-neutral-600">Tidak ada jawaban yang perlu ditinjau.</p>

@@ -39,7 +39,7 @@ const exam = (overrides: Partial<Exam> = {}): Exam => ({
   attempt_count: 0,
   created_at: "",
   updated_at: "",
-  course: { id: "c1", code: "IF-101", name: "Basis Data", study_program: null, department: null },
+  course: { id: "c1", code: "IF-101", name: "Basis Data" },
   lecturer_name: "Dosen",
   instructions: null,
   questions: [],

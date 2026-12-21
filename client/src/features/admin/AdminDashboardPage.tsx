@@ -10,7 +10,9 @@ import { adminApi } from "@/features/admin/api"
 
 const SHORTCUTS = [
   { to: "/admin/lecturers", label: "Kelola dosen", description: "Tambah akun, reset password, dan aktivasi." },
-  { to: "/admin/courses", label: "Kelola mata kuliah", description: "Data mata kuliah dan penugasan dosen." },
+  { to: "/admin/study-programs", label: "Program studi", description: "Departemen dan program studi." },
+  { to: "/admin/courses", label: "Kelola mata kuliah", description: "Data mata kuliah." },
+  { to: "/admin/assignments", label: "Penugasan dosen", description: "Dosen pengampu setiap mata kuliah." },
   { to: "/admin/classes", label: "Kelola kelas", description: "Kelas per periode dan peserta kelas." },
   { to: "/admin/academic-calendar", label: "Kalender akademik", description: "Periode berjalan dan tanggal mulai periode berikutnya." },
 ]

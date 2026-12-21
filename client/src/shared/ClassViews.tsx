@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { CalendarDays, MapPin, UserRound, Users } from "lucide-react"
+import { CalendarDays, GraduationCap, MapPin, UserRound, Users } from "lucide-react"
 import Badge from "@/shared/Badge"
 import { Table, Td, Th, Tr } from "@/shared/Table"
 import {
@@ -8,6 +8,7 @@ import {
   formatSchedule,
   type ClassItem,
   type ClassStudent,
+  programLabels,
 } from "@/shared/academic"
 
 export function ClassStatusBadge({ status }: { status: ClassItem["status"] }) {
@@ -31,7 +32,10 @@ function InfoItem({ icon: Icon, label, children }: { icon: typeof Users; label: 
 
 export function ClassInfo({ item }: { item: ClassItem }) {
   return (
-    <div className="grid gap-5 rounded-xl border border-neutral-200 bg-white p-5 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-5 rounded-xl border border-neutral-200 bg-white p-5 sm:grid-cols-2 xl:grid-cols-5">
+      <InfoItem icon={GraduationCap} label="Program studi">
+        {programLabels(item) || "-"}
+      </InfoItem>
       <InfoItem icon={UserRound} label="Dosen pengampu">
         {item.lecturer.name}
       </InfoItem>
@@ -62,6 +66,7 @@ export function ClassStudentsTable({ students, renderAction }: StudentsTableProp
           <Th className="w-12">No</Th>
           <Th>NRP</Th>
           <Th>Nama</Th>
+          <Th>Program studi</Th>
           <Th>Email</Th>
           <Th>Status akun</Th>
           {renderAction && <Th className="text-right">Aksi</Th>}
@@ -73,6 +78,7 @@ export function ClassStudentsTable({ students, renderAction }: StudentsTableProp
             <Td className="text-neutral-400 tabular-nums">{index + 1}</Td>
             <Td className="tabular-nums">{entry.user.nrp ?? "-"}</Td>
             <Td className="font-medium text-neutral-900">{entry.user.name}</Td>
+            <Td>{entry.user.study_program?.label ?? "-"}</Td>
             <Td>{entry.user.email}</Td>
             <Td>
               <Badge tone={entry.user.is_active ? "success" : "neutral"}>{entry.user.is_active ? "Aktif" : "Nonaktif"}</Badge>

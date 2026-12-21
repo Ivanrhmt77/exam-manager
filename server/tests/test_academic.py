@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from sqlalchemy import text
 
-from app.academic.models import Term, class_label
+from app.academic.models import StudyProgram, StudyProgramLevel, Term, class_label
 from app.academic.period import auto_period, class_status
 from app.users.models import UserRole
 
@@ -23,16 +23,23 @@ def course(client, admin_headers):
     return res.json()
 
 
-@pytest.fixture
-def assignment(client, admin_headers, make_user, course):
-    lecturer = make_user(UserRole.LECTURER)
+def assign(client, headers, course_id, lecturer_id):
     res = client.post(
-        f"/api/v1/courses/{course['id']}/lecturers",
-        headers=admin_headers,
-        json={"user_id": str(lecturer.id)},
+        "/api/v1/assignments", headers=headers, json={"course_id": course_id, "user_id": lecturer_id}
     )
     assert res.status_code == 201
-    return res.json()
+    body = res.json()
+    return {"id": body["id"], "course_id": course_id, "user": body["user"]}
+
+
+@pytest.fixture
+def assignment(client, admin_headers, make_user, course):
+    return assign(client, admin_headers, course["id"], str(make_user(UserRole.LECTURER).id))
+
+
+def course_lecturer_ids(client, headers, course_id):
+    courses = client.get("/api/v1/courses", headers=headers).json()
+    return [lecturer["id"] for lecturer in next(c for c in courses if c["id"] == course_id)["lecturers"]]
 
 
 def new_class(client, headers, assignment, year=2026, term="odd"):
@@ -79,37 +86,41 @@ def test_course_duplicate_code(client, admin_headers, course):
     assert res.status_code == 409
 
 
-def test_assign_lecturer(client, admin_headers, course, assignment):
-    url = f"/api/v1/courses/{course['id']}/lecturers"
-    lecturer_id = assignment["user"]["id"]
-
-    again = client.post(url, headers=admin_headers, json={"user_id": lecturer_id})
-    assert again.status_code == 409
-
-    listed = client.get(url, headers=admin_headers).json()
-    assert [a["user"]["id"] for a in listed] == [lecturer_id]
-
-
-def test_assign_non_lecturer_rejected(client, admin_headers, make_user, course):
-    student = make_user(UserRole.STUDENT)
-    res = client.post(
-        f"/api/v1/courses/{course['id']}/lecturers",
-        headers=admin_headers,
-        json={"user_id": str(student.id)},
-    )
-    assert res.status_code == 400
+def test_assignments_list_and_duplicates(client, admin_headers, make_user, course, assignment):
+    new_class(client, admin_headers, assignment)
+    listed = client.get("/api/v1/assignments", headers=admin_headers).json()
+    assert [(a["id"], a["course"]["code"], a["user"]["id"], a["class_count"]) for a in listed] == [
+        (assignment["id"], COURSE["code"], assignment["user"]["id"], 1)
+    ]
+    payload = {"course_id": course["id"], "user_id": assignment["user"]["id"]}
+    assert client.post("/api/v1/assignments", headers=admin_headers, json=payload).status_code == 409
 
 
-def test_unassign_lecturer_deletes_its_classes(client, admin_headers, course, assignment):
+def test_assignment_rejects_non_lecturer_or_unknown_course(client, admin_headers, make_user, course):
+    student = str(make_user(UserRole.STUDENT).id)
+    lecturer = str(make_user(UserRole.LECTURER).id)
+    missing = "00000000-0000-0000-0000-000000000000"
+    for payload in ({"course_id": course["id"], "user_id": student}, {"course_id": missing, "user_id": lecturer}):
+        assert client.post("/api/v1/assignments", headers=admin_headers, json=payload).status_code == 400
+
+
+def test_delete_class_keeps_assignment(client, admin_headers, course, assignment):
     cls = new_class(client, admin_headers, assignment).json()
+    assert client.delete(f"/api/v1/classes/{cls['id']}", headers=admin_headers).status_code == 204
+    assert course_lecturer_ids(client, admin_headers, course["id"]) == [assignment["user"]["id"]]
 
-    res = client.delete(
-        f"/api/v1/courses/{course['id']}/lecturers/{assignment['user']['id']}",
-        headers=admin_headers,
-    )
 
-    assert res.status_code == 204
+def test_delete_assignment_deletes_its_classes(client, admin_headers, course, assignment):
+    cls = new_class(client, admin_headers, assignment).json()
+    url = f"/api/v1/assignments/{assignment['id']}"
+    assert client.delete(url, headers=admin_headers).status_code == 204
+    assert client.delete(url, headers=admin_headers).status_code == 404
     assert client.get(f"/api/v1/classes/{cls['id']}", headers=admin_headers).status_code == 404
+    assert course_lecturer_ids(client, admin_headers, course["id"]) == []
+
+
+def test_assignments_admin_only(client, auth, make_user):
+    assert client.get("/api/v1/assignments", headers=auth(make_user(UserRole.LECTURER))).status_code == 403
 
 
 def test_create_class(client, db, admin_headers, assignment):
@@ -134,7 +145,7 @@ def test_class_letter_increments_per_lecturer_course_period(
     assert letters(assignment, term="even") == "A"
     assert letters(assignment, year=2027) == "A"
 
-    other = {"course_id": assignment["course_id"], "user": {"id": str(make_user(UserRole.LECTURER).id)}}
+    other = assign(client, admin_headers, assignment["course_id"], str(make_user(UserRole.LECTURER).id))
     assert letters(other) == "A"
 
     client.delete(f"/api/v1/classes/{second['id']}", headers=admin_headers)
@@ -142,14 +153,12 @@ def test_class_letter_increments_per_lecturer_course_period(
     assert letters(assignment) == "C"
 
 
-def test_create_class_assigns_unassigned_lecturer(client, admin_headers, make_user, course):
+def test_create_class_requires_assignment(client, admin_headers, make_user, course):
     lecturer = make_user(UserRole.LECTURER)
     res = new_class(client, admin_headers, {"course_id": course["id"], "user": {"id": str(lecturer.id)}})
 
-    assert res.status_code == 201
-    assert res.json()["lecturer"]["id"] == str(lecturer.id)
-    lecturers = client.get(f"/api/v1/courses/{course['id']}/lecturers", headers=admin_headers).json()
-    assert [item["user"]["id"] for item in lecturers] == [str(lecturer.id)]
+    assert res.status_code == 400
+    assert course_lecturer_ids(client, admin_headers, course["id"]) == []
 
 
 def test_update_class_into_existing_period_conflicts(client, admin_headers, assignment):
@@ -203,7 +212,6 @@ def test_import_courses(client, admin_headers, course):
         ("IF-201", "MW", "practicum", "Dasar SQL"),
         ("IF-202", "MPI", "theoretical", None),
     ]
-    assert [(c["study_program"], c["department"]) for c in created] == [("D4 Teknik Informatika", None), (None, None)]
     assert res.json()["skipped"] == [
         {"line": 4, "reason": "missing_code"},
         {"line": 5, "reason": "missing_name"},
@@ -225,15 +233,77 @@ def test_import_courses_limits_and_access(client, admin_headers, make_user, auth
     assert res.status_code == 403
 
 
+def test_import_classes(client, admin_headers, make_user, course):
+    lecturer = make_user(UserRole.LECTURER)
+    inactive = make_user(UserRole.LECTURER, is_active=False)
+    unassigned = make_user(UserRole.LECTURER)
+    assign(client, admin_headers, course["id"], str(lecturer.id))
+    base = {"course_code": COURSE["code"], "nip": lecturer.nip}
+    rows = [
+        {"line": 2, **base, "schedule_day": "Senin", "schedule_start_time": "08:00", "schedule_end_time": "10:30", "room": " TC-301 "},
+        {"line": 3, **base},
+        {"line": 4, **base, "academic_year": "2027", "term": "even"},
+        {"line": 16, **base, "nip": unassigned.nip},
+        {"line": 17, **base, "nip": unassigned.nip},
+        {"line": 5, **base, "course_code": ""},
+        {"line": 6, **base, "course_code": "XX-999"},
+        {"line": 7, **base, "nip": ""},
+        {"line": 8, **base, "nip": "000"},
+        {"line": 9, **base, "nip": inactive.nip},
+        {"line": 10, **base, "academic_year": "2027"},
+        {"line": 11, **base, "academic_year": "27", "term": "odd"},
+        {"line": 12, **base, "academic_year": "2027", "term": "ganjil"},
+        {"line": 13, **base, "schedule_day": "Minggu"},
+        {"line": 14, **base, "schedule_start_time": "8 pagi"},
+        {"line": 15, **base, "schedule_start_time": "10:00", "schedule_end_time": "09:00"},
+    ]
+    res = client.post("/api/v1/classes/import", headers=admin_headers, json={"rows": rows})
+
+    assert res.status_code == 200
+    created = res.json()["created"]
+    year, term = auto_period(date.today())
+    assert [(c["name"], c["academic_year"], c["term"], c["status"]) for c in created] == [
+        ("Pemrograman Web - Class A", year, term.value, "active"),
+        ("Pemrograman Web - Class B", year, term.value, "active"),
+        ("Pemrograman Web - Class A", 2027, "even", "upcoming"),
+        ("Pemrograman Web - Class A", year, term.value, "active"),
+        ("Pemrograman Web - Class B", year, term.value, "active"),
+    ]
+    assert created[3]["lecturer"]["id"] == str(unassigned.id)
+    assert (created[0]["schedule_day"], created[0]["schedule_start_time"], created[0]["room"]) == ("Senin", "08:00:00", "TC-301")
+    assert [item["reason"] for item in res.json()["skipped"]] == [
+        "missing_course_code",
+        "course_not_found",
+        "missing_nip",
+        "lecturer_not_found",
+        "lecturer_inactive",
+        "incomplete_period",
+        "invalid_year",
+        "invalid_term",
+        "invalid_day",
+        "invalid_time",
+        "invalid_time_range",
+    ]
+    assert sorted(course_lecturer_ids(client, admin_headers, course["id"])) == sorted([str(lecturer.id), str(unassigned.id)])
+
+
+def test_import_classes_limits_and_access(client, admin_headers, make_user, auth):
+    assert client.post("/api/v1/classes/import", headers=admin_headers, json={"rows": []}).status_code == 422
+    res = client.post(
+        "/api/v1/classes/import",
+        headers=auth(make_user(UserRole.LECTURER)),
+        json={"rows": [{"line": 1, "course_code": "X"}]},
+    )
+    assert res.status_code == 403
+
+
 @pytest.mark.parametrize("index, label", [(0, "A"), (25, "Z"), (26, "AA"), (27, "AB")])
 def test_class_label(index, label):
     assert class_label(index) == label
 
 
 def test_course_list_includes_lecturers(client, admin_headers, course, assignment):
-    courses = client.get("/api/v1/courses", headers=admin_headers).json()
-    listed = next(c for c in courses if c["id"] == course["id"])
-    assert [lecturer["id"] for lecturer in listed["lecturers"]] == [assignment["user"]["id"]]
+    assert course_lecturer_ids(client, admin_headers, course["id"]) == [assignment["user"]["id"]]
 
 
 def test_class_includes_course_lecturer_and_count(client, admin_headers, course, assignment):
@@ -241,6 +311,24 @@ def test_class_includes_course_lecturer_and_count(client, admin_headers, course,
     assert created["course"] == {"id": course["id"], "code": course["code"], "name": course["name"]}
     assert created["lecturer"]["id"] == assignment["user"]["id"]
     assert created["student_count"] == 0
+
+
+def test_class_study_programs_follow_participants(client, db, admin_headers, make_user, assignment, study_program):
+    other = StudyProgram(department_id=study_program.department_id, level=StudyProgramLevel.STR, name="Sains Data Terapan")
+    db.add(other)
+    db.flush()
+    cls = new_class(client, admin_headers, assignment).json()
+    assert cls["study_programs"] == []
+    students = [
+        make_user(UserRole.STUDENT, study_program_id=program.id) for program in (other, study_program, study_program)
+    ]
+    client.post(
+        f"/api/v1/classes/{cls['id']}/students", headers=admin_headers, json={"nrps": [s.nrp for s in students]}
+    )
+    detail = client.get(f"/api/v1/classes/{cls['id']}", headers=admin_headers).json()
+    assert [p["label"] for p in detail["study_programs"]] == ["S.Tr. Sains Data Terapan", "S.Tr. Teknik Informatika"]
+    listed = client.get("/api/v1/classes", headers=admin_headers).json()
+    assert [p["label"] for p in listed[0]["study_programs"]] == ["S.Tr. Sains Data Terapan", "S.Tr. Teknik Informatika"]
 
 
 def test_class_students_lifecycle(client, admin_headers, make_user, assignment):

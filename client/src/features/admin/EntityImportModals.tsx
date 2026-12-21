@@ -2,19 +2,29 @@ import { adminApi, type ManagedRole } from "@/features/admin/api"
 import ImportModal, { type ImportColumn } from "@/features/admin/ImportModal"
 import { parseImportFile } from "@/features/admin/importFile"
 import {
+  CLASS_FIELDS,
+  CLASS_REASON_LABELS,
+  CLASS_TEMPLATE,
   COURSE_FIELDS,
   COURSE_REASON_LABELS,
   COURSE_TEMPLATE,
   NUMBER_LABEL,
+  UNIT_LABEL,
   USER_TEMPLATES,
+  isNewAssignment,
+  previewClassRows,
   previewCourseRows,
   previewUserRows,
   userFields,
   userReasonLabels,
+  type ClassImportRow,
+  type Previewed,
   type CourseImportRow,
   type UserImportRow,
 } from "@/features/admin/importers"
-import { DELIVERY_LABELS, type DeliveryType } from "@/shared/academic"
+import { useState } from "react"
+import Badge from "@/shared/Badge"
+import { DELIVERY_LABELS, TERM_LABELS, formatAcademicYear, type Course, type DeliveryType, type Term } from "@/shared/academic"
 
 type ModalBaseProps = {
   open: boolean
@@ -30,12 +40,14 @@ export function UserImportModal({ role, ...props }: ModalBaseProps & { role: Man
     { header: "Nama", value: (row) => row.name, className: "max-w-44 truncate px-3" },
     { header: "Email", value: (row) => row.email },
     { header: number, value: (row) => row.number, className: "px-3 tabular-nums" },
+    { header: UNIT_LABEL[role], value: (row) => row.unit, className: "max-w-48 truncate px-3" },
   ]
+  const unitColumn = role === "lecturer" ? "departemen (kode atau nama)" : "prodi (mis. S.Tr. Teknik Informatika)"
   return (
     <ImportModal<UserImportRow>
       {...props}
       title={`Impor ${NOUNS[role]}`}
-      description={`Unggah file CSV atau JSON berisi kolom nama, email, dan ${number.toLowerCase()}. Password awal setiap akun sama dengan ${number}.`}
+      description={`Unggah file CSV atau JSON berisi kolom nama, email, ${number.toLowerCase()}, dan ${unitColumn}. Password awal setiap akun sama dengan ${number}.`}
       noun={NOUNS[role]}
       templateName={`template-impor-${NOUNS[role]}.csv`}
       templateCsv={USER_TEMPLATES[role]}
@@ -44,7 +56,13 @@ export function UserImportModal({ role, ...props }: ModalBaseProps & { role: Man
       load={async (fileName, text) => {
         const parsed = parseImportFile(userFields(role), fileName, text)
         if (parsed.error) return parsed
-        return { rows: previewUserRows(role, parsed.rows, await adminApi.allUsers()), error: null }
+        const [users, units] = await Promise.all([
+          adminApi.allUsers(),
+          role === "lecturer"
+            ? adminApi.departments().then((items) => items.flatMap((item) => [item.code, item.name]))
+            : adminApi.studyPrograms().then((items) => items.map((item) => item.label)),
+        ])
+        return { rows: previewUserRows(role, parsed.rows, users, units), error: null }
       }}
       submit={(rows) => adminApi.importUsers(role, rows)}
     />
@@ -68,7 +86,7 @@ export function CourseImportModal(props: ModalBaseProps) {
     <ImportModal<CourseImportRow>
       {...props}
       title="Impor mata kuliah"
-      description="Unggah file CSV atau JSON berisi kolom kode, nama, sks, kategori, dan jenis (deskripsi, prodi, dan departemen opsional). Dosen pengampu ditambahkan setelahnya."
+      description="Unggah file CSV atau JSON berisi kolom kode, nama, sks, kategori, dan jenis (deskripsi opsional). Dosen pengampu ditugaskan di halaman Penugasan Dosen."
       noun="mata kuliah"
       templateName="template-impor-mata-kuliah.csv"
       templateCsv={COURSE_TEMPLATE}
@@ -81,6 +99,64 @@ export function CourseImportModal(props: ModalBaseProps) {
         return { rows: previewCourseRows(parsed.rows, existing.map((course) => course.code)), error: null }
       }}
       submit={adminApi.importCourses}
+    />
+  )
+}
+
+function classColumns(courses: Course[]): ImportColumn<ClassImportRow>[] {
+  return [
+    { header: "Kode MK", value: (row) => row.course_code, className: "px-3 whitespace-nowrap" },
+    {
+      header: "NIP",
+      value: (row) => row.nip,
+      render: (row) =>
+        !(row as Previewed<ClassImportRow>).reason && isNewAssignment(row, courses) ? (
+          <span className="flex items-center gap-2">
+            {row.nip}
+            <Badge tone="primary">Penugasan baru</Badge>
+          </span>
+        ) : undefined,
+      className: "px-3 tabular-nums whitespace-nowrap",
+    },
+    {
+      header: "Periode",
+      value: (row) =>
+        row.academic_year && TERM_LABELS[row.term as Term]
+          ? `${formatAcademicYear(Number(row.academic_year))} ${TERM_LABELS[row.term as Term]}`
+          : row.academic_year || row.term || "Periode sekarang",
+      className: "px-3 whitespace-nowrap",
+    },
+    {
+      header: "Jadwal",
+      value: (row) =>
+        [row.schedule_day, [row.schedule_start_time, row.schedule_end_time].filter(Boolean).join("–"), row.room]
+          .filter(Boolean)
+          .join(", ") || "–",
+      className: "max-w-48 truncate px-3",
+    },
+  ]
+}
+
+export function ClassImportModal(props: ModalBaseProps) {
+  const [courses, setCourses] = useState<Course[]>([])
+  return (
+    <ImportModal<ClassImportRow>
+      {...props}
+      title="Impor kelas"
+      description="Unggah file CSV atau JSON berisi kolom kode_mk dan nip (tahun, semester, hari, jam_mulai, jam_selesai, dan ruang opsional). Tahun dan semester kosong berarti periode sekarang. Dosen yang belum ditugaskan ke mata kuliahnya akan ditugaskan otomatis. Huruf kelas diberikan otomatis sesuai urutan baris."
+      noun="kelas"
+      templateName="template-impor-kelas.csv"
+      templateCsv={CLASS_TEMPLATE}
+      columns={classColumns(courses)}
+      reasonLabels={CLASS_REASON_LABELS}
+      load={async (fileName, text) => {
+        const parsed = parseImportFile(CLASS_FIELDS, fileName, text)
+        if (parsed.error) return parsed
+        const [loaded, lecturers] = await Promise.all([adminApi.courses(), adminApi.users("lecturer")])
+        setCourses(loaded)
+        return { rows: previewClassRows(parsed.rows, loaded, lecturers), error: null }
+      }}
+      submit={adminApi.importClasses}
     />
   )
 }

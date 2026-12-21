@@ -127,7 +127,13 @@ def _widths(table, widths) -> None:
 
 def _header(doc, exam: Exam) -> None:
     lines = [(exam_heading(exam), True)]
-    lines += [(value, False) for value in (exam.course.study_program, exam.course.department) if value]
+    programs = sorted(
+        {user.study_program.id: user.study_program for cls in exam.classes for user in cls.students if user.study_program}.values(),
+        key=lambda program: program.label,
+    )
+    for values in ([p.label for p in programs], [p.department.name for p in programs]):
+        if values:
+            lines.append((", ".join(dict.fromkeys(values)), False))
     lines += [(CAMPUS_NAME, True), (CAMPUS_ADDRESS, False)]
     container = doc
     if LOGO_PATH.exists():

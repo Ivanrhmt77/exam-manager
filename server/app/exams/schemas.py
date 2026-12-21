@@ -185,8 +185,6 @@ class ExamCourse(BaseModel):
     id: UUID
     code: str
     name: str
-    study_program: str | None = None
-    department: str | None = None
 
 
 class ExamSummary(BaseModel):

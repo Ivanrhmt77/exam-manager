@@ -15,6 +15,7 @@ import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
 import { adminApi, type ManagedRole } from "@/features/admin/api"
 import { UserImportModal } from "@/features/admin/EntityImportModals"
+import { UNIT_LABEL } from "@/features/admin/importers"
 import UserFormModal from "@/features/admin/UserFormModal"
 
 type Action = { kind: "toggle" | "reset" | "delete"; user: User }
@@ -33,12 +34,19 @@ function identifierOf(user: User, role: ManagedRole) {
   return (role === "lecturer" ? user.nip : user.nrp) ?? "-"
 }
 
+function unitOf(user: User, role: ManagedRole) {
+  return role === "lecturer"
+    ? user.department && { id: user.department.id, label: user.department.code, title: user.department.name }
+    : user.study_program && { id: user.study_program.id, label: user.study_program.label, title: user.study_program.department.name }
+}
+
 export default function UsersPage({ role }: { role: ManagedRole }) {
   const copy = COPY[role]
   const toast = useToast()
   const { data, error, loading, reload } = useAsync(() => adminApi.users(role), [role])
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("")
+  const [unit, setUnit] = useState("")
   const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<User | null>(null)
@@ -50,9 +58,18 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
       (data ?? [])
         .filter((user) => matchesQuery(query, user.name, user.email, user.nip, user.nrp))
         .filter((user) => !status || (status === "active") === user.is_active)
+        .filter((user) => !unit || unitOf(user, role)?.id === unit)
         .sort((a, b) => a.name.localeCompare(b.name, "id")),
-    [data, query, status],
+    [data, query, status, unit, role],
   )
+  const unitOptions = useMemo(() => {
+    const options = new Map<string, string>()
+    for (const user of data ?? []) {
+      const value = unitOf(user, role)
+      if (value) options.set(value.id, value.label)
+    }
+    return Array.from(options, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "id"))
+  }, [data, role])
   const view = paginate(filtered, page)
 
   const openForm = (user: User | null) => {
@@ -127,6 +144,19 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
             }}
             placeholder={`Cari nama, email, atau ${copy.idLabel}`}
           />
+          <div className="w-56">
+            <SelectField
+              id="unit-filter"
+              aria-label={`Filter ${UNIT_LABEL[role].toLowerCase()}`}
+              placeholder={role === "lecturer" ? "Semua departemen" : "Semua program studi"}
+              options={unitOptions}
+              value={unit}
+              onChange={(event) => {
+                setUnit(event.target.value)
+                setPage(1)
+              }}
+            />
+          </div>
           <div className="w-40">
             <SelectField
               id="status-filter"
@@ -159,6 +189,7 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
                   <Th>Nama</Th>
                   <Th>{copy.idLabel}</Th>
                   <Th>Email</Th>
+                  <Th>{UNIT_LABEL[role]}</Th>
                   <Th>Status</Th>
                   <Th className="text-right">Aksi</Th>
                 </tr>
@@ -169,6 +200,13 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
                     <Td className="font-medium text-neutral-900">{user.name}</Td>
                     <Td className="tabular-nums">{identifierOf(user, role)}</Td>
                     <Td>{user.email}</Td>
+                    <Td>
+                      {unitOf(user, role) ? (
+                        <span title={unitOf(user, role)!.title}>{unitOf(user, role)!.label}</span>
+                      ) : (
+                        <span className="text-neutral-400">Belum diisi</span>
+                      )}
+                    </Td>
                     <Td>
                       <div className="flex flex-wrap gap-1.5">
                         <Badge tone={user.is_active ? "success" : "neutral"}>{user.is_active ? "Aktif" : "Nonaktif"}</Badge>

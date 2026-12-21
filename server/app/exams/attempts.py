@@ -28,7 +28,6 @@ ATTEMPT_NOT_FOUND = "Attempt not found"
 ANSWER_NOT_FOUND = "Answer not found"
 ATTEMPT_NOT_SUBMITTED = "Attempt has not been submitted"
 SCORE_ABOVE_POINTS = "score must not exceed the question points"
-NOT_ESSAY = "Only essay answers can be graded manually"
 
 
 def attempt_state(attempt: ExamAttempt | None) -> AttemptState:
@@ -150,12 +149,10 @@ def grade_answer(
         raise HTTPException(status.HTTP_404_NOT_FOUND, ANSWER_NOT_FOUND)
     if attempt.submitted_at is None:
         raise HTTPException(status.HTTP_409_CONFLICT, ATTEMPT_NOT_SUBMITTED)
-    if answer.question.question_type != QuestionType.ESSAY:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, NOT_ESSAY)
     if payload.score > Decimal(answer.question.points):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, SCORE_ABOVE_POINTS)
     answer.score = payload.score
-    answer.feedback = payload.feedback
+    answer.feedback = payload.feedback if answer.question.question_type == QuestionType.ESSAY else None
     answer.status = AnswerStatus.REVIEWED
     answer.method = GradingMethod.MANUAL
     answer.graded_by_user_id = user.id

@@ -44,7 +44,7 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
     () =>
       (students.data ?? [])
         .filter((user) => user.nrp && !enrolledIds.has(user.id))
-        .filter((user) => matchesQuery(query, user.name, user.nrp))
+        .filter((user) => matchesQuery(query, user.name, user.nrp, user.study_program?.label ?? ""))
         .sort((a, b) => (a.nrp ?? "").localeCompare(b.nrp ?? "")),
     [students.data, enrolledIds, query],
   )
@@ -99,7 +99,7 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
         {error && <Alert variant="error">{error}</Alert>}
         {mode === "pick" ? (
           <div className="flex flex-col gap-3">
-            <SearchInput value={query} onChange={setQuery} placeholder="Cari nama atau NRP" />
+            <SearchInput value={query} onChange={setQuery} placeholder="Cari nama, NRP, atau program studi" />
             <div className="max-h-72 overflow-y-auto rounded-xl border border-neutral-200">
               {students.loading && !students.data ? (
                 <p className="px-4 py-6 text-center type-body-md text-neutral-500">Memuat mahasiswa…</p>
@@ -122,6 +122,9 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
                         />
                         <span className="w-28 type-body-md text-neutral-500 tabular-nums">{user.nrp}</span>
                         <span className="flex-1 type-body-md text-neutral-900">{user.name}</span>
+                        <span className="type-body-sm text-neutral-500">
+                          {user.study_program?.label ?? "Tanpa prodi"}
+                        </span>
                         {!user.is_active && <span className="type-body-sm text-neutral-400">Nonaktif</span>}
                       </label>
                     </li>

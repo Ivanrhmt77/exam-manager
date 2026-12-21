@@ -3,12 +3,15 @@ import { validateClassForm, validateCourseForm, validateUserForm } from "@/featu
 
 describe("validateUserForm", () => {
   it("requires every field and a valid email", () => {
-    expect(validateUserForm({ name: " ", email: "a@", identifier: "" }, "NRP")).toEqual({
+    expect(validateUserForm({ name: " ", email: "a@", identifier: "", unit: "" }, "NRP", "Program studi")).toEqual({
       name: "Nama wajib diisi.",
       email: "Format email tidak valid.",
       identifier: "NRP wajib diisi.",
+      unit: "Program studi wajib dipilih.",
     })
-    expect(validateUserForm({ name: "Ani", email: "ani@pens.ac.id", identifier: "3123" }, "NRP")).toEqual({})
+    expect(
+      validateUserForm({ name: "Ani", email: "ani@pens.ac.id", identifier: "3123", unit: "p1" }, "NRP", "Program studi"),
+    ).toEqual({})
   })
 })
 

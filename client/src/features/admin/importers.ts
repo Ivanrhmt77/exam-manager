@@ -1,9 +1,9 @@
 import type { User } from "@/lib/auth"
-import type { CourseCategory, DeliveryType } from "@/shared/academic"
+import { DAYS, normalizeLabel, type Course, type CourseCategory, type DeliveryType, type Term } from "@/shared/academic"
 import type { FieldSpec } from "@/features/admin/importFile"
 import type { ManagedRole } from "@/features/admin/api"
 
-export type UserImportRow = { line: number; name: string; email: string; number: string }
+export type UserImportRow = { line: number; name: string; email: string; number: string; unit: string }
 
 export type CourseImportRow = {
   line: number
@@ -13,8 +13,18 @@ export type CourseImportRow = {
   credits: string
   category: string
   delivery_type: string
-  study_program: string
-  department: string
+}
+
+export type ClassImportRow = {
+  line: number
+  course_code: string
+  nip: string
+  academic_year: string
+  term: string
+  schedule_day: string
+  schedule_start_time: string
+  schedule_end_time: string
+  room: string
 }
 
 export type Previewed<R> = R & { reason: string | null }
@@ -23,11 +33,20 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const NUMBER_LABEL: Record<ManagedRole, string> = { lecturer: "NIP", student: "NRP" }
 
+export const UNIT_LABEL: Record<ManagedRole, string> = { lecturer: "Departemen", student: "Program studi" }
+
+const STUDY_PROGRAM_ALIASES = ["prodi", "program studi", "program_studi", "study_program", "study program"]
+
 export function userFields(role: ManagedRole): FieldSpec<keyof Omit<UserImportRow, "line">>[] {
   return [
     { key: "name", aliases: ["nama", "name", "nama lengkap", "nama_lengkap", "full name"], required: true },
     { key: "email", aliases: ["email", "e-mail", "surel"], required: true },
     { key: "number", aliases: role === "lecturer" ? ["nip"] : ["nrp", "nim"], required: true },
+    {
+      key: "unit",
+      aliases: role === "lecturer" ? ["departemen", "department", "dept", "jurusan"] : STUDY_PROGRAM_ALIASES,
+      required: true,
+    },
   ]
 }
 
@@ -40,19 +59,26 @@ export function userReasonLabels(role: ManagedRole): Record<string, string> {
     duplicate_in_file: `Email/${number} ganda di file`,
     email_exists: "Email sudah terdaftar",
     number_exists: `${number} sudah terdaftar`,
+    missing_department: "Departemen kosong",
+    department_not_found: "Departemen tidak ditemukan (isi kode atau nama departemen)",
+    missing_study_program: "Program studi kosong",
+    study_program_not_found: "Program studi tidak ditemukan (mis. S.Tr. Teknik Informatika)",
   }
 }
 
 export const USER_TEMPLATES: Record<ManagedRole, string> = {
-  lecturer: "nama,email,nip\nBudi Santoso,budi.santoso@pens.ac.id,198001012010011001\n",
-  student: "nama,email,nrp\nAni Lestari,ani.lestari@student.pens.ac.id,3123600001\n",
+  lecturer: "nama,email,nip,departemen\nBudi Santoso,budi.santoso@pens.ac.id,198001012010011001,DTIK\n",
+  student: "nama,email,nrp,prodi\nAni Lestari,ani.lestari@student.pens.ac.id,3123600001,S.Tr. Teknik Informatika\n",
 }
 
 export function previewUserRows(
   role: ManagedRole,
   rows: UserImportRow[],
   existing: Pick<User, "email" | "nip" | "nrp">[],
+  units: string[],
 ): Previewed<UserImportRow>[] {
+  const knownUnits = new Set(units.map(normalizeLabel))
+  const lecturer = role === "lecturer"
   const emails = new Set(existing.map((user) => user.email.toLowerCase()))
   const numbers = new Set(existing.map((user) => (role === "lecturer" ? user.nip : user.nrp)).filter(Boolean))
   const seenEmails = new Set<string>()
@@ -63,6 +89,8 @@ export function previewUserRows(
     if (!row.name) reason = "missing_name"
     else if (!EMAIL_PATTERN.test(email)) reason = "invalid_email"
     else if (!row.number) reason = "missing_number"
+    else if (!row.unit.trim()) reason = lecturer ? "missing_department" : "missing_study_program"
+    else if (!knownUnits.has(normalizeLabel(row.unit))) reason = lecturer ? "department_not_found" : "study_program_not_found"
     else if (seenEmails.has(email) || seenNumbers.has(row.number)) reason = "duplicate_in_file"
     else if (emails.has(email)) reason = "email_exists"
     else if (numbers.has(row.number)) reason = "number_exists"
@@ -79,8 +107,6 @@ export const COURSE_FIELDS: FieldSpec<keyof Omit<CourseImportRow, "line">>[] = [
   { key: "credits", aliases: ["sks", "credits", "kredit"], required: true },
   { key: "category", aliases: ["kategori", "category"], required: true },
   { key: "delivery_type", aliases: ["jenis", "delivery_type", "delivery type", "jenis perkuliahan", "tipe"], required: true },
-  { key: "study_program", aliases: ["prodi", "program studi", "program_studi", "study_program"], required: false },
-  { key: "department", aliases: ["departemen", "department", "jurusan"], required: false },
 ]
 
 export const COURSE_REASON_LABELS: Record<string, string> = {
@@ -94,7 +120,7 @@ export const COURSE_REASON_LABELS: Record<string, string> = {
 }
 
 export const COURSE_TEMPLATE =
-  "kode,nama,sks,kategori,jenis,deskripsi,prodi,departemen\nIF-201,Basis Data,3,MW,Teori,Perancangan dan kueri basis data relasional,D4 Teknik Informatika,Teknik Informatika dan Komputer\n"
+  "kode,nama,sks,kategori,jenis,deskripsi\nIF-201,Basis Data,3,MW,Teori,Perancangan dan kueri basis data relasional\n"
 
 const CATEGORIES: CourseCategory[] = ["MW", "MPP", "MPI", "MPK", "MBKM"]
 
@@ -131,6 +157,106 @@ export function previewCourseRows(rows: CourseImportRow[], existingCodes: string
     else if (seen.has(row.code)) reason = "duplicate_in_file"
     else if (taken.has(row.code)) reason = "code_exists"
     if (row.code) seen.add(row.code)
+    return { ...row, reason }
+  })
+}
+
+export const CLASS_FIELDS: FieldSpec<keyof Omit<ClassImportRow, "line">>[] = [
+  { key: "course_code", aliases: ["kode_mk", "kode mk", "kode", "kode mata kuliah", "course_code"], required: true },
+  { key: "nip", aliases: ["nip", "nip dosen", "nip_dosen"], required: true },
+  { key: "academic_year", aliases: ["tahun", "tahun akademik", "tahun_akademik", "academic_year"], required: false },
+  { key: "term", aliases: ["semester", "term"], required: false },
+  { key: "schedule_day", aliases: ["hari", "day"], required: false },
+  { key: "schedule_start_time", aliases: ["jam_mulai", "jam mulai", "mulai", "start"], required: false },
+  { key: "schedule_end_time", aliases: ["jam_selesai", "jam selesai", "selesai", "end"], required: false },
+  { key: "room", aliases: ["ruang", "ruangan", "room"], required: false },
+]
+
+export const CLASS_REASON_LABELS: Record<string, string> = {
+  missing_course_code: "Kode mata kuliah kosong",
+  course_not_found: "Kode mata kuliah tidak ditemukan",
+  missing_nip: "NIP kosong",
+  lecturer_not_found: "NIP dosen tidak ditemukan",
+  lecturer_inactive: "Dosen nonaktif",
+  incomplete_period: "Tahun dan semester harus diisi keduanya atau dikosongkan",
+  invalid_year: "Tahun akademik tidak valid",
+  invalid_term: "Semester tidak dikenal (Ganjil, Genap, Antara Ganjil, Antara Genap)",
+  invalid_day: "Hari tidak dikenal (Senin–Sabtu)",
+  invalid_time: "Jam tidak valid (format JJ:MM)",
+  invalid_time_range: "Jam selesai harus setelah jam mulai",
+}
+
+export const CLASS_TEMPLATE =
+  "kode_mk,nip,tahun,semester,hari,jam_mulai,jam_selesai,ruang\nIF-201,198001012010011001,,,Senin,08:00,10:30,TC-301\nIF-201,198001012010011001,,,Rabu,13:00,15:30,TC-302\n"
+
+const TERM_ALIASES: Record<string, Term> = {
+  ganjil: "odd",
+  odd: "odd",
+  genap: "even",
+  even: "even",
+  "antara ganjil": "odd_short",
+  odd_short: "odd_short",
+  "antara genap": "even_short",
+  even_short: "even_short",
+}
+
+function normalizeTime(value: string) {
+  const match = value.trim().match(/^(\d{1,2})[.:](\d{2})$/)
+  return match ? `${match[1].padStart(2, "0")}:${match[2]}` : value.trim()
+}
+
+function normalizeClassRow(row: ClassImportRow): ClassImportRow {
+  const term = row.term.trim().toLowerCase().replace(/\s+/g, " ")
+  const day = row.schedule_day.trim().toLowerCase()
+  return {
+    ...row,
+    course_code: row.course_code.trim(),
+    nip: row.nip.trim(),
+    academic_year: row.academic_year.trim().split("/")[0],
+    term: TERM_ALIASES[term] ?? term,
+    schedule_day: DAYS.find((item) => item.toLowerCase() === day) ?? row.schedule_day.trim(),
+    schedule_start_time: normalizeTime(row.schedule_start_time),
+    schedule_end_time: normalizeTime(row.schedule_end_time),
+    room: row.room.trim(),
+  }
+}
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export function isNewAssignment(
+  row: Pick<ClassImportRow, "course_code" | "nip">,
+  courses: Pick<Course, "code" | "lecturers">[],
+) {
+  const course = courses.find((item) => item.code === row.course_code)
+  return Boolean(course && row.nip && !course.lecturers.some((item) => item.nip === row.nip))
+}
+
+export function previewClassRows(
+  rows: ClassImportRow[],
+  courses: Pick<Course, "code" | "lecturers">[],
+  lecturers: Pick<User, "id" | "role" | "nip" | "is_active">[],
+): Previewed<ClassImportRow>[] {
+  const byCode = new Map(courses.map((course) => [course.code, course]))
+  const byNip = new Map(lecturers.filter((user) => user.role === "lecturer" && user.nip).map((user) => [user.nip, user]))
+  return rows.map((raw) => {
+    const row = normalizeClassRow(raw)
+    const course = byCode.get(row.course_code)
+    const lecturer = byNip.get(row.nip)
+    const year = Number(row.academic_year)
+    const start = row.schedule_start_time
+    const end = row.schedule_end_time
+    let reason: string | null = null
+    if (!row.course_code) reason = "missing_course_code"
+    else if (!course) reason = "course_not_found"
+    else if (!row.nip) reason = "missing_nip"
+    else if (!lecturer) reason = "lecturer_not_found"
+    else if (!lecturer.is_active) reason = "lecturer_inactive"
+    else if (Boolean(row.academic_year) !== Boolean(row.term)) reason = "incomplete_period"
+    else if (row.academic_year && !(/^\d{4}$/.test(row.academic_year) && year >= 2000 && year <= 2100)) reason = "invalid_year"
+    else if (row.term && !Object.values(TERM_ALIASES).includes(row.term as Term)) reason = "invalid_term"
+    else if (row.schedule_day && !DAYS.includes(row.schedule_day)) reason = "invalid_day"
+    else if ((start && !TIME_PATTERN.test(start)) || (end && !TIME_PATTERN.test(end))) reason = "invalid_time"
+    else if (start && end && end <= start) reason = "invalid_time_range"
     return { ...row, reason }
   })
 }

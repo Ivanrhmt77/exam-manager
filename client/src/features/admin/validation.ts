@@ -1,14 +1,15 @@
-export type UserFormValues = { name: string; email: string; identifier: string }
+export type UserFormValues = { name: string; email: string; identifier: string; unit: string }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function validateUserForm(values: UserFormValues, identifierLabel: string) {
+export function validateUserForm(values: UserFormValues, identifierLabel: string, unitLabel: string) {
   const errors: Partial<Record<keyof UserFormValues, string>> = {}
   if (!values.name.trim()) errors.name = "Nama wajib diisi."
   const email = values.email.trim()
   if (!email) errors.email = "Email wajib diisi."
   else if (!EMAIL_PATTERN.test(email)) errors.email = "Format email tidak valid."
   if (!values.identifier.trim()) errors.identifier = `${identifierLabel} wajib diisi.`
+  if (!values.unit) errors.unit = `${unitLabel} wajib dipilih.`
   return errors
 }
 
@@ -19,8 +20,6 @@ export type CourseFormValues = {
   credits: string
   category: string
   delivery_type: string
-  study_program: string
-  department: string
 }
 
 export function validateCourseForm(values: CourseFormValues) {

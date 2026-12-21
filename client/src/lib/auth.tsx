@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Navigate, useLocation, useNavigate } from "react-router"
 import { Loader2 } from "lucide-react"
 import { api, clearToken, getToken, setAuthErrorHandler, setToken } from "@/lib/api"
+import type { DepartmentBrief, StudyProgramBrief } from "@/shared/academic"
 
 export type UserRole = "admin" | "lecturer" | "student"
 
@@ -14,6 +15,8 @@ export type User = {
   nrp: string | null
   is_active: boolean
   must_change_password: boolean
+  study_program?: StudyProgramBrief | null
+  department?: DepartmentBrief | null
 }
 
 type LoginResponse = {

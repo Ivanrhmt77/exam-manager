@@ -117,8 +117,6 @@ def course_out(course: Course) -> ExamCourse:
         id=course.id,
         code=course.code,
         name=course.name,
-        study_program=course.study_program,
-        department=course.department,
     )
 
 

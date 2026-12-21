@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.academic.classes import CLASS_OPTIONS, CLASS_ORDER, class_students
 from app.academic.models import Class, Course, UserCourse
-from app.academic.period import current_period, with_status
+from app.academic.period import current_period, with_class_info
 from app.academic.schemas import ClassOut, ClassStudentOut, CourseOut, MyCourseOut
 from app.database import get_db
 from app.deps import require_course_access, require_lecturer
@@ -67,12 +67,12 @@ def my_course(course: Course = Depends(require_course_access)):
 @router.get("/classes", response_model=list[ClassOut])
 def my_classes(user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
     query = _my_classes(user).order_by(*CLASS_ORDER)
-    return with_status(db, db.scalars(query).all())
+    return with_class_info(db, db.scalars(query).all())
 
 
 @router.get("/classes/{class_id}", response_model=ClassOut)
 def my_class(class_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
-    return with_status(db, [_get_my_class(db, user, class_id)])[0]
+    return with_class_info(db, [_get_my_class(db, user, class_id)])[0]
 
 
 @router.get("/classes/{class_id}/students", response_model=list[ClassStudentOut])

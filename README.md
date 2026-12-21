@@ -61,4 +61,5 @@ pnpm dev                      # http://localhost:5173
 ## Perintah lain
 
 - `python -m app.seed --only users courses`: seed sebagian tabel.
+- `python -m app.seed_physics`: data kecil untuk uji end-to-end (departemen DTIK + 4 program studi, 1 admin, 1 dosen, mata kuliah Fisika, kelas A dan B pada periode berjalan, masing-masing 5 mahasiswa; kelas B gabungan dua prodi).
 - `python -m app.materials.cli <file> --out <folder>`: menjalankan pipeline materi (ekstraksi → segmentasi → chunking) tanpa database.

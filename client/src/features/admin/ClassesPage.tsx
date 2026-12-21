@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import { CalendarX, Pencil, Plus, Trash2 } from "lucide-react"
+import { CalendarX, FileUp, Pencil, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { matchesQuery, paginate } from "@/lib/pagination"
 import { useAsync } from "@/lib/useAsync"
@@ -13,9 +13,10 @@ import SearchInput from "@/shared/SearchInput"
 import SelectField from "@/shared/SelectField"
 import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
-import { CLASS_STATUS_LABELS, formatPeriod, formatSchedule, periodOptions, toOptions, type ClassItem } from "@/shared/academic"
+import { CLASS_STATUS_LABELS, formatPeriod, formatSchedule, periodOptions, programLabels, toOptions, type ClassItem } from "@/shared/academic"
 import { adminApi } from "@/features/admin/api"
 import ClassFormModal from "@/features/admin/ClassFormModal"
+import { ClassImportModal } from "@/features/admin/EntityImportModals"
 
 export default function ClassesPage() {
   const toast = useToast()
@@ -24,22 +25,30 @@ export default function ClassesPage() {
   const [query, setQuery] = useState("")
   const [period, setPeriod] = useState("")
   const [status, setStatus] = useState("")
+  const [program, setProgram] = useState("")
   const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<ClassItem | null>(null)
   const [deleting, setDeleting] = useState<ClassItem | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
 
   const periods = useMemo(() => periodOptions(classes.data ?? []), [classes.data])
   const filtered = useMemo(
     () =>
       (classes.data ?? []).filter(
         (item) =>
-          matchesQuery(query, item.name, item.course.code, item.course.name, item.lecturer.name) &&
+          matchesQuery(query, item.name, item.course.code, item.course.name, item.lecturer.name, programLabels(item)) &&
           (!period || `${item.academic_year}:${item.term}` === period) &&
-          (!status || item.status === status),
+          (!status || item.status === status) &&
+          (!program || item.study_programs.some((entry) => entry.id === program)),
       ),
-    [classes.data, query, period, status],
+    [classes.data, query, period, status, program],
   )
+  const programOptions = useMemo(() => {
+    const options = new Map<string, string>()
+    for (const item of classes.data ?? []) for (const entry of item.study_programs) options.set(entry.id, entry.label)
+    return Array.from(options, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "id"))
+  }, [classes.data])
   const view = paginate(filtered, page)
   const resetPage = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value)
@@ -52,21 +61,37 @@ export default function ClassesPage() {
         title="Kelas"
         description="Kelola kelas per periode dan pesertanya."
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setFormOpen(true)
-            }}
-            disabled={!courses.data}
-          >
-            <Plus aria-hidden="true" />
-            Tambah kelas
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <FileUp aria-hidden="true" />
+              Impor dari file
+            </Button>
+            <Button
+              onClick={() => {
+                setEditing(null)
+                setFormOpen(true)
+              }}
+              disabled={!courses.data}
+            >
+              <Plus aria-hidden="true" />
+              Tambah kelas
+            </Button>
+          </>
         }
       />
       <Panel>
         <PanelToolbar>
           <SearchInput value={query} onChange={resetPage(setQuery)} placeholder="Cari kelas, mata kuliah, atau dosen" />
+          <div className="w-56">
+            <SelectField
+              id="class-program-filter"
+              aria-label="Filter program studi"
+              placeholder="Semua program studi"
+              options={programOptions}
+              value={program}
+              onChange={(event) => resetPage(setProgram)(event.target.value)}
+            />
+          </div>
           <div className="w-48">
             <SelectField
               id="period-filter"
@@ -99,7 +124,7 @@ export default function ClassesPage() {
             description={
               classes.data?.length
                 ? "Ubah kata kunci atau filter."
-                : "Tugaskan dosen ke mata kuliah terlebih dahulu, lalu buat kelasnya."
+                : "Tugaskan dosen di halaman Penugasan Dosen, lalu tambahkan kelas atau impor dari file."
             }
           />
         ) : (
@@ -123,7 +148,10 @@ export default function ClassesPage() {
                       <Link to={`/admin/classes/${item.id}`} className="font-medium text-primary-700 hover:underline">
                         {item.name}
                       </Link>
-                      <p className="type-body-sm text-neutral-500">{item.course.code}</p>
+                      <p className="type-body-sm text-neutral-500">
+                        {item.course.code}
+                        {item.study_programs.length > 0 ? ` · ${programLabels(item)}` : ""}
+                      </p>
                     </Td>
                     <Td>{item.lecturer.name}</Td>
                     <Td>{formatPeriod(item.academic_year, item.term)}</Td>
@@ -179,6 +207,16 @@ export default function ClassesPage() {
           setFormOpen(false)
           toast(created ? `${saved.name} dibuat.` : `${saved.name} diperbarui.`)
           classes.reload()
+          courses.reload()
+        }}
+      />
+      <ClassImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(created) => {
+          if (created > 0) toast(`${created} kelas diimpor.`)
+          classes.reload()
+          courses.reload()
         }}
       />
       {deleting && (
@@ -191,6 +229,7 @@ export default function ClassesPage() {
             await adminApi.deleteClass(deleting.id)
             toast(`${deleting.name} dihapus.`)
             classes.reload()
+            courses.reload()
           }}
           onClose={() => setDeleting(null)}
         />

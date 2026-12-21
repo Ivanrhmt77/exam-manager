@@ -15,11 +15,7 @@ from test_topics import add_topic, make_course
 
 @pytest.fixture
 def course(db):
-    course = make_course(db, "IF-501")
-    course.study_program = "Program Studi Teknik Informatika"
-    course.department = "Departemen Teknik Informatika dan Komputer"
-    db.flush()
-    return course
+    return make_course(db, "IF-501")
 
 
 @pytest.fixture
@@ -37,7 +33,13 @@ def headers(auth, lecturer):
 
 def add_class(db, lecturer, course, name, year=2026, term=Term.ODD, index=0):
     assignment = db.query(UserCourse).filter_by(user_id=lecturer.id, course_id=course.id).one()
-    cls = Class(user_course_id=assignment.id, class_index=index, name=name, academic_year=year, term=term)
+    cls = Class(
+        user_course_id=assignment.id,
+        class_index=index,
+        name=name,
+        academic_year=year,
+        term=term,
+    )
     db.add(cls)
     db.flush()
     return cls
@@ -216,7 +218,6 @@ def test_exam_copies_questions_from_set(client, course, headers):
     question_set = filled_set(client, course, headers, [first, second], points=(40, 60))
     exam = create_exam(client, course, headers, question_set)
     assert exam["question_set"] == {"id": question_set["id"], "title": "Paket Basis Data"}
-    assert exam["course"]["study_program"] == "Program Studi Teknik Informatika"
     assert exam["lecturer_name"] == "Dr. Dosen Penguji"
     assert exam["question_count"] == 2 and exam["total_points"] == "100.00"
     assert exam["questions"][0]["options"][0] == {"content": "Primary key", "is_correct": True}
@@ -430,11 +431,14 @@ def _docx_text(content: bytes) -> str:
     return "\n".join(parts)
 
 
-def test_document_docx_follows_template(client, db, course, headers, lecturer):
+def test_document_docx_follows_template(client, db, course, headers, lecturer, make_user, study_program):
     first = create(client, course, headers, mc())
     second = create(client, course, headers, {**PAYLOADS["short_answer"], "accepted_answers": ["drop"]})
     exam = create_exam(client, course, headers, filled_set(client, course, headers, [first, second], points=(1, 2)))
     cls = add_class(db, lecturer, course, "3 D4 IT A")
+    student = make_user(UserRole.STUDENT, study_program_id=study_program.id)
+    db.add(ClassStudent(class_id=cls.id, user_id=student.id))
+    db.flush()
     client.put(f"/api/v1/exams/{exam['id']}", json={**EXAM, "class_ids": [str(cls.id)]}, headers=headers)
 
     response = client.get(f"/api/v1/exams/{exam['id']}/document?format=docx", headers=headers)
@@ -443,7 +447,7 @@ def test_document_docx_follows_template(client, db, course, headers, lecturer):
     text = _docx_text(response.content)
     for expected in (
         "Ujian Akhir Semester Ganjil Tahun Akademik 2026/2027",
-        "Program Studi Teknik Informatika",
+        "S.Tr. Teknik Informatika",
         "Departemen Teknik Informatika dan Komputer",
         "POLITEKNIK ELEKTRONIKA NEGERI SURABAYA",
         "Dr. Dosen Penguji",
@@ -500,23 +504,3 @@ def test_document_heading_for_other_type_and_short_term(client, db, course, head
 def test_accepted_answers_validation(client, course, headers, payload):
     response = client.post(f"/api/v1/courses/{course.id}/questions", json=payload, headers=headers)
     assert response.status_code == 422
-
-
-def test_course_study_program_and_department(client, admin_headers):
-    payload = {
-        "code": "IF-777",
-        "name": "Kecerdasan Buatan",
-        "credits": 3,
-        "category": "MW",
-        "delivery_type": "theoretical",
-        "study_program": " Program Studi Teknik Informatika ",
-        "department": "",
-    }
-    created = client.post("/api/v1/courses", json=payload, headers=admin_headers).json()
-    assert created["study_program"] == "Program Studi Teknik Informatika"
-    assert created["department"] is None
-    updated = client.patch(
-        f"/api/v1/courses/{created['id']}", json={"department": "Departemen Teknik Informatika"}, headers=admin_headers
-    ).json()
-    assert updated["department"] == "Departemen Teknik Informatika"
-    assert updated["study_program"] == "Program Studi Teknik Informatika"

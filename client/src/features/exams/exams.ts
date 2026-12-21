@@ -48,7 +48,7 @@ export type ExamQuestion = {
   explanation: string | null
 }
 
-export type ExamCourse = { id: string; code: string; name: string; study_program: string | null; department: string | null }
+export type ExamCourse = { id: string; code: string; name: string }
 
 export type UpcomingExam = ExamSummary & { course: ExamCourse }
 

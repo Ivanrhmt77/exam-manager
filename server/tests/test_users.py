@@ -5,7 +5,16 @@ from sqlalchemy.exc import IntegrityError
 from app.users.models import User, UserRole
 
 
+@pytest.fixture(autouse=True)
+def program(study_program):
+    return study_program
+
+
 def create(client, headers, **body):
+    if body.get("role") == "lecturer":
+        body.setdefault("department_id", client.get("/api/v1/departments", headers=headers).json()[0]["id"])
+    if body.get("role") == "student":
+        body.setdefault("study_program_id", client.get("/api/v1/study-programs", headers=headers).json()[0]["id"])
     return client.post("/api/v1/users", headers=headers, json=body)
 
 
@@ -182,7 +191,10 @@ def test_import_students_creates_valid_rows_and_reports_others(client, admin_hea
         {"line": 7, "name": "Ani Lagi", "email": "ani.import@pens.ac.id", "number": "9100000005"},
         {"line": 8, "name": "Eka", "email": existing.email, "number": "9100000006"},
         {"line": 9, "name": "Fani", "email": "fani.import@pens.ac.id", "number": existing.nrp},
+        {"line": 10, "name": "Gita", "email": "gita.import@pens.ac.id", "number": "9100000007", "study_program": ""},
+        {"line": 11, "name": "Hadi", "email": "hadi.import@pens.ac.id", "number": "9100000008", "study_program": "D3 Teknik Komputer"},
     ]
+    rows = [{"study_program": "S.Tr. Teknik Informatika", **row} for row in rows]
     res = client.post(
         "/api/v1/users/import", headers=admin_headers, json={"role": "student", "rows": rows}
     )
@@ -201,7 +213,10 @@ def test_import_students_creates_valid_rows_and_reports_others(client, admin_hea
         {"line": 7, "reason": "duplicate_in_file"},
         {"line": 8, "reason": "email_exists"},
         {"line": 9, "reason": "number_exists"},
+        {"line": 10, "reason": "missing_study_program"},
+        {"line": 11, "reason": "study_program_not_found"},
     ]
+    assert body["created"][0]["study_program"]["label"] == "S.Tr. Teknik Informatika"
 
     login = client.post(
         "/api/v1/auth/login", json={"email": "ani.import@pens.ac.id", "password": "9100000001"}
@@ -220,7 +235,10 @@ def test_import_lecturers_uses_nip(client, admin_headers, make_user):
     rows = [
         {"line": 2, "name": "Dosen Impor", "email": "dosen.impor@pens.ac.id", "number": "198001012020011001"},
         {"line": 3, "name": "Dosen Lama", "email": "dosen.lama@pens.ac.id", "number": existing.nip},
+        {"line": 4, "name": "Tanpa Dept", "email": "tanpa.dept@pens.ac.id", "number": "198001012020011002", "department": ""},
+        {"line": 5, "name": "Dept Asing", "email": "dept.asing@pens.ac.id", "number": "198001012020011003", "department": "DXYZ"},
     ]
+    rows = [{"department": "dtik", **row} for row in rows]
     res = client.post(
         "/api/v1/users/import", headers=admin_headers, json={"role": "lecturer", "rows": rows}
     )
@@ -230,7 +248,12 @@ def test_import_lecturers_uses_nip(client, admin_headers, make_user):
     assert [(u["role"], u["nip"], u["nrp"]) for u in created] == [
         ("lecturer", "198001012020011001", None)
     ]
-    assert res.json()["skipped"] == [{"line": 3, "reason": "number_exists"}]
+    assert res.json()["skipped"] == [
+        {"line": 3, "reason": "number_exists"},
+        {"line": 4, "reason": "missing_department"},
+        {"line": 5, "reason": "department_not_found"},
+    ]
+    assert created[0]["department"]["code"] == "DTIK"
     login = client.post(
         "/api/v1/auth/login",
         json={"email": "dosen.impor@pens.ac.id", "password": "198001012020011001"},

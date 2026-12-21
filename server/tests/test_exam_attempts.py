@@ -302,19 +302,20 @@ def test_grade_and_publish_results(client, db, course, headers, klass, student_h
 
     assert client.put(grade_url, json={"score": 61}, headers=headers).status_code == 422
     choice_url = f"{review_url}/answers/{client.get(review_url, headers=headers).json()['answers'][0]['id']}"
-    refused = client.put(choice_url, json={"score": 5}, headers=headers).json()["detail"]
-    assert refused == "Only essay answers can be graded manually"
+    changed = client.put(choice_url, json={"score": 5, "feedback": "Abaikan"}, headers=headers).json()["answers"][0]
+    assert (changed["score"], changed["status"], changed["method"]) == ("5.00", "reviewed", "manual")
+    assert changed["feedback"] is None
     graded = client.put(grade_url, json={"score": 45.5, "feedback": " Kurang contoh. "}, headers=headers).json()
     assert (graded["answers"][3]["status"], graded["answers"][3]["method"]) == ("reviewed", "manual")
     assert graded["answers"][3]["feedback"] == "Kurang contoh."
-    assert graded["score"] == "55.50"
+    assert graded["score"] == "50.50"
 
     published = client.post(publish_url, headers=headers)
     assert published.status_code == 200, published.text
     assert published.json()["results_published_at"] is not None
 
     result = client.get(f"/api/v1/student/exams/{exam['id']}/result", headers=student_headers).json()
-    assert result["score"] == "55.50" and result["total_points"] == "100.00"
+    assert result["score"] == "50.50" and result["total_points"] == "100.00"
     assert result["answers"][0]["options"][0] and "answer_key" not in result["answers"][2]
     assert "score" not in result["answers"][0] and "feedback" not in result["answers"][3]
     assert result["show_answer_key"] is True and result["answer_key_available"] is True
@@ -328,7 +329,7 @@ def test_grade_and_publish_results(client, db, course, headers, klass, student_h
     hidden = client.get(f"/api/v1/student/exams/{exam['id']}/result", headers=student_headers).json()
     assert hidden["answer_key_available"] is False and hidden["answer_key"] == []
     summary = client.get(f"/api/v1/student/exams/{exam['id']}", headers=student_headers).json()
-    assert summary["results_published"] is True and summary["attempt"]["score"] == "55.50"
+    assert summary["results_published"] is True and summary["attempt"]["score"] == "50.50"
 
 
 def test_results_without_essay_are_visible_after_submit(client, db, course, headers, klass, student_headers):

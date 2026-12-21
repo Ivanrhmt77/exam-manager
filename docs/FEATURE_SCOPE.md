@@ -53,9 +53,10 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | ADM-1 | CRUD dosen + aktivasi/nonaktif | Password awal = NIP. Hapus ditolak (409) jika dosen masih punya konten |
 | ADM-2 | CRUD mahasiswa + aktivasi/nonaktif | Password awal = NRP |
 | ADM-3 | CRUD mata kuliah | Hapus ditolak (409) jika masih punya materi/soal |
-| ADM-4 | Penugasan dosen ke mata kuliah (`user_courses`) | |
+| ADM-4 | Penugasan dosen ke mata kuliah (`user_courses`) di halaman Penugasan Dosen; kelas hanya untuk dosen yang ditugaskan (D-53) | |
 | ADM-5 | CRUD kelas (satu dosen + satu mata kuliah + periode) | Backend sudah ada |
 | ADM-6 | Kelola peserta kelas (tambah/keluarkan mahasiswa) | Selesai di M2 |
+| ADM-11 | Kelola departemen dan program studi (jenjang D3, S.Tr., LJ); mahasiswa punya program studi, dosen punya departemen; program studi kelas diturunkan dari peserta (kelas gabungan); filter di halaman Dosen, Mahasiswa, dan Kelas | D-54 |
 | ADM-10 | Periode akademik berjalan otomatis; admin menjadwalkan tanggal mulai periode (mis. Antara lebih awal); periode tampil di topbar semua role; status kelas (Aktif/Selesai/Mendatang) dihitung dari periode | D-42 |
 
 ### 1.3 Materi dan pemrosesan dokumen (Dosen) — M4, M5
@@ -127,7 +128,7 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | PRN-1 | Unduh naskah soal **PDF** dan **DOCX** dari halaman ujian dengan template institusi: logo, kop (jenis ujian, semester Ganjil/Genap dan tahun akademik dari periode ujian, program studi, departemen, kampus, alamat), tabel info (Mata Kuliah, Dosen, Kelas, Sifat, Durasi, Hari/tanggal), "Awali dengan membaca doa", Catatan, soal bernomor dengan bobot persen, penutup | Dibuat server (`python-docx` + LibreOffice, sudah ada) |
 | PRN-2 | Unduh kunci jawaban PDF/DOCX (kunci, jawaban alternatif, rubrik) | |
 | BANK-5 | Jawaban alternatif untuk soal isian singkat di form bank soal | Dipakai penilaian isian singkat (GRD-2) dan kunci jawaban; tidak ada di form review generasi (diisi setelah soal masuk bank) |
-| ADM-10 | Program studi dan departemen pada form mata kuliah (admin) | Dipakai di kop naskah; kampus, alamat, logo tetap (A-18) |
+| ADM-10 | Program studi dan departemen di kop naskah | Sejak D-54 diambil dari program studi mahasiswa peserta (bukan isian mata kuliah); kampus, alamat, logo tetap (A-18) |
 
 ### 1.9 Ujian online — milestone M9
 
@@ -147,7 +148,7 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | GRD-1 | PG dan B/S dinilai otomatis dengan kunci | M9 |
 | GRD-2 | Isian singkat dinilai otomatis tanpa LLM: normalisasi lalu cocok dengan kunci atau jawaban alternatif (BANK-5); tidak cocok → 0, dapat diubah dosen | M9 |
 | GRD-4 | Esai: LLM few-shot skor 0–5 berdasarkan deskripsi rubrik, kunci, dan rubrik soal (± kecocokan kata kunci), mengikuti PA Salsabilla | M10 |
-| GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan; nilai dan umpan balik manual hanya untuk esai (D-52); filter "perlu ditinjau" (esai) | M9 (manual), M10 (usulan AI) |
+| GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan; esai wajib dinilai dosen, nilai semua tipe dapat diubah lewat tombol Ubah, umpan balik hanya esai (D-52); filter "perlu ditinjau" (esai) | M9 (manual), M10 (usulan AI) |
 | GRD-6 | Rekap nilai per ujian (nilai per mahasiswa, rata-rata, terendah, tertinggi) dan **Terbitkan nilai** (hanya ujian berisi esai; ujian tanpa esai langsung terlihat mahasiswa setelah dikumpulkan) | M9 |
 | GRD-7 | Mahasiswa melihat hasil setelah nilai terbit (ujian tanpa esai: setelah dikumpulkan): nilai akhir, soal dan jawaban sendiri (tanpa skor per soal/benar-salah); halaman yang sama berubah menjadi **kunci dan pembahasan** bila diaktifkan dosen, setelah jadwal berakhir (D-52) | M9 |
 
@@ -161,7 +162,7 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | DASH-3 | Dashboard mahasiswa: sapaan + ringkasan akun | M1 |
 | ADM-7 | Admin reset password pengguna (kembali ke NIP/NRP + `must_change_password`) | M2 |
 | ADM-8 | Tambah peserta kelas massal (tempel daftar NRP) | M2 |
-| ADM-9 | Impor dosen, mahasiswa, dan mata kuliah dari file CSV/JSON (baris valid dibuat, baris bermasalah dilaporkan) | M2 |
+| ADM-9 | Impor dosen (+ departemen), mahasiswa (+ program studi), mata kuliah, dan kelas (kode mata kuliah + NIP dosen; penugasan yang belum ada ditambahkan, D-53/D-54) dari file CSV/JSON (baris valid dibuat, baris bermasalah dilaporkan) | M2 |
 | CLS-1 | "Kelas Saya" dosen dan detail kelas, hanya baca | M2 |
 | CLS-2 | Kartu Mata Kuliah Saya menampilkan jumlah kelas aktif dosen; halaman Ringkasan mata kuliah (info mata kuliah + kelas dosen) | D-42 |
 | GEN-6 | Riwayat generasi per mata kuliah (parameter, status, waktu respons, jumlah diterima); riwayat dapat dihapus | M7 (hapus riwayat D-45) |

@@ -84,6 +84,17 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "user_id must belong to an existing lecturer": "Dosen tidak ditemukan.",
   "Lecturer is already assigned to this course": "Dosen sudah ditugaskan pada mata kuliah ini.",
   "Assignment not found": "Penugasan dosen tidak ditemukan.",
+  "Lecturer is not assigned to this course": "Dosen belum ditugaskan ke mata kuliah ini. Tugaskan di halaman Penugasan Dosen.",
+  "Department not found": "Departemen tidak ditemukan.",
+  "Study program not found": "Program studi tidak ditemukan.",
+  "Department code or name already registered": "Kode atau nama departemen sudah terdaftar.",
+  "Study program already registered": "Program studi dengan jenjang dan nama ini sudah terdaftar.",
+  "Department still has study programs or lecturers":
+    "Departemen masih memiliki program studi atau dosen. Pindahkan atau hapus terlebih dahulu.",
+  "Study program still has students":
+    "Program studi masih dipakai mahasiswa. Pindahkan mahasiswanya terlebih dahulu.",
+  "study_program_id must reference an existing study program": "Program studi tidak ditemukan.",
+  "department_id must reference an existing department": "Departemen tidak ditemukan.",
   "course_id must reference an existing course": "Mata kuliah tidak ditemukan.",
   "lecturer_id must belong to an existing lecturer": "Dosen tidak ditemukan.",
   "class_index already used for this assignment and period":
@@ -135,7 +146,6 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Attempt is already closed": "Waktu pengerjaan sudah berakhir atau jawaban sudah dikumpulkan.",
   "Answer does not match the question type": "Jawaban tidak sesuai dengan tipe soal.",
   "Results are not published": "Nilai belum diterbitkan.",
-  "Only essay answers can be graded manually": "Hanya jawaban esai yang dinilai dosen.",
   "Question set not found": "Paket soal tidak ditemukan.",
   "Each question can appear only once in a question set": "Satu soal hanya boleh muncul sekali dalam paket soal.",
   "question_set_id must reference one of your question sets in this course":

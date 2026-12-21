@@ -3,9 +3,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, Term
-from app.users.schemas import ImportSkipped, UserOut
-from app.validators import blank_to_none, reject_null
+from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, StudyProgramLevel, Term
+from app.users.schemas import DepartmentBrief, ImportSkipped, StudyProgramBrief, UserOut
+from app.validators import reject_null, required_text
 
 
 class LecturerBrief(BaseModel):
@@ -34,8 +34,6 @@ class CourseOut(BaseModel):
     credits: int
     category: CourseCategory
     delivery_type: CourseDeliveryType
-    study_program: str | None = None
-    department: str | None = None
     lecturers: list[LecturerBrief] = []
 
 
@@ -50,10 +48,6 @@ class CourseCreate(BaseModel):
     credits: int = Field(ge=0)
     category: CourseCategory
     delivery_type: CourseDeliveryType
-    study_program: str | None = Field(default=None, max_length=255)
-    department: str | None = Field(default=None, max_length=255)
-
-    _optional = field_validator("study_program", "department")(blank_to_none)
 
 
 class CourseImportRow(BaseModel):
@@ -64,8 +58,6 @@ class CourseImportRow(BaseModel):
     credits: str = ""
     category: str = ""
     delivery_type: str = ""
-    study_program: str = Field("", max_length=255)
-    department: str = Field("", max_length=255)
 
 
 class CourseImportRequest(BaseModel):
@@ -84,24 +76,46 @@ class CourseUpdate(BaseModel):
     credits: int | None = Field(default=None, ge=0)
     category: CourseCategory | None = None
     delivery_type: CourseDeliveryType | None = None
-    study_program: str | None = Field(default=None, max_length=255)
-    department: str | None = Field(default=None, max_length=255)
 
-    _optional = field_validator("study_program", "department")(blank_to_none)
     _required_not_null = field_validator("code", "name", "credits", "category", "delivery_type")(
         reject_null
     )
 
 
-class UserCourseOut(BaseModel):
+class DepartmentOut(DepartmentBrief):
+    study_program_count: int
+
+
+class DepartmentInput(BaseModel):
+    code: str = Field(max_length=20)
+    name: str = Field(max_length=255)
+
+    _text = field_validator("code", "name")(required_text)
+
+
+class StudyProgramOut(StudyProgramBrief):
+    student_count: int
+
+
+class StudyProgramInput(BaseModel):
+    department_id: UUID
+    level: StudyProgramLevel
+    name: str = Field(max_length=255)
+
+    _text = field_validator("name")(required_text)
+
+
+class AssignmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    course_id: UUID
+    course: CourseBrief
     user: UserOut
+    class_count: int
 
 
-class UserCourseCreate(BaseModel):
+class AssignmentCreate(BaseModel):
+    course_id: UUID
     user_id: UUID
 
 
@@ -119,6 +133,7 @@ class ClassOut(BaseModel):
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
     room: str | None = None
+    study_programs: list[StudyProgramBrief] = []
     course: CourseBrief
     lecturer: LecturerBrief
     student_count: int
@@ -133,6 +148,27 @@ class ClassCreate(BaseModel):
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
     room: str | None = None
+
+
+class ClassImportRow(BaseModel):
+    line: int
+    course_code: str = ""
+    nip: str = ""
+    academic_year: str = ""
+    term: str = ""
+    schedule_day: str = ""
+    schedule_start_time: str = ""
+    schedule_end_time: str = ""
+    room: str = Field("", max_length=255)
+
+
+class ClassImportRequest(BaseModel):
+    rows: list[ClassImportRow] = Field(min_length=1, max_length=200)
+
+
+class ClassImportResult(BaseModel):
+    created: list[ClassOut]
+    skipped: list[ImportSkipped]
 
 
 class ClassUpdate(BaseModel):

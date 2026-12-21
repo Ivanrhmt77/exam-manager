@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { BookX, FileUp, Pencil, Plus, Trash2, Users } from "lucide-react"
+import { BookX, FileUp, Pencil, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { matchesQuery, paginate } from "@/lib/pagination"
 import { useAsync } from "@/lib/useAsync"
@@ -15,7 +15,6 @@ import { DELIVERY_LABELS, type Course } from "@/shared/academic"
 import { adminApi } from "@/features/admin/api"
 import CourseFormModal from "@/features/admin/CourseFormModal"
 import { CourseImportModal } from "@/features/admin/EntityImportModals"
-import CourseLecturersModal from "@/features/admin/CourseLecturersModal"
 
 export default function CoursesPage() {
   const toast = useToast()
@@ -24,15 +23,12 @@ export default function CoursesPage() {
   const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Course | null>(null)
-  const [managing, setManaging] = useState<Course | null>(null)
   const [deleting, setDeleting] = useState<Course | null>(null)
   const [importOpen, setImportOpen] = useState(false)
 
   const filtered = useMemo(
     () =>
-      (data ?? []).filter((course) =>
-        matchesQuery(query, course.code, course.name, ...course.lecturers.map((lecturer) => lecturer.name)),
-      ),
+      (data ?? []).filter((course) => matchesQuery(query, course.code, course.name)),
     [data, query],
   )
   const view = paginate(filtered, page)
@@ -41,7 +37,7 @@ export default function CoursesPage() {
     <div className="space-y-5 p-6">
       <PageHeader
         title="Mata Kuliah"
-        description="Kelola mata kuliah dan dosen pengampunya."
+        description="Kelola data mata kuliah. Dosen pengampu diatur di halaman Penugasan Dosen."
         actions={
           <>
             <Button variant="outline" onClick={() => setImportOpen(true)}>
@@ -68,7 +64,7 @@ export default function CoursesPage() {
               setQuery(value)
               setPage(1)
             }}
-            placeholder="Cari kode, nama, atau dosen"
+            placeholder="Cari kode atau nama"
           />
         </PanelToolbar>
         {loading && !data ? (
@@ -91,7 +87,6 @@ export default function CoursesPage() {
                   <Th>SKS</Th>
                   <Th>Kategori</Th>
                   <Th>Sifat</Th>
-                  <Th>Dosen pengampu</Th>
                   <Th className="text-right">Aksi</Th>
                 </tr>
               </thead>
@@ -106,19 +101,7 @@ export default function CoursesPage() {
                     </Td>
                     <Td>{DELIVERY_LABELS[course.delivery_type]}</Td>
                     <Td>
-                      {course.lecturers.length === 0 ? (
-                        <span className="text-neutral-400">Belum ada</span>
-                      ) : (
-                        <span className="block max-w-64 truncate" title={course.lecturers.map((l) => l.name).join(", ")}>
-                          {course.lecturers.map((l) => l.name).join(", ")}
-                        </span>
-                      )}
-                    </Td>
-                    <Td>
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon-sm" onClick={() => setManaging(course)} aria-label={`Dosen pengampu ${course.name}`} title="Dosen pengampu">
-                          <Users aria-hidden="true" />
-                        </Button>
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -161,7 +144,6 @@ export default function CoursesPage() {
           reload()
         }}
       />
-      <CourseLecturersModal course={managing} onClose={() => setManaging(null)} onChanged={reload} />
       <CourseImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}

@@ -104,14 +104,20 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
     [courses, values.course_id],
   )
   const lecturerOptions = (lecturers.data ?? [])
-    .filter((lecturer) => lecturer.is_active)
-    .sort((a, b) => Number(assignedIds.has(b.id)) - Number(assignedIds.has(a.id)) || a.name.localeCompare(b.name))
+    .filter((lecturer) => lecturer.is_active && assignedIds.has(lecturer.id))
+    .sort((a, b) => a.name.localeCompare(b.name, "id"))
     .map((lecturer) => ({
       value: lecturer.id,
       label: lecturer.name,
       description: lecturer.nip ? `NIP ${lecturer.nip}` : undefined,
-      tag: assignedIds.has(lecturer.id) ? "Pengampu" : undefined,
     }))
+  const lecturerPlaceholder = !values.course_id
+    ? "Pilih mata kuliah terlebih dahulu"
+    : lecturers.loading
+      ? "Memuat dosen…"
+      : lecturerOptions.length
+        ? "Cari nama atau NIP dosen"
+        : "Belum ada dosen aktif yang ditugaskan"
   const predictedLetter =
     creating && values.course_id && values.lecturer_id && values.term
       ? classLetter(
@@ -178,7 +184,7 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
       description={
         classItem
           ? classItem.name
-          : "Huruf kelas diberikan otomatis per dosen, mata kuliah, dan periode. Dosen yang belum mengampu mata kuliah ini akan ditugaskan otomatis."
+          : "Huruf kelas diberikan otomatis per dosen, mata kuliah, dan periode. Pilihan dosen hanya berisi dosen yang ditugaskan ke mata kuliah tersebut."
       }
       size="lg"
     >
@@ -195,7 +201,7 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
                 emptyText="Mata kuliah tidak ditemukan."
                 options={courseOptions}
                 value={values.course_id}
-                onValueChange={setField("course_id")}
+                onValueChange={(value) => setValues((current) => ({ ...current, course_id: value, lecturer_id: "" }))}
                 error={errors.course_id}
                 disabled={saving}
               />
@@ -203,13 +209,13 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
                 id="class-lecturer"
                 label="Dosen pengampu"
                 required
-                placeholder={lecturers.loading ? "Memuat dosen…" : lecturerOptions.length ? "Cari nama atau NIP dosen" : "Belum ada dosen aktif"}
+                placeholder={lecturerPlaceholder}
                 emptyText="Dosen tidak ditemukan."
                 options={lecturerOptions}
                 value={values.lecturer_id}
                 onValueChange={setField("lecturer_id")}
                 error={errors.lecturer_id ?? (lecturers.error ? getApiErrorMessage(lecturers.error) : undefined)}
-                disabled={saving || lecturerOptions.length === 0}
+                disabled={saving || !values.course_id || lecturerOptions.length === 0}
               />
             </>
           ) : (

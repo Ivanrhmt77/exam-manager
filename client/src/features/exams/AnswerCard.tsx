@@ -68,7 +68,15 @@ function StudentAnswer({ answer }: { answer: AnsweredQuestion }) {
   )
 }
 
-export default function AnswerCard({ answer, footer }: { answer: AnsweredQuestion; footer?: ReactNode }) {
+export default function AnswerCard({
+  answer,
+  action,
+  footer,
+}: {
+  answer: AnsweredQuestion
+  action?: ReactNode
+  footer?: ReactNode
+}) {
   const { question } = answer
   const full = answer.score !== null && Number(answer.score) >= Number(question.points)
   const zero = answer.score !== null && Number(answer.score) === 0
@@ -83,6 +91,7 @@ export default function AnswerCard({ answer, footer }: { answer: AnsweredQuestio
           {zero && <X className="size-4 text-danger-600" aria-hidden="true" />}
           {answer.score === null ? "–" : formatPoints(answer.score)} / {formatPoints(question.points)}
         </span>
+        {action}
       </div>
       <p className="type-body-lg whitespace-pre-line text-neutral-900">{question.question_text}</p>
       <StudentAnswer answer={answer} />

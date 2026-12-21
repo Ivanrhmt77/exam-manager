@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app import llm
 from app.academic import period
+from app.academic.models import Department, StudyProgram, StudyProgramLevel
 from app.config import settings
 from app.database import get_db
 from app.exams import grading
@@ -171,3 +172,12 @@ def auth():
 @pytest.fixture
 def admin_headers(make_user):
     return _auth(make_user(UserRole.ADMIN))
+
+
+@pytest.fixture
+def study_program(db):
+    department = Department(code="DTIK", name="Departemen Teknik Informatika dan Komputer")
+    program = StudyProgram(department=department, level=StudyProgramLevel.STR, name="Teknik Informatika")
+    db.add(program)
+    db.flush()
+    return program

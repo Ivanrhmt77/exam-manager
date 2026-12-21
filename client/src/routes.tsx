@@ -9,6 +9,8 @@ import ProfilePage from "@/features/auth/ProfilePage"
 import AdminDashboardPage from "@/features/admin/AdminDashboardPage"
 import UsersPage from "@/features/admin/UsersPage"
 import CoursesPage from "@/features/admin/CoursesPage"
+import AssignmentsPage from "@/features/admin/AssignmentsPage"
+import StudyProgramsPage from "@/features/admin/StudyProgramsPage"
 import ClassesPage from "@/features/admin/ClassesPage"
 import ClassDetailPage from "@/features/admin/ClassDetailPage"
 import AcademicCalendarPage from "@/features/admin/AcademicCalendarPage"
@@ -109,6 +111,8 @@ export const router = createBrowserRouter([
           { path: "lecturers", element: <UsersPage key="lecturer" role="lecturer" /> },
           { path: "students", element: <UsersPage key="student" role="student" /> },
           { path: "courses", element: <CoursesPage /> },
+          { path: "assignments", element: <AssignmentsPage /> },
+          { path: "study-programs", element: <StudyProgramsPage /> },
           { path: "classes", element: <ClassesPage /> },
           { path: "classes/:id", element: <ClassDetailPage /> },
           { path: "academic-calendar", element: <AcademicCalendarPage /> },

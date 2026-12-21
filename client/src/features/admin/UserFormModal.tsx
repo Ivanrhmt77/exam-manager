@@ -3,10 +3,13 @@ import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import type { User } from "@/lib/auth"
+import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
 import FormField from "@/shared/FormField"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
+import SelectField from "@/shared/SelectField"
 import { adminApi, type ManagedRole } from "@/features/admin/api"
+import { UNIT_LABEL } from "@/features/admin/importers"
 import { validateUserForm, type UserFormValues } from "@/features/admin/validation"
 
 type UserFormModalProps = {
@@ -17,7 +20,7 @@ type UserFormModalProps = {
   onSaved: (user: User, created: boolean) => void
 }
 
-const EMPTY: UserFormValues = { name: "", email: "", identifier: "" }
+const EMPTY: UserFormValues = { name: "", email: "", identifier: "", unit: "" }
 
 export default function UserFormModal({ role, open, user, onClose, onSaved }: UserFormModalProps) {
   const [values, setValues] = useState<UserFormValues>(EMPTY)
@@ -26,36 +29,57 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
   const [saving, setSaving] = useState(false)
   const idLabel = role === "lecturer" ? "NIP" : "NRP"
   const roleLabel = role === "lecturer" ? "dosen" : "mahasiswa"
+  const unitLabel = UNIT_LABEL[role]
+  const units = useAsync(
+    () =>
+      !open
+        ? Promise.resolve([])
+        : role === "lecturer"
+          ? adminApi.departments().then((items) => items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` })))
+          : adminApi.studyPrograms().then((items) => items.map((item) => ({ value: item.id, label: item.label }))),
+    [open, role],
+  )
 
   useEffect(() => {
     if (!open) return
     setValues(
       user
-        ? { name: user.name, email: user.email, identifier: (role === "lecturer" ? user.nip : user.nrp) ?? "" }
+        ? {
+            name: user.name,
+            email: user.email,
+            identifier: (role === "lecturer" ? user.nip : user.nrp) ?? "",
+            unit: (role === "lecturer" ? user.department?.id : user.study_program?.id) ?? "",
+          }
         : EMPTY,
     )
     setErrors({})
     setError(null)
   }, [open, user, role])
 
-  const set = (field: keyof UserFormValues) => (event: ChangeEvent<HTMLInputElement>) =>
+  const set = (field: keyof UserFormValues) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setValues((current) => ({ ...current, [field]: event.target.value }))
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const found = validateUserForm(values, idLabel)
+    const found = validateUserForm(values, idLabel, unitLabel)
     setErrors(found)
     setError(null)
     if (Object.keys(found).length > 0) return
     const identifierKey = role === "lecturer" ? "nip" : "nrp"
+    const unitKey = role === "lecturer" ? "department_id" : "study_program_id"
     setSaving(true)
     try {
       const saved = user
-        ? await adminApi.updateUser(user.id, { name: values.name.trim(), [identifierKey]: values.identifier.trim() })
+        ? await adminApi.updateUser(user.id, {
+            name: values.name.trim(),
+            [identifierKey]: values.identifier.trim(),
+            [unitKey]: values.unit,
+          })
         : await adminApi.createUser(role, {
             name: values.name.trim(),
             email: values.email.trim().toLowerCase(),
             [identifierKey]: values.identifier.trim(),
+            [unitKey]: values.unit,
           })
       onSaved(saved, !user)
     } catch (err) {
@@ -105,6 +129,17 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
             error={errors.identifier}
             disabled={saving}
             hint={user ? `Mengubah ${idLabel} tidak mengubah password.` : undefined}
+          />
+          <SelectField
+            id="user-unit"
+            label={unitLabel}
+            required
+            placeholder={units.loading ? "Memuat…" : `Pilih ${unitLabel.toLowerCase()}`}
+            options={units.data ?? []}
+            value={values.unit}
+            onChange={set("unit")}
+            error={errors.unit ?? (units.error ? getApiErrorMessage(units.error) : undefined)}
+            disabled={saving}
           />
         </ModalBody>
         <ModalFooter>

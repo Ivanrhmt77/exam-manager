@@ -1,17 +1,9 @@
 import pytest
 
 from app.users.models import UserRole
-from test_academic import COURSE, new_class
+from test_academic import COURSE, assign, new_class
 
 
-def assign(client, headers, course_id, lecturer):
-    res = client.post(
-        f"/api/v1/courses/{course_id}/lecturers",
-        headers=headers,
-        json={"user_id": str(lecturer.id)},
-    )
-    assert res.status_code == 201
-    return res.json()
 
 
 @pytest.fixture
@@ -21,8 +13,8 @@ def setup(client, admin_headers, make_user):
     second = client.post(
         "/api/v1/courses", headers=admin_headers, json={**COURSE, "code": "IF-102"}
     ).json()
-    own_uc = assign(client, admin_headers, course["id"], own)
-    other_uc = assign(client, admin_headers, second["id"], other)
+    own_uc = assign(client, admin_headers, course["id"], str(own.id))
+    other_uc = assign(client, admin_headers, second["id"], str(other.id))
     own_class = new_class(client, admin_headers, own_uc).json()
     other_class = new_class(client, admin_headers, other_uc).json()
     student = make_user(UserRole.STUDENT)

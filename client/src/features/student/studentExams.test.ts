@@ -14,7 +14,7 @@ const exam = (overrides: Partial<StudentExam> = {}): StudentExam => ({
   title: "UTS",
   exam_type: "uts",
   nature: "closed",
-  course: { id: "c1", code: "IF-101", name: "Basis Data", study_program: null, department: null },
+  course: { id: "c1", code: "IF-101", name: "Basis Data" },
   lecturer_name: "Dosen",
   class_names: ["3 D4 IT A"],
   starts_at: "2026-10-12T01:00:00Z",

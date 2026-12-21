@@ -58,23 +58,26 @@ Penyerahan password awal ke pengguna dilakukan di luar sistem. Akun admin tidak 
 
 **Impor dosen/mahasiswa (ADM-9).** Admin memilih file `.csv` (pemisah `,`/`;`/tab, baris pertama header `nama,email,nip` untuk dosen atau `nama,email,nrp` untuk mahasiswa; alias `name`, `nim`, dll.) atau `.json` (array objek atau objek berisi satu array, mis. `{"lecturers": [...]}`), maks. 2 MB dan 2.000 baris. File diurai di browser lalu ditampilkan pratinjau per baris dengan status "Siap" atau alasan: nama kosong, email tidak valid, NIP/NRP kosong, duplikat dalam file, email sudah terdaftar, NIP/NRP sudah terdaftar. Hanya baris "Siap" yang dikirim ke `POST /users/import` per batch 100 baris berurutan. Server memeriksa ulang alasan yang sama (sumber kebenaran), membuat akun yang valid (password awal = NIP/NRP, `must_change_password=true`) dan melaporkan baris yang dilewati beserta nomor barisnya; satu baris gagal tidak membatalkan baris lain. Hasil akhir: jumlah akun dibuat dan daftar baris dilewati.
 
-**Impor mata kuliah (ADM-9).** Sama seperti di atas dengan kolom `kode,nama,sks,kategori,jenis` (+ `deskripsi` opsional). Kategori: MW/MPP/MPI/MPK/MBKM (huruf besar/kecil bebas); jenis: Teori/Praktikum/Workshop atau `theoretical/practicum/workshop`. Alasan dilewati: kode kosong, nama kosong, SKS bukan angka 0–99, kategori/jenis tidak dikenal, kode ganda di file, kode sudah terdaftar. Endpoint `POST /courses/import`. Dosen pengampu ditambahkan setelahnya (modal "Dosen pengampu" atau otomatis saat membuat kelas).
+**Impor mata kuliah (ADM-9).** Sama seperti di atas dengan kolom `kode,nama,sks,kategori,jenis` (+ `deskripsi` opsional). Kategori: MW/MPP/MPI/MPK/MBKM (huruf besar/kecil bebas); jenis: Teori/Praktikum/Workshop atau `theoretical/practicum/workshop`. Alasan dilewati: kode kosong, nama kosong, SKS bukan angka 0–99, kategori/jenis tidak dikenal, kode ganda di file, kode sudah terdaftar. Endpoint `POST /courses/import`. Dosen pengampu ditugaskan di halaman Penugasan Dosen (D-53). Sejak D-54 impor dosen wajib berisi kolom `departemen` (kode atau nama, mis. DTIK) dan impor mahasiswa kolom `prodi` (jenjang + nama, mis. S.Tr. Teknik Informatika; huruf besar/kecil dan spasi ganda diabaikan); alasan dilewati tambahan: departemen/prodi kosong atau tidak ditemukan.
+
+**Impor kelas (ADM-9, D-53).** Sama seperti di atas dengan kolom `kode_mk,nip` (wajib) dan `tahun,semester,hari,jam_mulai,jam_selesai,ruang` (opsional). Semester: Ganjil/Genap/Antara Ganjil/Antara Genap atau `odd/even/odd_short/even_short`; tahun boleh `2026` atau `2026/2027`; jam `08:00` atau `8.00`; tahun dan semester kosong = periode sekarang. Alasan dilewati: kode mata kuliah kosong/tidak ditemukan, NIP kosong/tidak ditemukan, dosen nonaktif, hanya salah satu dari tahun/semester diisi, tahun bukan 2000–2100, semester/hari tidak dikenal, jam tidak valid, jam selesai tidak setelah jam mulai. Endpoint `POST /classes/import`; setiap baris valid dibuat seperti tambah kelas (huruf kelas berikutnya sesuai urutan baris); bila dosen belum ditugaskan ke mata kuliah itu, penugasan dibuat otomatis (pratinjau menandainya "Penugasan baru").
 
 ## 3. Admin mengelola mata kuliah dan kelas (ADM-3..6)
 
 ```mermaid
 flowchart TD
     A[Admin] --> B[Buat mata kuliah: kode, nama]
-    B --> C["Tugaskan dosen (opsional): INSERT user_courses"]
-    B --> D["Buat kelas: pilih mata kuliah, dosen (semua dosen aktif), academic_year, term"]
-    D --> P{"Dosen sudah mengampu mata kuliah?"}
-    P -->|belum| Q["INSERT user_courses otomatis"]
-    P -->|sudah| R
-    Q --> R["class_index = indeks terkecil yang belum dipakai untuk (user_course, academic_year, term)"]
+    B --> C["Penugasan Dosen: INSERT user_courses (dosen aktif, belum ditugaskan)"]
+    C --> D["Buat kelas (form atau impor): mata kuliah, dosen yang ditugaskan, academic_year, term"]
+    D --> P{"Dosen ditugaskan ke mata kuliah?"}
+    P -->|"belum (form)"| Q["Ditolak 400"]
+    P -->|"belum (impor)"| C2["INSERT user_courses otomatis"] --> R
+    P -->|sudah| R["class_index = indeks terkecil yang belum dipakai untuk (user_course, academic_year, term)"]
     R --> E{"Unik (user_course_id, academic_year, term, class_index)?"}
     E -->|"tidak (permintaan bersamaan)"| F[409]
     E -->|ya| G["Kelas dibuat: Kelas A, B, …"]
     G --> H["Tambah peserta: pilih mahasiswa atau tempel daftar NRP"]
+    C --> X["Lepas penugasan: DELETE user_courses, cascade classes dan class_students; materi dan soal dosen tetap ada"]
     H --> I{"Per NRP: mahasiswa ada? sudah di kelas?"}
     I -->|tidak ada| N["Dilaporkan: NRP tidak ditemukan"]
     I -->|sudah terdaftar| O["Dilaporkan: sudah terdaftar"]
@@ -294,7 +297,7 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
 | Bagian naskah | Sumber |
 |---|---|
 | Logo, nama kampus, alamat | Tetap di kode (A-18); logo dicetak hanya bila berkas `server/app/exams/assets/logo.png` tersedia |
-| Program studi, departemen | `courses.study_program`, `courses.department` (diisi admin); baris tidak dicetak bila kosong |
+| Program studi, departemen | Program studi (label, mis. S.Tr. Teknik Informatika) dan departemen dari mahasiswa peserta kelas-kelas ujian, digabung tanpa duplikat dan urut label bila lebih dari satu; baris tidak dicetak bila peserta tidak punya prodi (D-54) |
 | Judul kop | Jenis: `uts` → Ujian Tengah Semester, `uas` → Ujian Akhir Semester, `quiz` → Kuis, `other` → judul ujian; lalu "‹label periode›" (untuk Kuis/Lainnya didahului kata "Semester") memakai label periode aplikasi (`odd` → Ganjil, `even` → Genap, `odd_short`/`even_short` → Antara Ganjil/Genap) dan "Tahun Akademik ‹tahun›/‹tahun+1›" |
 | Mata Kuliah, Dosen, Kelas | Mata kuliah, nama dosen pemilik ujian, nama kelas peserta ujian |
 | Sifat, Durasi, Hari/tanggal | `nature`, `duration_minutes` + jam `starts_at`–`ends_at`, tanggal `starts_at` |
@@ -342,7 +345,7 @@ sequenceDiagram
 
 1. Saat dikumpulkan: PG/BS dan isian singkat dinilai langsung (`auto_graded`; isian singkat dinormalisasi lalu dicocokkan dengan kunci [`exact`] atau alternatif [`alternative`] → penuh, selain itu 0, D-51). Esai menjadi `needs_review` (M9) atau `ungraded` lalu dinilai task latar LLM (M10).
 2. M10: esai → skor 0–5 + alasan (`auto_graded`); kegagalan → `failed` (dosen dapat menilai ulang atau menilai manual).
-3. Dosen membuka panel **Peserta dan nilai** di detail ujian (status pengerjaan, jumlah keluar layar, nilai, jumlah perlu ditinjau; diperbarui tiap 15 detik selama ujian berlangsung), menekan **Tinjau** pada satu mahasiswa, menyaring "Hanya perlu ditinjau", lalu mengisi nilai dan umpan balik per jawaban **esai** (`reviewed`, `method=manual`); PG/BS/isian singkat tetap dari kunci dan tidak dapat diubah (D-52). Nilai esai dapat diubah setelah pengerjaan dikumpulkan.
+3. Dosen membuka panel **Peserta dan nilai** di detail ujian (status pengerjaan, jumlah keluar layar, nilai, jumlah perlu ditinjau; diperbarui tiap 15 detik selama ujian berlangsung), menekan **Tinjau** pada satu mahasiswa, menyaring "Hanya perlu ditinjau", lalu mengisi nilai dan umpan balik per jawaban **esai** (`reviewed`, `method=manual`); PG/BS/isian singkat langsung bernilai dari kunci dan tidak perlu ditinjau (D-52). Setelah pengerjaan dikumpulkan, nilai yang sudah tersimpan (semua tipe) ditampilkan tanpa input dan dapat diubah lewat tombol **Ubah**; umpan balik hanya untuk esai.
 4. **Terbitkan nilai** (`results_published_at`) hanya diperlukan untuk ujian berisi esai (ujian tanpa esai langsung terlihat mahasiswa setelah dikumpulkan), hanya setelah jadwal ujian berakhir dan bila tidak ada jawaban `ungraded`, `needs_review`, atau (M10) `failed`. Setelah itu mahasiswa melihat nilai akhir, skor per soal, kunci, dan umpan balik. Mengubah nilai setelah terbit tetap boleh dan langsung terlihat.
 
 ### 13.4 Status Tahap Ujian
