@@ -6,6 +6,7 @@ import pytest
 from docx import Document
 
 from app.academic.models import Class, ClassStudent, Term, UserCourse
+from app.exams import document
 from app.exams.models import Exam, ExamClass
 from app.users.models import UserRole
 from conftest import FAKE_PREVIEW
@@ -504,3 +505,24 @@ def test_document_heading_for_other_type_and_short_term(client, db, course, head
 def test_accepted_answers_validation(client, course, headers, payload):
     response = client.post(f"/api/v1/courses/{course.id}/questions", json=payload, headers=headers)
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "text, parts",
+    [
+        ("10^2 m", [("10", None), ("2", "sup"), (" m", None)]),
+        ("x^{n+1} + v_0", [("x", None), ("n+1", "sup"), (" + v", None), ("0", "sub")]),
+        ("1,6 × 10^-19 C", [("1,6 × 10", None), ("-19", "sup"), (" C", None)]),
+        ("v_{maks}.", [("v", None), ("maks", "sub"), (".", None)]),
+        ("nama_tabel a ^ b", [("nama_tabel a ^ b", None)]),
+    ],
+)
+def test_math_notation_becomes_superscript_and_subscript(text, parts):
+    assert document.math_parts(text) == parts
+
+
+def test_document_renders_powers_as_superscript():
+    paragraph = Document().add_paragraph()
+    document._write(paragraph, "E = m·c^2")
+    runs = [(run.text, run.font.superscript) for run in paragraph.runs]
+    assert runs == [("E = m·c", None), ("2", True)]

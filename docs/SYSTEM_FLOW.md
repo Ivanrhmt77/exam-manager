@@ -195,8 +195,8 @@ sequenceDiagram
     participant T as Task latar
     participant L as LLM
     participant D as DB
-    U->>A: POST /courses/{id}/generations (satu topik, tipe, kesulitan, jumlah, Bloom?)
-    A->>A: Validasi (jumlah 1-10, topik milik dosen pada mata kuliah, ada chunk)
+    U->>A: POST /courses/{id}/generations (materi, topik?, tipe, kesulitan, jumlah, Bloom?)
+    A->>A: Validasi (jumlah 1-10, materi milik dosen pada mata kuliah, topik milik materi itu, ada chunk)
     A->>D: INSERT question_generations status=pending, params
     A-->>U: 202 id
     A->>T: add_task jalankan generasi
@@ -224,8 +224,8 @@ Riwayat generasi dapat dihapus dari tabel riwayat atau layar review setelah moda
 
 ```mermaid
 flowchart TD
-    A["Input: topic_id, question_count (D-45)"] --> B["k = 5 chunk per batch 5 soal (D-32)"]
-    B --> D["Chunk dari segmen topik efektif terpilih ORDER BY used_count, last_used_at NULLS FIRST, random LIMIT k"]
+    A["Input: material_id, topic_ids opsional, question_count (D-57)"] --> B["k = 5 chunk per batch 5 soal (D-32)"]
+    B --> D["Chunk dari segmen materi terpilih (topik efektif terpilih bila ada) ORDER BY dipakai batch ini, random LIMIT k"]
     D --> I["Konteks: daftar chunk bernomor"]
     I --> J["Simpan ke question_generations.context"]
 ```
@@ -343,7 +343,7 @@ sequenceDiagram
 
 ### 13.3 Penilaian dan terbit nilai otomatis (GRD; M9–M10)
 
-1. Saat dikumpulkan (atau difinalisasi karena lewat batas): PG/BS dan isian singkat dinilai langsung (`auto_graded`). Isian singkat dinormalisasi (huruf besar/kecil diabaikan) lalu dicocokkan dengan kunci (`exact`) atau alternatif (`alternative`) → penuh; bila tidak sama tetapi salah ketiknya masih dalam toleransi (1 per 4 huruf, maks. 3; jawaban ≤ 4 huruf dan yang memuat angka harus persis; susunan kata berbeda dihitung 1 kesalahan) → `approximate` dengan potongan 25 % per salah ketik; selain itu 0 (D-55, D-56). Esai menjadi `needs_review` dan dijadwalkan ke task latar penilaian AI.
+1. Saat dikumpulkan (atau difinalisasi karena lewat batas): PG/BS dan isian singkat dinilai langsung (`auto_graded`). Isian singkat dinormalisasi (huruf besar/kecil diabaikan) lalu dicocokkan dengan kunci (`exact`) atau alternatif (`alternative`) → penuh; bila tidak sama tetapi salah ketiknya masih dalam toleransi (1 per 4 huruf, maks. 3; jawaban ≤ 4 huruf dan yang memuat angka harus persis; susunan kata berbeda dihitung 1 kesalahan; koma/titik desimal dan spasi angka–satuan disamakan, D-58) → `approximate` dengan potongan 25 % per salah ketik; selain itu 0 (D-55, D-56). Esai menjadi `needs_review` dan dijadwalkan ke task latar penilaian AI.
 2. M10 (D-55): task latar menilai esai satu per satu: skor kata kunci (termasuk sinonim, toleran salah ketik) dan skor LLM 0–5 + alasan, disimpan sebagai **usulan** (`ai_score`, `keyword_score`, `ai_reason`); status tetap `needs_review`. Jawaban kosong → usulan 0 tanpa LLM; jawaban tanpa satu pun kata kunci tetap dinilai LLM (D-56). Kegagalan LLM → `failed` + pesan; dosen menekan **Nilai ulang dengan AI** atau menilai manual. Server restart di tengah penilaian → `failed` saat startup.
 3. Dosen membuka panel **Peserta dan nilai** di detail ujian (status pengerjaan, jumlah keluar layar, nilai, jumlah perlu ditinjau; diperbarui tiap 15 detik selama ujian berlangsung), menekan **Tinjau** pada satu mahasiswa, menyaring "Hanya perlu ditinjau", lalu mengisi nilai dan umpan balik per jawaban **esai** (`reviewed`, `method=manual`); PG/BS/isian singkat langsung bernilai dari kunci dan tidak perlu ditinjau (D-52). M10: kartu esai menampilkan usulan AI (poin, skor LLM, skor kata kunci + kata kunci yang ditemukan, alasan) dan form nilai terisi usulan itu; **Terima semua usulan AI** menyimpan semua usulan sekaligus (`method=ai`). Selama ada esai yang sedang dinilai AI, halaman memuat ulang tiap 4 detik. Setelah pengerjaan dikumpulkan, nilai yang sudah tersimpan (semua tipe) ditampilkan tanpa input dan dapat diubah lewat tombol **Ubah**; umpan balik hanya untuk esai.
 4. **Nilai terbit otomatis** (D-55, menggantikan tombol Terbitkan nilai M9): nilai seorang mahasiswa terlihat begitu pengerjaannya tidak memiliki jawaban `ungraded`, `needs_review`, atau `failed`, sehingga ujian tanpa esai langsung terlihat setelah dikumpulkan. Kunci dan pembahasan tetap hanya setelah jadwal berakhir bila diaktifkan (D-52). Mengubah nilai setelahnya tetap boleh dan langsung terlihat.

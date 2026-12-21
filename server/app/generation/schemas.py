@@ -12,7 +12,8 @@ MAX_COUNT = 10
 
 
 class GenerationCreate(BaseModel):
-    topic_id: UUID
+    material_id: UUID
+    topic_ids: list[UUID] = Field(default_factory=list)
     question_type: QuestionType
     difficulty: Difficulty
     bloom_level: BloomLevel | None = None
@@ -77,7 +78,8 @@ class GenerationOut(BaseModel):
     difficulty: Difficulty
     bloom_level: BloomLevel | None = None
     question_count: int
-    topic: Ref | None = None
+    material: Ref | None = None
+    topics: list[Ref]
     status: GenerationStatus
     error_message: str | None = None
     created_at: datetime

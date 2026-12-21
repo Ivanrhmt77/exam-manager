@@ -42,6 +42,7 @@ import {
   type OrderMode,
   type QuestionSet,
 } from "@/features/question-sets/questionSets"
+import MathText from "@/shared/MathText"
 
 const MAX_QUESTIONS = 200
 
@@ -252,7 +253,7 @@ export default function QuestionSetDetailPage() {
                       <Badge>{DIFFICULTY_LABELS[item.difficulty]}</Badge>
                       {!saved && <Badge tone="primary">baru</Badge>}
                     </span>
-                    <p className="mt-1.5 line-clamp-3 type-body-md whitespace-pre-line text-neutral-900">{item.question_text}</p>
+                    <p className="mt-1.5 line-clamp-3 type-body-md whitespace-pre-line text-neutral-900"><MathText text={item.question_text} /></p>
                     <p className="mt-1 type-body-sm text-neutral-500">Topik: {item.topic_name ?? "-"}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">

@@ -1,5 +1,6 @@
 import json
 import logging
+import random
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -14,7 +15,8 @@ from app.database import SessionLocal
 from app.generation import retrieval
 from app.generation.models import GeneratedQuestion, GenerationStatus, QuestionGeneration
 from app.generation.prompts import PROMPT_VERSION, TEMPERATURE, GenerationOutput, build_prompt
-from app.generation.rules import norm, rejections, similar
+from app.generation.rules import answer_identity, apply_unit, copied_numbers, norm, on_keyboard, rejections, similar
+from app.materials.models import Material
 from app.questions.models import Question, QuestionType
 from app.questions.schemas import KEYWORD_MAX, MAX_ACCEPTED_ANSWERS, MAX_KEYWORDS, MAX_SYNONYMS, SHORT_ANSWER_MAX
 from app.topics.models import Topic
@@ -22,13 +24,16 @@ from app.topics.models import Topic
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 5
+EXTRA_ROUNDS = 3
 EXISTING_LIMIT = 40
 EXISTING_TEXT_MAX = 200
 DUPLICATE = "mirip soal yang sudah ada"
+SAME_ANSWER = "kunci jawaban sama dengan soal lain"
+COPIED = "angka disalin dari contoh di materi"
 LLM_PROVIDER = "gemini"
 RUNNING = (GenerationStatus.PENDING, GenerationStatus.PROCESSING)
 LLM_FAILED = "Layanan AI tidak merespons atau hasilnya tidak valid. Buat generasi baru untuk mencoba lagi."
-NO_CHUNKS = "Topik terpilih tidak lagi memiliki chunk materi."
+NO_CHUNKS = "Materi atau topik terpilih tidak lagi memiliki chunk."
 UNEXPECTED = "Terjadi kesalahan saat membuat soal. Buat generasi baru untuk mencoba lagi."
 INTERRUPTED = "Terhenti karena server restart. Buat generasi baru untuk mencoba lagi."
 NONE_VALID = "Tidak ada soal yang lolos validasi."
@@ -73,7 +78,8 @@ def _distinct(values: list[str], seen: set[str], limit: int) -> list[str]:
 def _accepted_answers(item, question_type: QuestionType, key: str | None):
     if question_type != QuestionType.SHORT_ANSWER or not key:
         return None
-    return _distinct(item.accepted_answers or [], {norm(key)}, SHORT_ANSWER_MAX)[:MAX_ACCEPTED_ANSWERS] or None
+    typed = [answer for answer in item.accepted_answers or [] if on_keyboard(answer)]
+    return _distinct(typed, {norm(key)}, SHORT_ANSWER_MAX)[:MAX_ACCEPTED_ANSWERS] or None
 
 
 def _keywords(item, question_type: QuestionType):
@@ -97,8 +103,8 @@ def _existing_line(text: str, answer_key: str | None, question_type: QuestionTyp
     return text
 
 
-def _existing(db, generation: QuestionGeneration, topic_id: UUID) -> list[tuple[str, str]]:
-    topics = select(Topic.id).where(retrieval.effective_topic() == topic_id)
+def _existing(db, generation: QuestionGeneration, topic_ids: set[UUID]) -> list[tuple[str, str]]:
+    topics = select(Topic.id).where(retrieval.effective_topic().in_(topic_ids))
     bank = db.execute(
         select(Question.question_text, Question.answer_key, Question.question_type)
         .where(
@@ -128,17 +134,22 @@ def _existing(db, generation: QuestionGeneration, topic_id: UUID) -> list[tuple[
     ]
 
 
+def _focus(size: int, count: int) -> list[int]:
+    order = random.sample(range(1, size + 1), size)
+    return [order[i % size] for i in range(count)]
+
+
 def _summary(made: int, requested: int, discarded: Counter, stopped: bool, notes: list[str]) -> str | None:
-    parts = []
-    if made < requested:
-        parts.append(PARTIAL.format(made=made, requested=requested) if made else NONE_VALID)
+    if made >= requested:
+        return None
+    parts = [PARTIAL.format(made=made, requested=requested) if made else NONE_VALID]
     if discarded:
         reasons = ", ".join(f"{reason} ({count})" for reason, count in discarded.most_common())
         parts.append(DISCARDED.format(count=sum(discarded.values()), reasons=reasons))
     if stopped:
         parts.append(STOPPED)
-    if notes and made < requested:
-        parts.append(MODEL_NOTE.format(notes=" ".join(notes)))
+    if notes:
+        parts.append(MODEL_NOTE.format(notes=" ".join(dict.fromkeys(notes))))
     return " ".join(parts) or None
 
 
@@ -156,31 +167,42 @@ def run_generation(generation_id: UUID) -> None:
         generation.prompt_version = PROMPT_VERSION
         db.commit()
 
-        topic_id = UUID(generation.params["topic_ids"][0])
-        topic = db.get(Topic, topic_id)
+        material = db.get(Material, UUID(generation.params["material_id"]))
+        topic_ids = [UUID(topic_id) for topic_id in generation.params["topic_ids"]]
+        scope = set(topic_ids) or (retrieval.material_topics(db, material.id) if material else set())
+        topic_names = db.scalars(select(Topic.name).where(Topic.id.in_(scope)).order_by(Topic.name)).all()
         course = db.get(Course, generation.course_id)
         question_type = QuestionType(generation.question_type)
         context, raw, notes = [], [], []
         used: set[UUID] = set()
-        earlier = _existing(db, generation, topic_id)
+        earlier = _existing(db, generation, scope)
         made_now: list[tuple[str, str]] = []
+        answers: set[str | None] = set()
         discarded = Counter()
         made = 0
         stopped = False
-        for batch, count in enumerate(batches(generation.question_count)):
-            chunks = retrieval.select_chunks(db, topic_id, used) if topic else []
+        requested = generation.question_count
+        rounds = len(batches(requested)) + EXTRA_ROUNDS
+        for batch in range(rounds):
+            count = min(BATCH_SIZE, requested - made)
+            if count <= 0:
+                break
+            chunks = retrieval.select_chunks(db, material.id, topic_ids, used) if material else []
             if not chunks:
                 break
             used |= {chunk["chunk_id"] for chunk in chunks}
+            retrieval.mark_sampled(db, [chunk["chunk_id"] for chunk in chunks], datetime.now(timezone.utc))
             prompt = build_prompt(
                 course=course.name,
-                topic=topic.name,
+                material=material.title,
+                topics=list(topic_names),
                 question_type=question_type,
                 difficulty=generation.difficulty,
                 bloom_level=generation.bloom_level,
                 count=count,
                 chunks=chunks,
                 existing=[line for line, _ in [*reversed(made_now), *earlier]][:EXISTING_LIMIT],
+                focus=_focus(len(chunks), count),
             )
             try:
                 output = llm.generate_json(prompt, GenerationOutput, temperature=TEMPERATURE)
@@ -196,21 +218,29 @@ def run_generation(generation_id: UUID) -> None:
             if output.notes:
                 notes.append(output.notes.strip())
             for item in output.questions[:count]:
+                if question_type == QuestionType.SHORT_ANSWER:
+                    item = apply_unit(item)
                 errors = rejections(item, question_type, len(chunks))
                 text = norm(item.question_text)
+                identity = answer_identity(item, question_type)
+                if not errors and copied_numbers(item.question_text, chunks[item.source_chunk - 1]["content"]):
+                    errors = [COPIED]
                 if not errors and any(similar(text, other) for _, other in [*made_now, *earlier]):
                     errors = [DUPLICATE]
+                if not errors and identity and identity in answers:
+                    errors = [SAME_ANSWER]
                 if errors:
                     discarded.update(errors)
                     continue
                 made_now.append((_existing_line(item.question_text, item.answer_key, question_type), text))
+                answers.add(identity)
                 made += 1
                 source = chunks[item.source_chunk - 1]
                 key = _answer_key(item, question_type)
                 db.add(
                     GeneratedQuestion(
                         question_generation_id=generation.id,
-                        topic_id=topic_id,
+                        topic_id=source["topic_id"],
                         position=made,
                         question_text=item.question_text.strip(),
                         options=_options(item, question_type),

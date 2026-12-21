@@ -276,6 +276,7 @@ Unique `(material_id, position)`.
 | `page_number` | `integer` | NULL | | Halaman PDF / nomor slide awal |
 | `used_count` | `integer` | NOT NULL | `0` | Bertambah ketika soal dari chunk ini **diterima** dosen |
 | `last_used_at` | `timestamptz` | NULL | | |
+| `last_sampled_at` | `timestamptz` | NULL | | Terakhir dimasukkan ke prompt generasi (D-60); urutan retrieval, tidak ikut hilang saat generasi dihapus. Migration `e4a7c2f9b1d3` |
 | `created_at`, `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 Unique `(material_segment_id, position)`.
@@ -293,7 +294,7 @@ Satu baris = satu permintaan generasi sekaligus jejak eksperimen. Memakai satu t
 | `difficulty` | `varchar(10)` | NOT NULL | | `easy`, `medium`, `hard` |
 | `bloom_level` | `varchar(20)` | NULL | | `remember` … `create` (opsional) |
 | `question_count` | `smallint` | NOT NULL | | CHECK 1–20 (API membatasi 1–10 sejak D-45; CHECK dibiarkan untuk riwayat lama) |
-| `params` | `jsonb` | NOT NULL | | `{"topic_ids":[id]}` berisi tepat satu topik (D-45); baris lama dapat memuat `material_ids`, yang diabaikan |
+| `params` | `jsonb` | NOT NULL | | `{"material_id": id, "topic_ids": [id…]}`; `topic_ids` kosong = semua topik materi itu (D-57) |
 | `context` | `jsonb` | NULL | | `[{"chunk_id":"…","position":1,"batch":1}, …]`, chunk yang benar-benar masuk prompt per batch 5 soal (D-43) |
 | `status` | `varchar(20)` | NOT NULL | `'pending'` | `pending`, `processing`, `completed`, `failed` |
 | `llm_provider`, `llm_model` | `varchar` | NULL | | Provider dan model yang dipakai |
@@ -420,7 +421,7 @@ users ─┬─< user_courses >─ courses ─┬─< materials ─< material_se
 
 | Kolom | Alasan |
 |---|---|
-| `material_chunks.used_count`, `last_used_at` | Dipakai langsung di hot path retrieval (`ORDER BY used_count, last_used_at NULLS FIRST`) dan merupakan bagian eksplisit metode penelitian (proposal 3.2.3). Diperbarui dalam transaksi yang sama dengan penerimaan kandidat |
+| `material_chunks.used_count`, `last_used_at` | Statistik penggunaan chunk sebagai sumber soal yang diterima, bagian eksplisit metode penelitian (proposal 3.2.3); sejak D-57 tidak lagi dipakai untuk urutan retrieval (diganti `last_sampled_at`, D-60). Diperbarui dalam transaksi yang sama dengan penerimaan kandidat |
 | `questions.material_id`, `questions.topic_id` | Filter bank soal per materi/topik tanpa join 4 tabel |
 | `questions.source` | Tetap benar walaupun riwayat generasi dihapus |
 | `question_generations.params`, `context`, `generated_questions.options` (JSONB) | Data riwayat/staging yang tidak di-join dan dibaca utuh |
@@ -496,7 +497,7 @@ OR (question_type = 'essay')
 3. Soal pilihan ganda: ≥ 2 opsi dan tepat satu `is_correct`.
 4. Akses dosen: **hanya konten miliknya, pada mata kuliah yang ada di `user_courses` miliknya**. Segmen, chunk, kandidat, dan opsi mengikuti pemilik induknya. Admin mengelola data master, tetapi **tidak** mengakses materi/soal (PROJECT_CONTEXT §3).
 5. Mahasiswa hanya mengakses data dirinya sendiri.
-6. Jumlah soal per generasi 1–10 di API (CHECK DB 1–20); `params.topic_ids` berisi satu topik milik dosen peminta pada mata kuliah tersebut (D-45).
+6. Jumlah soal per generasi 1–10 di API (CHECK DB 1–20); `params.material_id` materi milik dosen peminta pada mata kuliah tersebut dan `params.topic_ids` topik efektif materi itu, boleh kosong (D-57).
 7. Penghapusan mata kuliah yang masih memiliki materi atau soal ditolak (`RESTRICT` → endpoint memetakan ke HTTP 409).
 
 ---
@@ -521,7 +522,7 @@ Konsistensi file ↔ database (tidak satu transaksi):
 
 ### 10.2 Retrieval yang didukung skema
 
-Detail algoritma ada di SYSTEM_ARCHITECTURE, bagian RAG Pipeline. Satu mode, `topic` (D-33): chunk dari segmen yang topik efektifnya (`coalesce(merged_into_topic_id, id)`, D-40) dipilih, diurutkan `used_count ASC, last_used_at ASC NULLS FIRST, random()`. Tanpa embedding; index B-tree `material_segments.topic_id` cukup.
+Detail algoritma ada di SYSTEM_ARCHITECTURE, bagian RAG Pipeline. Satu mode, `topic` (D-33): chunk dari segmen materi terpilih (D-57) dan, bila ada, topik efektif terpilih (`coalesce(merged_into_topic_id, id)`, D-40), diurutkan chunk yang sudah dipakai batch ini paling belakang, lalu `last_sampled_at ASC NULLS FIRST, random()` (D-60). Tanpa embedding; index B-tree `material_segments.topic_id` cukup.
 
 ```sql
 -- mode topic
@@ -529,8 +530,9 @@ SELECT c.*
 FROM material_chunks c
 JOIN material_segments s ON s.id = c.material_segment_id
 JOIN topics t ON t.id = s.topic_id
-WHERE coalesce(t.merged_into_topic_id, t.id) = :topic_id
-ORDER BY c.used_count ASC, c.last_used_at ASC NULLS FIRST, random()
+WHERE s.material_id = :material_id
+  AND (cardinality(:topic_ids) = 0 OR coalesce(t.merged_into_topic_id, t.id) = ANY(:topic_ids))
+ORDER BY c.id = ANY(:used_in_this_generation), c.last_sampled_at ASC NULLS FIRST, random()
 LIMIT :k;
 ```
 
@@ -805,6 +807,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | M9 | `exam_attempts` (+ `violation_count`, D-50), `exam_answers`; `exams.status`, `exams.results_published_at` | §13.2, §13.5, §13.6 tanpa kolom LLM + CHECK `status`, `method`, `score`, `violation_count`. Revisi `c4f7a1e9b2d6`; `exams.show_answer_key` revisi `e2a9d4b7c3f8` (D-52) | — |
 | D-54 | `departments`, `study_programs`; `users.study_program_id`, `users.department_id` (prodi kelas diturunkan dari peserta, tanpa kolom); hapus `courses.study_program`, `courses.department` | Unique `departments.code`, `departments.name`, `study_programs (level, name)`; CHECK `level` (`d3`, `str`, `lj`), `ck_users_study_program_student`, `ck_users_department_lecturer`; semua FK RESTRICT. Revisi `b9e3f1a7c5d2` | Teks prodi/departemen mata kuliah hilang |
 | M10 | `questions.keywords`, `exam_questions.keywords`, `generated_questions.accepted_answers`/`keywords`; `exam_answers.ai_score`, `keyword_score`, `ai_reason`, `prompt_version`, `error_message`; status `failed`, metode `approximate`/`ai`; drop `exams.results_published_at` | §5.11, §13.1, §13.2, §13.4, §13.6 + CHECK `ck_questions_keywords_essay`, `ck_exam_questions_keywords_essay`, `ck_exam_answers_ai_score`, `ck_exam_answers_keyword_score`. Revisi `d8c3f5a2e7b1` (D-55) | — |
+| M10 (D-60) | `material_chunks.last_sampled_at` | §5.9, §10.2. Revisi `e4a7c2f9b1d3` | — |
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore. D-33 (2026-12-17) mengganti `pgvector/pgvector:pg16` → `postgres:16` tanpa reset volume: keduanya Debian dengan PostgreSQL 16 yang sama, dan tidak ada database yang memasang ekstensi `vector`.
 

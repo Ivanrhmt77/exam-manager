@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.exams import essay, typos
+from app.exams import essay, grading, typos
 from app.exams.models import AnswerStatus, ExamAnswer
 from app.llm import LLMError
 from test_exam_attempts import course, headers, klass, lecturer, save, start, student, student_headers, window
@@ -108,6 +108,23 @@ def test_short_answer_typos_reduce_score(client, course, headers, klass, student
     attempt = submit(client, exam, student_headers, short_text, "3NF menghapus dependensi transitif")
     answer = review(client, exam, attempt, headers)["answers"][0]
     assert (answer["status"], answer["method"], answer["score"]) == ("auto_graded", method, score)
+
+
+@pytest.mark.parametrize(
+    "short_text, method, score",
+    [("24 m", "exact", "20.00"), ("24M", "exact", "20.00"), ("24 meter", "alternative", "20.00"),
+     ("24", "exact", "0.00"), ("24 s", "exact", "0.00"), ("24,5 m", "exact", "0.00")],
+)
+def test_numeric_answers_need_their_unit(client, course, headers, klass, student_headers, short_text, method, score):
+    short = {**PAYLOADS["short_answer"], "answer_key": "24 m", "accepted_answers": ["24 meter"]}
+    exam = exam_with(client, course, headers, klass, short=short)
+    attempt = submit(client, exam, student_headers, short_text, "3NF")
+    answer = review(client, exam, attempt, headers)["answers"][0]
+    assert (answer["method"], answer["score"]) == (method, score)
+
+
+def test_decimal_comma_and_point_are_equal():
+    assert grading.short_answer_form("2,5 m/s") == grading.short_answer_form("2.5m/s") == "2.5m/s"
 
 
 def test_abbreviation_needs_exact_match(client, course, headers, klass, student_headers):

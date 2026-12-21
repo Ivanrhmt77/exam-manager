@@ -18,7 +18,8 @@ import {
   formatDuration,
   isRunning,
   pendingCount,
-  topicName,
+  materialName,
+  topicNames,
   type Generation,
 } from "@/features/generation/generation"
 import { formatDateTime, usePolling } from "@/features/materials/materials"
@@ -78,7 +79,7 @@ export default function GenerationsPage() {
             <thead>
               <tr>
                 <Th>Waktu</Th>
-                <Th>Topik</Th>
+                <Th>Materi dan topik</Th>
                 <Th>Tipe · Kesulitan</Th>
                 <Th className="text-right">Diminta</Th>
                 <Th>Status</Th>
@@ -103,7 +104,8 @@ export default function GenerationsPage() {
                       </Link>
                     </Td>
                     <Td className="max-w-64">
-                      <span className="line-clamp-2">{topicName(generation)}</span>
+                      <span className="line-clamp-1">{materialName(generation)}</span>
+                      <span className="type-body-sm line-clamp-2 text-neutral-500">{topicNames(generation)}</span>
                     </Td>
                     <Td>
                       {QUESTION_TYPE_LABELS[generation.question_type]} · {DIFFICULTY_LABELS[generation.difficulty]}

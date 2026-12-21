@@ -102,6 +102,7 @@ export function QuestionContentFields({
             value={draft.question_text}
             onChange={(value) => update({ question_text: value })}
             error={errors.question_text}
+            hint="Rumus: pangkat dengan ^ (10^2, x^{n+1}), indeks bawah dengan _ (v_0, v_{maks})."
             disabled={disabled}
           />
           {type === "multiple_choice" && (

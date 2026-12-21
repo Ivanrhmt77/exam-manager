@@ -121,6 +121,7 @@ class MaterialChunk(Base):
     page_number = Column(Integer, nullable=True)
     used_count = Column(Integer, nullable=False, default=0, server_default=text("0"))
     last_used_at = Column(DateTime(timezone=True), nullable=True)
+    last_sampled_at = Column(DateTime(timezone=True), nullable=True)
     created_at, updated_at = timestamps()
 
     __table_args__ = (

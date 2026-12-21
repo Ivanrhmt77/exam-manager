@@ -7,6 +7,7 @@ import {
   type QuestionDraft,
   type QuestionType,
 } from "@/features/questions/questions"
+import type { TopicDetail } from "@/features/topics/api"
 
 export type GenerationStatus = "pending" | "processing" | "completed" | "failed"
 export type ReviewStatus = "pending" | "accepted" | "rejected"
@@ -50,7 +51,8 @@ export type Generation = {
   difficulty: Difficulty
   bloom_level: BloomLevel | null
   question_count: number
-  topic: Ref | null
+  material: Ref | null
+  topics: Ref[]
   status: GenerationStatus
   error_message: string | null
   created_at: string
@@ -64,7 +66,8 @@ export type Generation = {
 export type GenerationDetail = Generation & { candidates: Candidate[] }
 
 export type GenerationInput = {
-  topic_id: string
+  material_id: string
+  topic_ids: string[]
   question_type: QuestionType
   difficulty: Difficulty
   bloom_level: BloomLevel | null
@@ -115,8 +118,28 @@ export function isRunning(status: GenerationStatus) {
   return status === "pending" || status === "processing"
 }
 
-export function topicName(generation: Generation) {
-  return generation.topic?.name ?? "Topik dihapus"
+export function materialName(generation: Generation) {
+  return generation.material?.name ?? "Materi dihapus"
+}
+
+export function topicNames(generation: Generation) {
+  return generation.topics.length > 0 ? generation.topics.map((topic) => topic.name).join(", ") : "Semua topik"
+}
+
+export type SourceTopic = { id: string; name: string; chunk_count: number }
+export type SourceMaterial = { id: string; title: string; topics: SourceTopic[] }
+
+export function generationSources(topics: TopicDetail[]): SourceMaterial[] {
+  const materials = new Map<string, SourceMaterial>()
+  for (const topic of topics) {
+    for (const item of topic.materials) {
+      if (item.chunk_count === 0) continue
+      const material = materials.get(item.material_id) ?? { id: item.material_id, title: item.material_title, topics: [] }
+      material.topics.push({ id: topic.id, name: topic.name, chunk_count: item.chunk_count })
+      materials.set(item.material_id, material)
+    }
+  }
+  return [...materials.values()].sort((a, b) => a.title.localeCompare(b.title, "id"))
 }
 
 export function pendingCount(generation: Generation) {
@@ -152,7 +175,8 @@ export function draftFromCandidate(candidate: Candidate, type: QuestionType): Qu
 }
 
 export type GenerationDraft = {
-  topic_id: string
+  material_id: string
+  topic_ids: string[]
   question_type: QuestionType
   difficulty: Difficulty
   bloom_level: BloomLevel | ""
@@ -161,7 +185,8 @@ export type GenerationDraft = {
 
 export function emptyGenerationDraft(): GenerationDraft {
   return {
-    topic_id: "",
+    material_id: "",
+    topic_ids: [],
     question_type: "multiple_choice",
     difficulty: "medium",
     bloom_level: "",
@@ -169,11 +194,11 @@ export function emptyGenerationDraft(): GenerationDraft {
   }
 }
 
-export type GenerationErrors = Partial<Record<"topic_id" | "question_count", string>>
+export type GenerationErrors = Partial<Record<"material_id" | "question_count", string>>
 
 export function validateGenerationDraft(draft: GenerationDraft): GenerationErrors {
   const errors: GenerationErrors = {}
-  if (!draft.topic_id) errors.topic_id = "Pilih topik."
+  if (!draft.material_id) errors.material_id = "Pilih materi."
   const count = Number(draft.question_count)
   if (!Number.isInteger(count) || count < MIN_COUNT || count > MAX_COUNT)
     errors.question_count = `Jumlah soal ${MIN_COUNT}–${MAX_COUNT}.`
@@ -182,7 +207,8 @@ export function validateGenerationDraft(draft: GenerationDraft): GenerationError
 
 export function generationDraftToInput(draft: GenerationDraft): GenerationInput {
   return {
-    topic_id: draft.topic_id,
+    material_id: draft.material_id,
+    topic_ids: draft.topic_ids,
     question_type: draft.question_type,
     difficulty: draft.difficulty,
     bloom_level: draft.bloom_level || null,

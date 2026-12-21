@@ -21,6 +21,7 @@ import {
   type Attempt,
   type AttemptQuestion,
 } from "@/features/student/studentExams"
+import MathText from "@/shared/MathText"
 
 type SaveState = "saved" | "saving" | "error"
 
@@ -59,7 +60,7 @@ function AnswerField({
                 onChange={() => onChange({ selected_position: position, answer_text: null }, true)}
               />
               <span className="type-label-lg text-neutral-500">{OPTION_LETTERS[index]}.</span>
-              <span className="type-body-md whitespace-pre-line text-neutral-900">{option}</span>
+              <span className="type-body-md whitespace-pre-line text-neutral-900"><MathText text={option} /></span>
             </label>
           )
         })}
@@ -294,7 +295,7 @@ export default function ExamRoomPage() {
               <span>· {QUESTION_TYPE_LABELS[question.question_type]}</span>
               <span>· Bobot {formatPoints(question.points)}</span>
             </div>
-            <p className="type-body-lg whitespace-pre-line text-neutral-900">{question.question_text}</p>
+            <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={question.question_text} /></p>
             <AnswerField question={question} disabled={finished} onChange={(input, immediate) => change(question, input, immediate)} />
             <div className="flex justify-between">
               <Button variant="outline" onClick={() => setIndex(index - 1)} disabled={index === 0}>

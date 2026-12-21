@@ -29,6 +29,7 @@ import {
   type Question,
   type QuestionFilters,
 } from "@/features/questions/questions"
+import MathText from "@/shared/MathText"
 
 const PAGE_SIZE = 20
 
@@ -286,7 +287,7 @@ export default function QuestionBankPage() {
                       to={`/courses/${course.id}/bank/${question.id}`}
                       className="mt-2 line-clamp-2 type-body-md whitespace-pre-line text-neutral-900 hover:text-primary-700 hover:underline"
                     >
-                      {question.question_text}
+                      <MathText text={question.question_text} />
                     </Link>
                     <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 type-body-sm text-neutral-500">
                       <span className="inline-flex items-center gap-1.5">

@@ -1,3 +1,4 @@
+import re
 import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -33,11 +34,16 @@ def _auto(answer: ExamAnswer, method: GradingMethod, correct: bool, typos: int =
     answer.score = (Decimal(answer.question.points) * credit).quantize(Decimal("0.01"))
 
 
+def short_answer_form(text: str | None) -> str:
+    text = re.sub(r"(?<=\d),(?=\d)", ".", normalize(text))
+    return re.sub(r"(?<=\d)\s+(?=[^\W\d_])", "", text)
+
+
 def _short_answer(answer: ExamAnswer) -> None:
     question = answer.question
-    given = normalize(answer.answer_text)
-    key = normalize(question.answer_key)
-    alternatives = [normalize(item) for item in question.accepted_answers or []]
+    given = short_answer_form(answer.answer_text)
+    key = short_answer_form(question.answer_key)
+    alternatives = [short_answer_form(item) for item in question.accepted_answers or []]
     if not given:
         _auto(answer, GradingMethod.EXACT, False)
     elif given == key:

@@ -19,6 +19,7 @@ import {
   type Question,
 } from "@/features/questions/questions"
 import { itemFromBank, pointsError, type EditorItem } from "@/features/question-sets/questionSets"
+import MathText from "@/shared/MathText"
 
 const PAGE_SIZE = 10
 
@@ -177,7 +178,7 @@ export default function QuestionPickerModal({ open, courseId, topics, added, onC
                             {inExam && <span className="type-body-sm text-neutral-500">sudah di paket</span>}
                           </span>
                           <span className="mt-1.5 line-clamp-2 type-body-md whitespace-pre-line text-neutral-900">
-                            {question.question_text}
+                            <MathText text={question.question_text} />
                           </span>
                           <span className="mt-1 block type-body-sm text-neutral-500">
                             Topik: {topicLabel(question)?.name ?? "-"}

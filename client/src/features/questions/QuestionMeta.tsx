@@ -13,6 +13,7 @@ import {
   type QuestionType,
   type SourceLabel,
 } from "@/features/questions/questions"
+import MathText from "@/shared/MathText"
 
 export function QuestionBadges({ question }: { question: Question }) {
   return (
@@ -78,7 +79,7 @@ export function Answer({ question }: { question: AnswerContent }) {
             )}
           >
             <span className="type-label-lg text-neutral-500">{optionLetter(index)}.</span>
-            <span className="min-w-0 flex-1 type-body-md whitespace-pre-line text-neutral-900">{option.content}</span>
+            <span className="min-w-0 flex-1 type-body-md whitespace-pre-line text-neutral-900"><MathText text={option.content} /></span>
             {option.is_correct && (
               <span className="inline-flex items-center gap-1 type-label-md text-success-700">
                 <CheckCircle2 className="size-4" aria-hidden="true" />
@@ -94,12 +95,12 @@ export function Answer({ question }: { question: AnswerContent }) {
   if (question.question_type === "short_answer") {
     return (
       <>
-        <Section title="Kunci jawaban">{question.answer_key}</Section>
+        <Section title="Kunci jawaban">{question.answer_key && <MathText text={question.answer_key} />}</Section>
         {question.accepted_answers && question.accepted_answers.length > 0 && (
           <Section title="Jawaban alternatif">
             <ul className="list-inside list-disc">
               {question.accepted_answers.map((answer) => (
-                <li key={answer}>{answer}</li>
+                <li key={answer}><MathText text={answer} /></li>
               ))}
             </ul>
           </Section>
@@ -109,8 +110,8 @@ export function Answer({ question }: { question: AnswerContent }) {
   }
   return (
     <>
-      <Section title="Jawaban model">{question.answer_key ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
-      <Section title="Rubrik penilaian">{question.rubric ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
+      <Section title="Jawaban model">{question.answer_key ? <MathText text={question.answer_key} /> : <span className="text-neutral-400">Tidak diisi</span>}</Section>
+      <Section title="Rubrik penilaian">{question.rubric ? <MathText text={question.rubric} /> : <span className="text-neutral-400">Tidak diisi</span>}</Section>
       <Section title="Kata kunci">
         {question.keywords && question.keywords.length > 0 ? (
           <KeywordList keywords={question.keywords} />

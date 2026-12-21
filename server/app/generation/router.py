@@ -37,8 +37,9 @@ Parent = aliased(Topic)
 GENERATION_NOT_FOUND = "Generation not found"
 CANDIDATE_NOT_FOUND = "Generated question not found"
 ALREADY_REVIEWED = "Generated question has already been reviewed"
-TOPIC_OUTSIDE_COURSE = "topic_id must reference one of your topics in this course"
-NO_CHUNKS = "Selected topic has no material chunks"
+MATERIAL_OUTSIDE_COURSE = "material_id must reference one of your materials in this course"
+TOPIC_OUTSIDE_MATERIAL = "topic_ids must reference topics of the selected material"
+NO_CHUNKS = "Selected material has no chunks for the selected topics"
 GENERATION_RUNNING = "Generation is still running"
 
 
@@ -107,8 +108,16 @@ def _question_input(generation: QuestionGeneration, payload) -> QuestionInput:
         raise RequestValidationError(exc.errors(include_url=False, include_context=False)) from exc
 
 
-def _topic_id(generation: QuestionGeneration) -> UUID:
-    return UUID(generation.params["topic_ids"][0])
+def _topic_ids(generation: QuestionGeneration) -> list[UUID]:
+    return [UUID(topic_id) for topic_id in generation.params.get("topic_ids", [])]
+
+
+def _material_refs(db: Session, generations: list[QuestionGeneration]) -> dict[str, Ref]:
+    ids = {generation.params.get("material_id") for generation in generations} - {None}
+    if not ids:
+        return {}
+    rows = db.execute(select(Material.id, Material.title).where(Material.id.in_([UUID(i) for i in ids]))).all()
+    return {str(material_id): Ref(id=material_id, name=title) for material_id, title in rows}
 
 
 def _serialize(db: Session, generations: list[QuestionGeneration], with_candidates: bool = False):
@@ -125,7 +134,8 @@ def _serialize(db: Session, generations: list[QuestionGeneration], with_candidat
             .group_by(GeneratedQuestion.question_generation_id, GeneratedQuestion.review_status)
         ).all():
             counts.setdefault(generation_id, {})[review_status] = count
-    topics = _topic_refs(db, {_topic_id(g) for g in generations})
+    topics = _topic_refs(db, {topic_id for g in generations for topic_id in _topic_ids(g)})
+    materials = _material_refs(db, generations)
     result = []
     for generation in generations:
         found = counts.get(generation.id, {})
@@ -136,7 +146,8 @@ def _serialize(db: Session, generations: list[QuestionGeneration], with_candidat
             difficulty=generation.difficulty,
             bloom_level=generation.bloom_level,
             question_count=generation.question_count,
-            topic=topics.get(_topic_id(generation)),
+            material=materials.get(generation.params.get("material_id")),
+            topics=[topics[topic_id] for topic_id in _topic_ids(generation) if topic_id in topics],
             status=generation.status,
             error_message=generation.error_message,
             created_at=generation.created_at,
@@ -282,16 +293,18 @@ def create_generation(
     db: Session = Depends(get_db),
 ):
     owned = db.scalar(
-        select(Topic.id).where(
-            Topic.id == payload.topic_id,
-            Topic.course_id == course.id,
-            Topic.created_by_user_id == user.id,
-            Topic.merged_into_topic_id.is_(None),
+        select(Material.id).where(
+            Material.id == payload.material_id,
+            Material.course_id == course.id,
+            Material.uploaded_by_user_id == user.id,
         )
     )
     if owned is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, TOPIC_OUTSIDE_COURSE)
-    if not retrieval.has_chunks(db, payload.topic_id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, MATERIAL_OUTSIDE_COURSE)
+    topic_ids = list(dict.fromkeys(payload.topic_ids))
+    if not set(topic_ids) <= retrieval.material_topics(db, payload.material_id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, TOPIC_OUTSIDE_MATERIAL)
+    if not retrieval.has_chunks(db, payload.material_id, topic_ids):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, NO_CHUNKS)
     generation = QuestionGeneration(
         course_id=course.id,
@@ -300,7 +313,7 @@ def create_generation(
         difficulty=payload.difficulty,
         bloom_level=payload.bloom_level,
         question_count=payload.question_count,
-        params={"topic_ids": [str(payload.topic_id)]},
+        params={"material_id": str(payload.material_id), "topic_ids": [str(topic_id) for topic_id in topic_ids]},
     )
     db.add(generation)
     db.commit()

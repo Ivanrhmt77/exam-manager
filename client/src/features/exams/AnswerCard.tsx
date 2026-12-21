@@ -6,6 +6,7 @@ import { QUESTION_TYPE_LABELS, QUESTION_TYPE_TONES } from "@/features/questions/
 import { KeywordList } from "@/features/questions/QuestionMeta"
 import { formatPoints } from "@/features/question-sets/questionSets"
 import { ANSWER_STATUS_LABELS, typoCount, type AnsweredQuestion } from "@/features/exams/exams"
+import MathText from "@/shared/MathText"
 
 const OPTION_LETTERS = "ABCDEFGHIJ"
 const STATUS_TONES = {
@@ -41,7 +42,7 @@ function StudentAnswer({ answer }: { answer: AnsweredQuestion }) {
               )}
             >
               <span className="type-label-lg text-neutral-500">{OPTION_LETTERS[index]}.</span>
-              <span className="flex-1 type-body-md whitespace-pre-line text-neutral-900">{option.content}</span>
+              <span className="flex-1 type-body-md whitespace-pre-line text-neutral-900"><MathText text={option.content} /></span>
               {chosen && <span className="type-label-md text-neutral-700">Dipilih</span>}
               {option.is_correct && (
                 <span className="inline-flex items-center gap-1 type-label-md text-success-700">
@@ -66,11 +67,11 @@ function StudentAnswer({ answer }: { answer: AnsweredQuestion }) {
   return (
     <div className="space-y-3">
       <Block label="Jawaban">{answer.answer_text || <span className="text-neutral-400">Tidak dijawab</span>}</Block>
-      <Block label={question.question_type === "essay" ? "Jawaban model" : "Kunci"}>{question.answer_key ?? "-"}</Block>
+      <Block label={question.question_type === "essay" ? "Jawaban model" : "Kunci"}>{question.answer_key ? <MathText text={question.answer_key} /> : "-"}</Block>
       {question.accepted_answers.length > 0 && (
-        <Block label="Jawaban alternatif">{question.accepted_answers.join(", ")}</Block>
+        <Block label="Jawaban alternatif"><MathText text={question.accepted_answers.join(", ")} /></Block>
       )}
-      {question.rubric && <Block label="Rubrik">{question.rubric}</Block>}
+      {question.rubric && <Block label="Rubrik"><MathText text={question.rubric} /></Block>}
       {question.keywords.length > 0 && (
         <Block label="Kata kunci">
           <KeywordList keywords={question.keywords} />
@@ -105,14 +106,14 @@ export default function AnswerCard({
         </span>
         {action}
       </div>
-      <p className="type-body-lg whitespace-pre-line text-neutral-900">{question.question_text}</p>
+      <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={question.question_text} /></p>
       <StudentAnswer answer={answer} />
       {answer.method === "approximate" && (
         <p className="type-body-sm text-warning-700">
           Mendekati kunci ({typoCount(answer)} salah ketik atau susunan kata), nilai dikurangi {typoCount(answer) * 25}%.
         </p>
       )}
-      {question.explanation && <Block label="Pembahasan">{question.explanation}</Block>}
+      {question.explanation && <Block label="Pembahasan"><MathText text={question.explanation} /></Block>}
       {answer.feedback && <Block label="Umpan balik dosen">{answer.feedback}</Block>}
       {footer}
     </article>

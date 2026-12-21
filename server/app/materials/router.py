@@ -117,16 +117,7 @@ def _ensure_not_generating(db: Session, user: User, material_ids: set[UUID]) -> 
             QuestionGeneration.status.in_(RUNNING),
         )
     ).all()
-    topic_ids = {UUID(topic_id) for params in running for topic_id in params["topic_ids"]}
-    if topic_ids and db.scalar(
-        select(MaterialSegment.id)
-        .join(Topic, Topic.id == MaterialSegment.topic_id)
-        .where(
-            MaterialSegment.material_id.in_(material_ids),
-            func.coalesce(Topic.merged_into_topic_id, Topic.id).in_(topic_ids),
-        )
-        .limit(1)
-    ):
+    if {str(material_id) for material_id in material_ids} & {params["material_id"] for params in running}:
         raise HTTPException(status.HTTP_409_CONFLICT, MATERIAL_GENERATING)
 
 

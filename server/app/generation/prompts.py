@@ -5,8 +5,8 @@ from pydantic import BaseModel
 from app.generation.rules import SHORT_ANSWER_MAX_WORDS
 from app.questions.models import BloomLevel, Difficulty, QuestionType
 
-PROMPT_VERSION = "gen-C-v5"
-TEMPERATURE = 0.2
+PROMPT_VERSION = "gen-C-v7"
+TEMPERATURE = 0.7
 
 
 class OutputOption(BaseModel):
@@ -25,6 +25,7 @@ class OutputQuestion(BaseModel):
     options: list[OutputOption] | None = None
     answer_key: str | None = None
     accepted_answers: list[str] | None = None
+    unit: str | None = None
     rubric: str | None = None
     keywords: list[OutputKeyword] | None = None
     explanation: str
@@ -68,8 +69,9 @@ TYPE_FIELDS = {
     ),
     QuestionType.SHORT_ANSWER: (
         f'"options" null; "answer_key" berisi jawaban singkat (paling banyak {SHORT_ANSWER_MAX_WORDS} kata); '
-        '"accepted_answers" berisi semua penulisan lain dari jawaban yang sama (boleh lebih dari '
-        f'{SHORT_ANSWER_MAX_WORDS} kata), atau [] bila tidak ada; "rubric" dan "keywords" null.'
+        '"accepted_answers" opsional: berisi penulisan lain dari jawaban yang sama (boleh lebih dari satu dan '
+        f'boleh lebih dari {SHORT_ANSWER_MAX_WORDS} kata), atau [] bila jawabannya hanya satu bentuk; '
+        '"unit" berisi satuan jawaban angka (mis. "s", "m/s", "m/s^2") atau null; "rubric" dan "keywords" null.'
     ),
     QuestionType.ESSAY: (
         '"options" dan "accepted_answers" null; "answer_key" berisi jawaban model; "rubric" berisi pedoman '
@@ -98,9 +100,41 @@ TYPE_RULES = {
             f"paling banyak {SHORT_ANSWER_MAX_WORDS} kata."
         ),
         (
-            '"accepted_answers" memuat SEMUA bentuk lain dari jawaban yang sama yang harus dinilai benar: '
-            "sinonim, istilah bahasa Inggris atau Indonesia, penulisan lain (spasi, tanda hubung, angka dengan "
-            "atau tanpa satuan), dan bentuk singular/plural. Jangan memasukkan jawaban yang berbeda makna."
+            "Utamakan soal yang jawabannya pasti: satu istilah, nama, atau angka yang jelas, sehingga jawaban lain "
+            "otomatis salah. Hindari soal yang bisa dijawab dengan berbagai frasa atau kalimat (alasan, syarat, "
+            "penjelasan, ciri); jenis itu lebih cocok untuk esai. Soal yang memerlukan jawaban alternatif hanya "
+            "dibuat bila konteks tidak memungkinkan soal dengan jawaban pasti."
+        ),
+        (
+            'Jangan memakai kata tanya "bagaimana", "mengapa", atau "kenapa" karena jawabannya bisa bermacam-macam. '
+            'Kata tanya harus sesuai jenis jawaban: "berapa" hanya untuk jawaban berupa angka; untuk istilah atau '
+            'sifat pakai "apa", "disebut apa", atau "apa nama". Tanyakan hal yang bisa dijawab langsung, bukan '
+            "pertanyaan berputar yang menjelaskan rumus dengan kalimat panjang."
+        ),
+        (
+            'Jawaban angka: "answer_key" berisi angkanya saja (desimal memakai koma, mis. "2,5") dan "unit" berisi '
+            'satuannya (mis. "s", "m/s", "m/s^2"), atau null bila tidak bersatuan. Jangan menulis petunjuk satuan '
+            'di soal; sistem menambahkan "(tulis beserta satuannya)" atau "(dalam <satuan>)" sendiri. Bila satuannya '
+            'bisa diketik biasa, "accepted_answers" boleh berisi angka dengan nama satuan lengkap (mis. "3 detik") '
+            "tetapi tidak boleh berisi angka tanpa satuan, karena jawaban tanpa satuan dinilai salah."
+        ),
+        (
+            "Jangan membuat soal isian singkat yang jawabannya berupa rumus, ekspresi, atau memuat simbol dan huruf "
+            "Yunani, pangkat, akar, derajat, atau fungsi trigonometri (mis. v0 cos θ, √2, x², 30°), baik ditulis "
+            "dengan simbol maupun dieja (theta, akar, pangkat). Jawaban harus berupa kata, istilah, atau angka "
+            "(dengan satuan biasa bila ada) yang mudah diketik. Konsep seperti itu lebih cocok dibuat sebagai "
+            "pilihan ganda atau esai."
+        ),
+        (
+            "Setiap soal dalam satu permintaan harus memiliki kunci jawaban yang berbeda, kecuali jawaban berupa "
+            "angka."
+        ),
+        (
+            '"accepted_answers" bersifat opsional dan hanya memuat bentuk lain dari jawaban yang sama yang harus '
+            "dinilai benar: istilah bahasa Inggris atau Indonesia, penulisan lain (spasi, tanda hubung, angka dengan "
+            "atau tanpa satuan), atau bentuk singular/plural. Isi [] bila jawabannya hanya satu bentuk; boleh lebih "
+            "dari satu bila memang ada. Jangan memasukkan jawaban yang berbeda makna, sekadar mirip, atau tambahan "
+            'kata/satuan yang tidak masuk akal (mis. "positif s").'
         ),
         (
             'Bila kunci berupa singkatan atau akronim, kepanjangannya WAJIB ada di "accepted_answers" walaupun '
@@ -134,6 +168,22 @@ GENERAL_RULES = [
         "Istilah teknis tetap dalam bahasa aslinya. Jangan memakai bahasa daerah."
     ),
     (
+        "Tulis seperti dosen yang menyusun soal untuk mahasiswanya sendiri: kalimat pendek dan langsung ke inti "
+        "(sebaiknya kurang dari 25 kata per kalimat), kata-kata yang umum dipakai, dan mudah dipahami sekali baca. "
+        "Hindari kalimat berbelit, tumpukan kata benda, gaya terjemahan, dan ungkapan kaku seperti "
+        '"manakah pernyataan berikut yang paling tepat menggambarkan", "dalam konteks", "berdasarkan prinsip", '
+        '"secara fundamental", "signifikan", atau "esensial".'
+    ),
+    (
+        "Bila soal menyangkut rumus atau persamaan, tuliskan persamaannya langsung di soal "
+        '(mis. "h = 20t − 5t^2") lalu tanyakan hal yang jelas, jangan menjelaskan persamaan dengan kalimat panjang.'
+    ),
+    (
+        "Tulis rumus dengan notasi teks biasa: pangkat memakai ^ (10^2, x^{{n+1}}, 10^-19), indeks bawah memakai _ "
+        "(v_0, v_{{maks}}), pecahan memakai / dengan tanda kurung bila perlu, dan simbol Unicode (θ, π, √, ×, °, Δ, "
+        "≤, ≈). Jangan memakai LaTeX seperti \\frac atau $...$."
+    ),
+    (
         "Setiap soal berdiri sendiri: jangan bergantung pada soal lain dan jangan memakai frasa seperti "
         '"menurut materi", "menurut konteks", "pada slide", atau "pada contoh tersebut". '
         "Bila soal memerlukan data atau potongan kode, tuliskan lengkap di dalam soal."
@@ -147,7 +197,10 @@ GENERAL_RULES = [
     "Pertanyaan jelas, tegas, dan hanya menanyakan satu hal.",
     "Jangan memakai negatif ganda.",
     "Jangan membocorkan jawaban, baik di soal itu sendiri maupun di soal lain.",
-    "Jangan membuat dua soal yang menanyakan hal yang sama; ambil soal dari bagian konteks yang berbeda-beda.",
+    (
+        "Jangan membuat dua soal yang menanyakan hal yang sama. Pilih fakta, konsep, atau bagian konteks secara "
+        "acak dan merata dari seluruh konteks, jangan selalu dari bagian awal atau dari hal yang paling menonjol."
+    ),
     (
         "Bila soal melibatkan perhitungan atau keluaran kode, hitung atau telusuri ulang langkah demi langkah "
         'sebelum menetapkan kunci, dan tulis langkahnya di "explanation".'
@@ -162,6 +215,12 @@ GENERAL_RULES = [
         '(mis. masih dalam rentang jumlah bit yang dibahas). Pada soal seperti ini "source_quote" berisi aturan, '
         'rumus, atau langkah dari konteks yang dipakai, bukan contoh angkanya, dan "explanation" wajib memuat '
         "langkah hitung lengkap sampai kunci jawaban. Soal konsep tanpa perhitungan tetap seperti biasa."
+    ),
+    (
+        "Bila konteks yang ditugaskan untuk sebuah soal memuat rumus, contoh soal, atau pembahasan perhitungan, "
+        "utamakan membuat soal hitungan sejenis dengan angka baru (mis. kecepatan awal, sudut, atau ketinggian "
+        "lain) daripada soal hafalan, lalu hitung ulang kuncinya. Hanya konstanta baku (mis. g = 10 m/s^2 atau "
+        "9,8 m/s^2) yang boleh sama dengan konteks."
     ),
 ]
 EXAMPLE_CONTEXT = (
@@ -284,13 +343,15 @@ def _format_block(question_type: QuestionType, count: int) -> str:
 def build_prompt(
     *,
     course: str,
-    topic: str,
+    material: str,
+    topics: list[str],
     question_type: QuestionType,
     difficulty: Difficulty,
     bloom_level: BloomLevel | None,
     count: int,
     chunks: list[dict],
     existing: list[str],
+    focus: list[int],
 ) -> str:
     label = TYPE_LABELS[question_type]
     bloom = (
@@ -305,7 +366,8 @@ def build_prompt(
     parts = [
         f"Anda adalah dosen ahli mata kuliah {course} yang menyusun soal ujian untuk mahasiswa.",
         "TUGAS\n"
-        f"Buat tepat {count} soal {label} tentang topik \"{topic}\" berdasarkan HANYA konteks di bawah. "
+        f"Buat tepat {count} soal {label} dari materi \"{material}\" (topik: {'; '.join(topics)}) "
+        "berdasarkan HANYA konteks di bawah. "
         f"Tingkat kesulitan: {difficulty.value} ({DIFFICULTY_TEXT[difficulty]}).",
         "ATURAN UMUM\n"
         + "\n".join(f"{i}. {rule.format(count=count)}" for i, rule in enumerate(GENERAL_RULES, 1)),
@@ -323,6 +385,12 @@ def build_prompt(
             "menanyakan hal yang sama walaupun kalimatnya berbeda; pilih konsep, fakta, atau bagian konteks lain.\n"
             + "\n".join(f"- {text}" for text in existing)
         )
+    parts.append(
+        "PEMBAGIAN KONTEKS\n"
+        + "\n".join(f"- Soal {i} dibuat dari konteks [{n}]." for i, n in enumerate(focus, 1))
+        + "\nAmbil fakta atau konsep yang khas dari konteks itu, bukan gagasan umum yang juga muncul di banyak "
+        "bagian materi."
+    )
     parts.append("KONTEKS\n" + _format_context(chunks))
     parts.append(_format_block(question_type, count))
     return "\n\n".join(parts)

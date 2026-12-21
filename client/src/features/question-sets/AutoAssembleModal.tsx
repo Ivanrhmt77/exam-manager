@@ -32,6 +32,7 @@ import {
   type EditorItem,
   type RuleRow,
 } from "@/features/question-sets/questionSets"
+import MathText from "@/shared/MathText"
 
 type Choice = { value: string; label: string }
 
@@ -153,7 +154,7 @@ export default function AutoAssembleModal({
                     <Badge>{DIFFICULTY_LABELS[item.difficulty]}</Badge>
                     {item.used && <Badge tone="warning">ada di paket lain</Badge>}
                   </span>
-                  <p className="mt-1.5 line-clamp-2 type-body-md whitespace-pre-line text-neutral-900">{item.question_text}</p>
+                  <p className="mt-1.5 line-clamp-2 type-body-md whitespace-pre-line text-neutral-900"><MathText text={item.question_text} /></p>
                   <p className="mt-1 type-body-sm text-neutral-500">Topik: {item.topic_name ?? "-"}</p>
                 </div>
                 <span className="shrink-0 type-body-sm text-neutral-600 tabular-nums">

@@ -18,6 +18,10 @@ CAMPUS_NAME = "POLITEKNIK ELEKTRONIKA NEGERI SURABAYA"
 CAMPUS_ADDRESS = "Kampus PENS, Jalan Raya ITS, Sukolilo, Surabaya 60111"
 LOGO_PATH = Path(__file__).parent / "assets" / "logo.png"
 FONT = "Arial"
+MATH = re.compile(
+    r"(?:(?<=[^\W_])|(?<=[)\]]))"
+    r"(?:\^\{([^{}]+)\}|_\{([^{}]+)\}|\^([+\-−]?(?:\d+(?:[.,]\d+)?|[^\W\d_]))|_([^\W_])(?![^\W_]))"
+)
 
 TERM_LABELS = {
     Term.ODD: "Ganjil",
@@ -86,12 +90,30 @@ def date_text(exam: Exam) -> str:
     return f"{DAYS[day.weekday()]}, {day.day} {MONTHS[day.month - 1]} {day.year}"
 
 
+def math_parts(text: str) -> list[tuple[str, str | None]]:
+    parts, start = [], 0
+    for match in MATH.finditer(text):
+        if match.start() > start:
+            parts.append((text[start:match.start()], None))
+        sup = match.group(1) or match.group(3)
+        parts.append((sup, "sup") if sup else (match.group(2) or match.group(4), "sub"))
+        start = match.end()
+    if start < len(text):
+        parts.append((text[start:], None))
+    return parts
+
+
 def _write(paragraph, text: str, bold: bool = False, italic: bool = False) -> None:
     lines = text.split("\n")
     for index, line in enumerate(lines):
-        run = paragraph.add_run(line)
-        run.bold = bold
-        run.italic = italic
+        for part, kind in math_parts(line) or [("", None)]:
+            run = paragraph.add_run(part)
+            run.bold = bold
+            run.italic = italic
+            if kind == "sup":
+                run.font.superscript = True
+            elif kind == "sub":
+                run.font.subscript = True
         if index < len(lines) - 1:
             run.add_break()
 

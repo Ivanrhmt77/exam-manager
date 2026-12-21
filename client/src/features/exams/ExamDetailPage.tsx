@@ -29,6 +29,7 @@ import {
   formatSchedule,
   type Exam,
 } from "@/features/exams/exams"
+import MathText from "@/shared/MathText"
 
 type Dialog = "edit" | "delete" | "download" | "sync" | "publish" | "unpublish" | null
 
@@ -236,7 +237,7 @@ export default function ExamDetailPage() {
                   {!question.question_id && <Badge tone="warning">soal asal dihapus</Badge>}
                 </span>
                 <p className="mt-1.5 line-clamp-3 type-body-md whitespace-pre-line text-neutral-900">
-                  {question.question_text}
+                  <MathText text={question.question_text} />
                 </p>
                 <p className="mt-1 type-body-sm text-neutral-500">Topik: {question.topic_name ?? "-"}</p>
               </div>

@@ -29,6 +29,22 @@ VISUAL_REFERENCE = re.compile(
     r"|\b(diilustrasikan|didemonstrasikan|divisualisasikan)\b",
     re.I,
 )
+ASKS_NUMBER = re.compile(r"\bberapa(kah)?\b", re.I)
+OPEN_QUESTION = re.compile(r"\b(bagaimana(kah)?|mengapa|kenapa)\b", re.I)
+ASKS_UNIT = re.compile(r"\bsatuan(nya)?\)", re.I)
+HAS_DIGIT = re.compile(r"\d")
+NUMBER_WITH_UNIT = re.compile(r"\d\s*[^\W\d_]")
+NUMBER_KEY = re.compile(r"^\s*([-+−]?\d+(?:[.,]\d+)?)\s*(.*?)\s*$")
+TYPEABLE_UNIT = re.compile(r"[A-Za-z]+(/[A-Za-z]+)*")
+TRAILING_NOTICE = re.compile(r"\s*\((tulis[^)]*satuan[^)]*|dalam [^)]*)\)\s*$", re.I)
+WRITE_UNIT = "(tulis beserta satuannya)"
+KEYBOARD = re.compile(r"[\x20-\x7e]+")
+SYMBOL_ANSWER = re.compile(
+    r"\^|\b(sin|cos|tan|cot|sec|csc|log|ln|sqrt|akar|theta|alpha|alfa|beta|gamma|delta|lambda|mu|pi|rho|sigma"
+    r"|tau|phi|omega|derajat)\b",
+    re.I,
+)
+NUMBER = re.compile(r"(?<![\w.,^])\d+(?:[.,]\d+)?(?![\w])")
 ABSOLUTE_WORD = re.compile(r"\b(selalu|tidak pernah|semua|tidak ada)\b", re.I)
 CODE_CHARS = re.compile(r"[=+\-*/%();<>&|!\[\]{}]")
 ENGLISH_WORDS = {
@@ -71,6 +87,55 @@ def _number(text: str) -> float | None:
         return None
 
 
+def apply_unit(item):
+    match = NUMBER_KEY.match(item.answer_key or "")
+    unit = (item.unit or "").strip() or (match.group(2) if match else "")
+    if not match or not unit or not (item.unit or ASKS_NUMBER.search(item.question_text)):
+        return item
+    number = match.group(1)
+    text = TRAILING_NOTICE.sub("", item.question_text.strip())
+    if TYPEABLE_UNIT.fullmatch(unit.replace(" ", "")):
+        alternatives = [
+            answer for answer in item.accepted_answers or []
+            if not (found := NUMBER_KEY.match(answer)) or found.group(2)
+        ]
+        return item.model_copy(
+            update={
+                "answer_key": f"{number} {unit}",
+                "question_text": f"{text} {WRITE_UNIT}",
+                "accepted_answers": alternatives,
+            }
+        )
+    if f"(dalam {unit.lower()})" not in text.lower():
+        text = f"{text} (dalam {unit})"
+    return item.model_copy(update={"answer_key": number, "question_text": text})
+
+
+def on_keyboard(text: str | None) -> bool:
+    return bool(KEYBOARD.fullmatch((text or "").strip()))
+
+
+def answer_identity(item, question_type: QuestionType) -> str | None:
+    if question_type == QuestionType.SHORT_ANSWER:
+        key = item.answer_key
+    elif question_type == QuestionType.MULTIPLE_CHOICE:
+        key = next((option.content for option in item.options or [] if option.is_correct), None)
+    else:
+        return None
+    if not key or NUMBER_KEY.match(key):
+        return None
+    return re.sub(r"[^\w]+", " ", norm(key)).strip()
+
+
+def _numbers(text: str) -> set[str]:
+    return {value.replace(",", ".") for value in NUMBER.findall(text or "")}
+
+
+def copied_numbers(question_text: str, source: str) -> bool:
+    used = _numbers(question_text)
+    return len(used) >= 2 and used <= _numbers(source)
+
+
 def rejections(item, question_type: QuestionType, context_size: int) -> list[str]:
     errors = []
     options = item.options or []
@@ -102,6 +167,14 @@ def rejections(item, question_type: QuestionType, context_size: int) -> list[str
             errors.append("kunci kosong")
         elif len(key) > SHORT_ANSWER_MAX or answer_words(key) > SHORT_ANSWER_MAX_WORDS:
             errors.append(f"jawaban lebih dari {SHORT_ANSWER_MAX_WORDS} kata")
+        elif not on_keyboard(key) or SYMBOL_ANSWER.search(key):
+            errors.append("kunci berupa rumus atau simbol")
+        elif OPEN_QUESTION.search(item.question_text):
+            errors.append('isian singkat memakai "bagaimana" atau "mengapa"')
+        elif ASKS_NUMBER.search(item.question_text) and not HAS_DIGIT.search(key):
+            errors.append('menanyakan "berapa" tetapi kunci bukan angka')
+        elif ASKS_UNIT.search(item.question_text) and not NUMBER_WITH_UNIT.search(key):
+            errors.append("diminta menulis satuan tetapi kunci tanpa satuan")
     if question_type == QuestionType.ESSAY:
         if not key:
             errors.append("jawaban model kosong")

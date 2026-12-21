@@ -88,7 +88,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 
 | ID | Fitur | Catatan |
 |---|---|---|
-| GEN-1 | Form parameter: satu topik, tipe soal, tingkat kesulitan, jumlah (1–10), Bloom (opsional) | Satu topik + satu tipe + satu kesulitan per permintaan; tanpa pilihan materi (D-45) dan tanpa instruksi bebas (D-44) |
+| GEN-1 | Form parameter: satu materi, topik dalam materi itu (opsional, boleh banyak; kosong = semua topik), tipe soal, tingkat kesulitan, jumlah (1–10), Bloom (opsional) | Satu materi + satu tipe + satu kesulitan per permintaan (D-57); tanpa instruksi bebas (D-44); chunk dipilih acak agar soal bervariasi; rumus `^`/`_` tampil sebagai pangkat/indeks |
 | GEN-2 | Generasi asinkron dengan status (pending → processing → completed/failed) dan polling | `BackgroundTasks` |
 | GEN-3 | Retrieval konteks RAG berdasarkan topik: chunk dari topik terpilih, yang paling jarang dipakai lebih dahulu | Satu mode `topic`, tanpa embedding (D-33) |
 | GEN-4 | Layar review: edit, terima (→ bank soal), tolak | Human-in-the-loop |
@@ -146,7 +146,7 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | ID | Fitur | Milestone |
 |---|---|---|
 | GRD-1 | PG dan B/S dinilai otomatis dengan kunci | M9 |
-| GRD-2 | Isian singkat dinilai otomatis tanpa LLM: normalisasi (huruf besar/kecil diabaikan) lalu cocok dengan kunci atau jawaban alternatif (BANK-5); salah ketik ditoleransi 1 per 4 huruf (maks. 3; jawaban ≤ 4 huruf dan jawaban yang memuat angka harus persis; susunan kata berbeda dihitung 1 kesalahan) dengan potongan 25 % per salah ketik; di luar itu → 0; dapat diubah dosen | M9, toleransi salah ketik M10 (D-55, D-56) |
+| GRD-2 | Isian singkat dinilai otomatis tanpa LLM: normalisasi (huruf besar/kecil diabaikan) lalu cocok dengan kunci atau jawaban alternatif (BANK-5); salah ketik ditoleransi 1 per 4 huruf (maks. 3; jawaban ≤ 4 huruf dan jawaban yang memuat angka harus persis; susunan kata berbeda dihitung 1 kesalahan) dengan potongan 25 % per salah ketik; koma/titik desimal dan spasi angka–satuan disamakan, jawaban angka tanpa satuan yang diminta salah (D-58); di luar itu → 0; dapat diubah dosen | M9, toleransi salah ketik M10 (D-55, D-56) |
 | GRD-4 | Esai mengikuti PA Salsabilla: skor kata kunci (termasuk sinonim, toleran salah ketik, D-56) 0–5 dan skor LLM few-shot 0–5 (deskripsi skala, jawaban model, rubrik soal), skor akhir 0,3·kata kunci + 0,7·LLM (LLM selalu dipanggil walaupun tidak ada kata kunci yang cocok, D-56; soal tanpa kata kunci → LLM saja), poin = skor ÷ 5 × bobot; dijalankan di latar setelah jawaban dikumpulkan sebagai **usulan** | M10 (D-55, D-56) |
 | GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan; esai wajib dinilai dosen, nilai semua tipe dapat diubah lewat tombol Ubah, umpan balik hanya esai (D-52); filter "perlu ditinjau" (esai); usulan AI + alasan + kata kunci yang ditemukan, form terisi usulan, **Terima semua usulan AI**, **Nilai ulang dengan AI** bila gagal | M9 (manual), M10 (usulan AI, D-55) |
 | GRD-6 | Rekap nilai per ujian (nilai per mahasiswa, rata-rata, terendah, tertinggi); nilai mahasiswa **terbit otomatis** begitu semua jawabannya dinilai/ditinjau (tanpa tombol Terbitkan nilai, D-55) | M9, terbit otomatis M10 |

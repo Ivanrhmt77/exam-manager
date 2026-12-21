@@ -15,6 +15,7 @@ import { studentApi } from "@/features/student/api"
 import AnswerCard from "@/features/exams/AnswerCard"
 import { AnswerKeyBadge, PhaseBadge } from "@/features/student/StudentExamTable"
 import { examPhase, type ExamResult, type ResultAnswer } from "@/features/student/studentExams"
+import MathText from "@/shared/MathText"
 
 const OPTION_LETTERS = "ABCDEFGHIJ"
 const EMPTY = <span className="text-neutral-400">Tidak dijawab</span>
@@ -66,7 +67,7 @@ function ResultCard({ answer }: { answer: ResultAnswer }) {
         <span className="type-title-md text-neutral-900">Soal {answer.position}</span>
         <Badge tone={QUESTION_TYPE_TONES[answer.question_type]}>{QUESTION_TYPE_LABELS[answer.question_type]}</Badge>
       </div>
-      <p className="type-body-lg whitespace-pre-line text-neutral-900">{answer.question_text}</p>
+      <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={answer.question_text} /></p>
       <Answer answer={answer} />
     </article>
   )

@@ -13,6 +13,7 @@ import {
   MIN_COUNT,
   emptyGenerationDraft,
   generationDraftToInput,
+  generationSources,
   validateGenerationDraft,
   type Generation,
   type GenerationDraft,
@@ -34,7 +35,15 @@ export default function GenerateModal({ open, courseId, onClose, onCreated }: Ge
   const [errors, setErrors] = useState<GenerationErrors>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const topics = (sources.data ?? []).filter((topic) => topic.chunk_count > 0)
+  const materials = generationSources(sources.data ?? [])
+  const material = materials.find((item) => item.id === draft.material_id)
+
+  const toggleTopic = (id: string) =>
+    update({
+      topic_ids: draft.topic_ids.includes(id)
+        ? draft.topic_ids.filter((topicId) => topicId !== id)
+        : [...draft.topic_ids, id],
+    })
 
   useEffect(() => {
     if (!open) return
@@ -69,7 +78,7 @@ export default function GenerateModal({ open, courseId, onClose, onCreated }: Ge
       open={open}
       onClose={() => !saving && onClose()}
       title="Buat soal dengan AI"
-      description="Soal dibuat dari chunk materi pada topik yang dipilih. Semua hasil perlu Anda review sebelum masuk ke bank soal."
+      description="Soal dibuat dari materi dan topik yang dipilih. Semua hasil perlu Anda review sebelum masuk ke bank soal."
       size="lg"
     >
       <form onSubmit={submit} noValidate>
@@ -80,27 +89,53 @@ export default function GenerateModal({ open, courseId, onClose, onCreated }: Ge
           ) : sources.loading && !sources.data ? (
             <p className="type-body-sm flex items-center gap-2 text-neutral-500">
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              Memuat topik…
+              Memuat materi…
             </p>
-          ) : topics.length === 0 ? (
+          ) : materials.length === 0 ? (
             <Alert variant="info">
-              Belum ada topik yang memiliki chunk materi. Unggah materi dan tunggu hingga selesai diproses.
+              Belum ada materi yang selesai diproses. Unggah materi dan tunggu hingga selesai diproses.
             </Alert>
           ) : (
-            <SelectField
-              id="generation-topic"
-              label="Topik"
-              required
-              placeholder="Pilih topik"
-              options={topics.map((topic) => ({
-                value: topic.id,
-                label: `${topic.name} (${topic.chunk_count} chunk)`,
-              }))}
-              value={draft.topic_id}
-              onChange={(event) => update({ topic_id: event.target.value })}
-              error={errors.topic_id}
-              disabled={saving}
-            />
+            <>
+              <SelectField
+                id="generation-material"
+                label="Materi"
+                required
+                placeholder="Pilih materi"
+                options={materials.map((item) => ({ value: item.id, label: item.title }))}
+                value={draft.material_id}
+                onChange={(event) => update({ material_id: event.target.value, topic_ids: [] })}
+                error={errors.material_id}
+                disabled={saving}
+              />
+              {material && (
+                <fieldset className="space-y-2">
+                  <legend className="type-label-lg text-neutral-900">Topik</legend>
+                  <p className="type-body-sm text-neutral-500">
+                    Opsional. Bila tidak ada yang dipilih, soal dibuat dari semua topik dalam materi ini.
+                  </p>
+                  <div className="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-neutral-200 p-2 sm:grid-cols-2">
+                    {material.topics.map((topic) => (
+                      <label
+                        key={topic.id}
+                        className="type-body-md flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 text-neutral-800 hover:bg-neutral-50"
+                      >
+                        <input
+                          type="checkbox"
+                          className="accent-primary-600 mt-1 size-4 shrink-0"
+                          checked={draft.topic_ids.includes(topic.id)}
+                          onChange={() => toggleTopic(topic.id)}
+                          disabled={saving}
+                        />
+                        <span>
+                          {topic.name} <span className="text-neutral-500">({topic.chunk_count} chunk)</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+            </>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField
@@ -161,7 +196,7 @@ export default function GenerateModal({ open, courseId, onClose, onCreated }: Ge
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             Batal
           </Button>
-          <Button type="submit" disabled={saving || topics.length === 0}>
+          <Button type="submit" disabled={saving || materials.length === 0}>
             {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
             Buat soal
           </Button>

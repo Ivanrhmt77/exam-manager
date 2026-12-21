@@ -19,6 +19,7 @@ import {
   materialLabel,
   topicLabel,
 } from "@/features/questions/questions"
+import MathText from "@/shared/MathText"
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -83,9 +84,9 @@ export default function QuestionDetailPage() {
           </div>
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <Panel className="space-y-5 p-5">
-              <p className="type-body-lg whitespace-pre-line text-neutral-900">{question.question_text}</p>
+              <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={question.question_text} /></p>
               <Answer question={question} />
-              {question.explanation && <Section title="Pembahasan">{question.explanation}</Section>}
+              {question.explanation && <Section title="Pembahasan"><MathText text={question.explanation} /></Section>}
             </Panel>
             <Panel className="p-5">
               <dl className="space-y-4">

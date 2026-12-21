@@ -20,7 +20,8 @@ import {
   REVIEW_STATUS_LABELS,
   REVIEW_STATUS_TONES,
   isRunning,
-  topicName,
+  materialName,
+  topicNames,
   type Candidate,
   type GenerationDetail,
 } from "@/features/generation/generation"
@@ -32,6 +33,7 @@ import {
   QUESTION_TYPE_LABELS,
   QUESTION_TYPE_TONES,
 } from "@/features/questions/questions"
+import MathText from "@/shared/MathText"
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -99,9 +101,9 @@ function CandidateCard({ candidate, generation, courseId, busy, onEdit, onAccept
         </div>
       </div>
       <div className="space-y-4 p-5">
-        <p className="type-body-lg whitespace-pre-line text-neutral-900">{candidate.question_text}</p>
+        <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={candidate.question_text} /></p>
         <Answer question={{ ...candidate, question_type: generation.question_type }} />
-        {candidate.explanation && <Section title="Pembahasan">{candidate.explanation}</Section>}
+        {candidate.explanation && <Section title="Pembahasan"><MathText text={candidate.explanation} /></Section>}
         {pending && candidate.warnings.length > 0 && (
           <Alert variant="warning">
             <p className="type-label-md">Periksa sebelum menerima:</p>
@@ -226,7 +228,9 @@ export default function GenerationReviewPage() {
             <h1 className="type-headline-md text-neutral-900">Hasil generasi</h1>
             <GenerationStatusBadge generation={data} />
           </div>
-          <p className="type-body-md mt-1 text-neutral-500">{topicName(data)}</p>
+          <p className="type-body-md mt-1 text-neutral-500">
+            {materialName(data)} · {topicNames(data)}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -267,7 +271,8 @@ export default function GenerationReviewPage() {
           <Info label="Jumlah">
             {data.candidate_count} dari {data.question_count} diminta
           </Info>
-          <Info label="Topik">{topicName(data)}</Info>
+          <Info label="Materi">{materialName(data)}</Info>
+          <Info label="Topik">{topicNames(data)}</Info>
           <Info label="Dibuat">{formatDateTime(data.created_at)}</Info>
         </dl>
       </Panel>
