@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -21,30 +22,49 @@ class FakeModels:
         self.outcomes = list(outcomes)
         self.requests = []
 
-    def _next(self, **kwargs):
-        self.requests.append(kwargs)
+    def call(self, key, **kwargs):
+        self.requests.append({**kwargs, "key": key})
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
 
-    def generate_content(self, **kwargs):
-        return self._next(**kwargs)
-
 
 @pytest.fixture
 def fake_client(monkeypatch):
+    clock = [1000.0]
+
     def install(*outcomes):
         models = FakeModels(outcomes)
-        monkeypatch.setattr(llm, "_client", SimpleNamespace(models=models))
+        monkeypatch.setattr(
+            llm,
+            "_client",
+            lambda key: SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kw: models.call(key, **kw))),
+        )
         return models
 
+    def sleep(seconds):
+        sleeps.append(seconds)
+        clock[0] += seconds
+
     sleeps = []
-    monkeypatch.setattr(settings, "LLM_API_KEY", "kunci-uji")
-    monkeypatch.setattr(settings, "LLM_MODEL", "model-uji")
-    monkeypatch.setattr(llm.time, "sleep", sleeps.append)
+    monkeypatch.setattr(settings, "LLM_API_KEY", "kunci-1")
+    monkeypatch.setattr(settings, "LLM_API_KEY_2", "")
+    monkeypatch.setattr(settings, "LLM_MODELS", "model-uji")
+    monkeypatch.setattr(settings, "LLM_GRADING_MODELS", "")
+    monkeypatch.setattr(llm, "_blocked", {})
+    monkeypatch.setattr(llm.time, "sleep", sleep)
+    monkeypatch.setattr(llm.time, "monotonic", lambda: clock[0])
     install.sleeps = sleeps
+    install.clock = clock
     return install
+
+
+def quota(message="Quota exceeded for metric GenerateRequestsPerMinutePerProjectPerModel-FreeTier, retryDelay 20s"):
+    return errors.APIError(429, {"error": {"code": 429, "message": message, "status": "RESOURCE_EXHAUSTED"}})
+
+
+DAILY = "Quota exceeded for metric GenerateRequestsPerDayPerProjectPerModel-FreeTier"
 
 
 def reply(text):
@@ -84,22 +104,76 @@ def test_check_errors_trigger_retry(fake_client):
     assert "(ValueError)" in models.requests[1]["contents"][-1]
 
 
-def test_transient_errors_are_retried_with_growing_delay(fake_client):
+def test_busy_model_falls_back_to_next_model_at_once(fake_client, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_MODELS", "terbaik,kedua,ketiga")
     models = fake_client(
         errors.APIError(503, {"error": {"message": "overloaded"}}),
         ReadTimeout("timeout"),
         reply('{"value": 2}'),
+        reply('{"value": 3}'),
     )
     assert llm.generate_json("Tugas", Answer).value == 2
-    assert len(models.requests) == 3
-    assert fake_client.sleeps == [llm.RETRY_BASE_SECONDS, 2 * llm.RETRY_BASE_SECONDS]
+    assert [r["model"] for r in models.requests] == ["terbaik", "kedua", "ketiga"]
+    assert fake_client.sleeps == []
+    fake_client.clock[0] += llm.BUSY_BLOCK_SECONDS
+    assert llm.generate_json("Tugas", Answer).value == 3
+    assert models.requests[-1]["model"] == "terbaik"
 
 
-def test_retry_limit(fake_client):
-    fake_client(*[errors.APIError(429, {"error": {"message": "quota"}})] * (llm.RETRIES + 1))
-    with pytest.raises(llm.LLMError, match="429"):
+def test_busy_single_model_gives_up(fake_client):
+    models = fake_client(errors.APIError(503, {"error": {"message": "overloaded"}}))
+    with pytest.raises(llm.LLMUnavailable, match="tidak tersedia"):
         llm.generate_json("Tugas", Answer)
-    assert len(fake_client.sleeps) == llm.RETRIES
+    assert len(models.requests) == 1 and fake_client.sleeps == []
+
+
+def test_quota_falls_back_model_by_model_across_keys(fake_client, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_API_KEY_2", "kunci-2")
+    monkeypatch.setattr(settings, "LLM_MODELS", "terbaik, kedua")
+    models = fake_client(quota(DAILY), quota(DAILY), reply('{"value": 1}'), reply('{"value": 2}'), reply('{"value": 3}'))
+    assert llm.generate_json("Tugas", Answer).value == 1
+    assert [(r["model"], r["key"]) for r in models.requests] == [
+        ("terbaik", "kunci-1"), ("terbaik", "kunci-2"), ("kedua", "kunci-1")
+    ]
+    assert llm.last_model() == "kedua"
+    assert llm.generate_json("Tugas", Answer).value == 2
+    assert models.requests[-1]["model"] == "kedua"
+    fake_client.clock[0] += 24 * 3600
+    assert llm.generate_json("Tugas", Answer).value == 3
+    assert (models.requests[-1]["model"], models.requests[-1]["key"]) == ("terbaik", "kunci-1")
+    assert fake_client.sleeps == []
+
+
+def test_per_minute_quota_waits_when_every_model_is_busy(fake_client):
+    models = fake_client(quota(), reply('{"value": 4}'))
+    assert llm.generate_json("Tugas", Answer).value == 4
+    assert fake_client.sleeps == [21.0] and len(models.requests) == 2
+
+
+def test_unavailable_models_are_skipped(fake_client, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_MODELS", "hilang,ada")
+    models = fake_client(errors.APIError(404, {"error": {"message": "not found"}}), reply('{"value": 5}'))
+    assert llm.generate_json("Tugas", Answer).value == 5
+    assert [r["model"] for r in models.requests] == ["hilang", "ada"]
+
+
+def test_exhausted_quota_fails(fake_client):
+    fake_client(quota(DAILY))
+    with pytest.raises(llm.LLMUnavailable, match="tidak tersedia"):
+        llm.generate_json("Tugas", Answer)
+
+
+def test_grading_uses_its_own_chain(fake_client, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_GRADING_MODELS", "ringan")
+    models = fake_client(reply('{"value": 6}'), reply('{"value": 7}'))
+    llm.generate_json("Nilai", Answer, grading=True)
+    llm.generate_json("Buat", Answer)
+    assert [r["model"] for r in models.requests] == ["ringan", "model-uji"]
+
+
+def test_daily_quota_resets_at_pacific_midnight():
+    assert llm.seconds_until_reset(datetime(2026, 12, 21, 7, 59, tzinfo=timezone.utc)) == 60
+    assert llm.seconds_until_reset(datetime(2026, 7, 1, 6, 30, tzinfo=timezone.utc)) == 30 * 60
 
 
 def test_client_errors_are_not_retried(fake_client):
@@ -121,11 +195,12 @@ def test_attachments_become_parts(fake_client):
 
 
 def test_missing_configuration(monkeypatch):
-    monkeypatch.setattr(settings, "LLM_MODEL", "")
-    with pytest.raises(llm.LLMUnavailable):
+    monkeypatch.setattr(settings, "LLM_API_KEY", "kunci-1")
+    monkeypatch.setattr(settings, "LLM_MODELS", "")
+    with pytest.raises(llm.LLMUnavailable, match="LLM_MODELS"):
         llm.generate_json("Tugas", Answer)
-    monkeypatch.setattr(settings, "LLM_MODEL", "model-uji")
+    monkeypatch.setattr(settings, "LLM_MODELS", "model-uji")
     monkeypatch.setattr(settings, "LLM_API_KEY", "")
-    monkeypatch.setattr(llm, "_client", None)
-    with pytest.raises(llm.LLMUnavailable):
+    monkeypatch.setattr(settings, "LLM_API_KEY_2", "")
+    with pytest.raises(llm.LLMUnavailable, match="LLM_API_KEY"):
         llm.generate_json("Tugas", Answer)

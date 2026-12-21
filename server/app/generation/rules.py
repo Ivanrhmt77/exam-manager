@@ -39,6 +39,7 @@ TYPEABLE_UNIT = re.compile(r"[A-Za-z]+(/[A-Za-z]+)*")
 TRAILING_NOTICE = re.compile(r"\s*\((tulis[^)]*satuan[^)]*|dalam [^)]*)\)\s*$", re.I)
 WRITE_UNIT = "(tulis beserta satuannya)"
 KEYBOARD = re.compile(r"[\x20-\x7e]+")
+FORMULA = re.compile(r"[=^]")
 SYMBOL_ANSWER = re.compile(
     r"\^|\b(sin|cos|tan|cot|sec|csc|log|ln|sqrt|akar|theta|alpha|alfa|beta|gamma|delta|lambda|mu|pi|rho|sigma"
     r"|tau|phi|omega|derajat)\b",
@@ -180,6 +181,9 @@ def rejections(item, question_type: QuestionType, context_size: int) -> list[str
             errors.append("jawaban model kosong")
         if not (item.rubric or "").strip():
             errors.append("rubrik kosong")
+        keywords = [keyword.keyword for keyword in item.keywords or []]
+        if FORMULA.search(item.question_text) or any(FORMULA.search(k) or not on_keyboard(k) for k in keywords):
+            errors.append("esai memuat rumus atau simbol")
     return errors
 
 

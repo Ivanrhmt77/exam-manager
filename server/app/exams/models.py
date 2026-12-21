@@ -249,6 +249,7 @@ class ExamAnswer(Base):
     keyword_score = Column(Numeric(3, 2), nullable=True)
     ai_reason = Column(Text, nullable=True)
     prompt_version = Column(String(50), nullable=True)
+    ai_model = Column(String(100), nullable=True)
     error_message = Column(Text, nullable=True)
     graded_by_user_id = Column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True

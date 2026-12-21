@@ -95,7 +95,7 @@ class LLMStub:
         self.generations = []
         self.essay_grades = [{"score": 4, "reason": "Konsep utama benar, contoh kurang."}]
 
-    def __call__(self, prompt, schema, *, parts=None, temperature=0.0, check=None):
+    def __call__(self, prompt, schema, *, parts=None, temperature=0.0, check=None, grading=False):
         self.calls.append((schema.__name__, prompt))
         if self.error is not None:
             raise self.error

@@ -108,6 +108,7 @@ def reset(answer: ExamAnswer) -> None:
     answer.ai_score = None
     answer.ai_reason = None
     answer.prompt_version = None
+    answer.ai_model = None
     answer.error_message = None
     answer.keyword_score = keyword_score(answer.answer_text, answer.question.keywords)
     if not preprocess(answer.answer_text):
@@ -150,12 +151,13 @@ def _evaluate(answer: ExamAnswer, course: str) -> dict:
     question = answer.question
     keyword = keyword_score(answer.answer_text, question.keywords)
     prompt = build_prompt(course, question, answer.answer_text or "")
-    result = llm.generate_json(prompt, EssayGrade, temperature=TEMPERATURE, check=_check)
+    result = llm.generate_json(prompt, EssayGrade, temperature=TEMPERATURE, check=_check, grading=True)
     return {
         "keyword_score": keyword,
         "ai_score": result.score,
         "ai_reason": result.reason.strip(),
         "prompt_version": PROMPT_VERSION,
+        "ai_model": llm.last_model(),
         "error_message": None,
     }
 

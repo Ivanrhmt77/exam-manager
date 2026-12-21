@@ -28,7 +28,9 @@ services:
       STORAGE_DIR: /data
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
       LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY_2: ${LLM_API_KEY_2:-}
+      LLM_MODELS: ${LLM_MODELS:-}
+      LLM_GRADING_MODELS: ${LLM_GRADING_MODELS:-}
       MAX_CONCURRENT_AI_TASKS: ${MAX_CONCURRENT_AI_TASKS:-2}
     volumes:
       - storage_data:/data

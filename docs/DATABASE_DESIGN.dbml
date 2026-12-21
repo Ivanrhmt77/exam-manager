@@ -557,6 +557,7 @@ Table exam_answers [note: 'D-46, migration M9; kolom penilaian AI migration M10 
   keyword_score "numeric(3,2)" [note: 'M10: skor kata kunci 0-5 (CHECK); NULL bila soal tanpa kata kunci']
   ai_reason text [note: 'M10: alasan AI']
   prompt_version varchar(50) [note: 'M10: grade-essay-v1']
+  ai_model varchar(100) [note: 'D-61: model yang menilai esai']
   error_message text [note: 'M10: terisi bila status = failed']
   feedback text
   graded_by_user_id uuid [ref: > users.id]                     // ON DELETE SET NULL

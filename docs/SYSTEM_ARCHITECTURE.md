@@ -193,15 +193,17 @@ PostgreSQL 16 (tanpa pgvector, D-33); 13 tabel; UUID; hard delete; migration Ale
 
 ```python
 def generate_json(prompt: str, schema: type[T], *, parts: list | None = None,
-                  temperature: float = 0.0, check: Callable[[T], None] | None = None) -> T: ...
+                  temperature: float = 0.0, check: Callable[[T], None] | None = None,
+                  grading: bool = False) -> T: ...
 ```
 
 - **Output terstruktur:** `response_mime_type="application/json"` + `response_schema=schema`, `seed` 42, lalu validasi Pydantic. `check` (opsional) adalah pemeriksaan tambahan pemanggil yang melempar `ValueError` (mis. daftar topik kosong). Gagal parse/validasi/`check` → satu percobaan ulang dengan catatan "Jawaban sebelumnya tidak valid (…). Kembalikan JSON persis sesuai format." di akhir prompt → tetap gagal = `LLMInvalidOutput`.
 - **Lampiran:** `parts` berisi teks atau tuple `(bytes, mime_type)` (potongan PDF, gambar PNG/JPEG) yang dikirim sebelum prompt; dipakai deskripsi gambar.
-- **Timeout** 90 detik per panggilan (`HttpOptions`) dan **retry** hingga 5 kali dengan jeda 30 × n detik untuk 429/500/502/503/504 dan galat jaringan (timeout, koneksi putus) (D-32). Galat lain (mis. 400) langsung gagal. Di PoC-2 terjadi 503 berkepanjangan (> 3 menit) dan permintaan yang menggantung tanpa jawaban.
-- **Galat:** `LLMError` (dasar; gagal setelah retry), `LLMUnavailable` (`LLM_API_KEY`/`LLM_MODEL` kosong), `LLMInvalidOutput`.
+- **Timeout** 90 detik per panggilan (`HttpOptions`). 500/502/503/504 dan galat jaringan (timeout, koneksi putus) memblokir pasangan model × key itu 10 menit lalu langsung pindah ke pasangan berikutnya (D-61, menggantikan retry 30 × n detik pada model yang sama dari D-32).
+- **Rantai cadangan (D-61):** pasangan model × key dicoba urut (model 1 key 1, model 1 key 2, model 2 key 1, …), selalu mulai dari yang terbaik. 429 memblokir pasangan itu (per menit: `retryDelay`; harian: sampai tengah malam waktu Pasifik); 403/404 diblokir sampai reset harian. Semua terblokir → tunggu bila ≤ 90 detik, selain itu `LLMUnavailable`. `grading=True` memakai `LLM_GRADING_MODELS`. `last_model()` mengembalikan model yang menjawab panggilan terakhir di thread itu. Galat lain (mis. 400) langsung gagal. Di PoC-2 terjadi 503 berkepanjangan (> 3 menit) dan permintaan yang menggantung tanpa jawaban.
+- **Galat:** `LLMError` (dasar; gagal setelah retry), `LLMUnavailable` (`LLM_API_KEY`/`LLM_MODELS` kosong atau kuota semua model habis), `LLMInvalidOutput`.
 - **Konkurensi:** setiap panggilan provider dilindungi `threading.Semaphore(MAX_CONCURRENT_AI_TASKS)` (default 2) di dalam `llm.py`.
-- **Konfigurasi** dari `Settings`: `LLM_API_KEY`, `LLM_MODEL` (PoC: `gemini-3.5-flash-lite`), `MAX_CONCURRENT_AI_TASKS`. Provider dan model dicatat ke `question_generations.llm_provider/llm_model`.
+- **Konfigurasi** dari `Settings`: `LLM_API_KEY`, `LLM_API_KEY_2`, `LLM_MODELS`, `LLM_GRADING_MODELS` (D-61), `MAX_CONCURRENT_AI_TASKS`. Provider dan model dicatat ke `question_generations.llm_provider/llm_model` dan `exam_answers.ai_model`.
 - **Pengujian:** tes mengganti `llm.generate_json` dengan pengganti (monkeypatch), atau klien SDK palsu untuk menguji `llm.py` sendiri; tidak ada panggilan jaringan di tes.
 - **Prompt:** disimpan sebagai konstanta berbahasa Indonesia di `materials/segment.py` (`seg-v2`, `seg-manual-v2`), `materials/figures.py` (`fig-v4`), dan `generation/prompts.py` (M7). Versi prompt segmentasi dan gambar dicatat di dokumen ini (§8.5), bukan di kode, karena tidak disimpan ke database; versi prompt generasi disimpan ke `question_generations.prompt_version` (M7).
 
@@ -323,7 +325,7 @@ Hasil dicatat ke `question_generations.context` (`chunk_id`, `position` di promp
 
 ### 9.2 Prompt dan keluaran
 
-Prompt `gen-C-v7` (D-58) = `gen-C-v6` ditambah persamaan ditulis langsung di soal, kata tanya sesuai jenis jawaban, dan aturan satuan jawaban angka; `gen-C-v6` (D-57) = `gen-C-v5` ditambah aturan bahasa sederhana, isian singkat berjawaban pasti dengan alternatif opsional, pemilihan konteks acak, dan notasi rumus `^`/`_`; `gen-C-v5` (D-55) = `gen-C-v4` (D-44) ditambah jawaban alternatif isian singkat dan kata kunci esai; `gen-C-v4` = `gen-C-v3` (D-32; teks lengkap di sel prompt `notebooks/03_final_generation.ipynb`; `v1` di notebook 02) ditambah daftar soal yang sudah ada. Isinya: peran, kaidah penulisan soal Puspendik per tipe (aspek materi, konstruksi, bahasa; `docs/QUESTION_CRITERIA.md`), larangan memakai pengetahuan di luar konteks, soal hitungan memakai angka baru (bukan angka contoh dari materi) dengan langkah hitung lengkap di pembahasan, definisi tingkat kesulitan, level Bloom, satu contoh soal per tipe, jumlah, daftar **soal yang sudah ada** (≤ 40: batch sebelumnya, bank soal, dan kandidat generasi lain pada topik terpilih atau semua topik materi; jangan menanyakan hal yang sama), dan konteks chunk bernomor. Model dipanggil dengan keluaran terstruktur (skema Pydantic) dan temperature 0,7 (D-57; sebelumnya 0,2). Setiap soal wajib menyertakan `source_chunk` (nomor chunk) dan `source_quote` (kutipan persis pendukung kunci). Skema keluaran per tipe:
+Prompt `gen-C-v9` (D-62) = `gen-C-v8` dengan esai selalu konsep tanpa rumus/simbol; `gen-C-v8` = `gen-C-v7` dengan jenis soal hitungan/konsep seimbang per soal di PEMBAGIAN KONTEKS; `gen-C-v7` (D-58) = `gen-C-v6` ditambah persamaan ditulis langsung di soal, kata tanya sesuai jenis jawaban, dan aturan satuan jawaban angka; `gen-C-v6` (D-57) = `gen-C-v5` ditambah aturan bahasa sederhana, isian singkat berjawaban pasti dengan alternatif opsional, pemilihan konteks acak, dan notasi rumus `^`/`_`; `gen-C-v5` (D-55) = `gen-C-v4` (D-44) ditambah jawaban alternatif isian singkat dan kata kunci esai; `gen-C-v4` = `gen-C-v3` (D-32; teks lengkap di sel prompt `notebooks/03_final_generation.ipynb`; `v1` di notebook 02) ditambah daftar soal yang sudah ada. Isinya: peran, kaidah penulisan soal Puspendik per tipe (aspek materi, konstruksi, bahasa; `docs/QUESTION_CRITERIA.md`), larangan memakai pengetahuan di luar konteks, soal hitungan memakai angka baru (bukan angka contoh dari materi) dengan langkah hitung lengkap di pembahasan, definisi tingkat kesulitan, level Bloom, satu contoh soal per tipe, jumlah, daftar **soal yang sudah ada** (≤ 40: batch sebelumnya, bank soal, dan kandidat generasi lain pada topik terpilih atau semua topik materi; jangan menanyakan hal yang sama), dan konteks chunk bernomor. Model dipanggil dengan keluaran terstruktur (skema Pydantic) dan temperature 0,7 (D-57; sebelumnya 0,2). Setiap soal wajib menyertakan `source_chunk` (nomor chunk) dan `source_quote` (kutipan persis pendukung kunci). Skema keluaran per tipe:
 
 | Tipe | Keluaran |
 |---|---|
@@ -420,7 +422,7 @@ Variabel environment (satu `.env`, semuanya terdokumentasi di `.env.example`):
 | `JWT_EXPIRE_MINUTES` | default 480 |
 | `CORS_ORIGINS` | origin klien |
 | `STORAGE_DIR`, `MAX_UPLOAD_MB` | storage (lihat §6) dan batas unggah (default 20) [ada, M4] |
-| `LLM_API_KEY`, `LLM_MODEL` | integrasi LLM (sudah dibaca `Settings` sejak M3; diteruskan ke service `api` di `docker-compose.yml` mulai M5, D-35) |
+| `LLM_API_KEY`, `LLM_API_KEY_2`, `LLM_MODELS`, `LLM_GRADING_MODELS` | integrasi LLM (dibaca `Settings` sejak M3; diteruskan ke service `api` mulai M5, D-35); key kedua dan rantai model D-61 |
 | `MAX_CONCURRENT_AI_TASKS` | default 2 |
 | `VITE_API_BASE_URL` | build-time klien |
 

@@ -124,7 +124,7 @@ def test_generation_creates_candidates_in_batches(client, db, course, headers, t
     existing = prompts[1].split("SOAL YANG SUDAH ADA")[1].split("KONTEKS")[0]
     assert all(QUESTIONS[n] in existing for n in range(5))
     generation = db.get(QuestionGeneration, body["id"])
-    assert generation.prompt_version == "gen-C-v7"
+    assert generation.prompt_version == "gen-C-v9"
     assert generation.started_at <= generation.completed_at
     batches = [item["batch"] for item in generation.context]
     assert batches.count(1) == 5 and batches.count(2) == 5
@@ -737,8 +737,41 @@ def test_each_question_gets_its_own_context(client, course, headers, topic, mate
     llm_stub.generations = [output(*[mc_item(n) for n in range(1, 6)])]
     generate(client, course, headers, payload(material, question_count=5))
     prompt = next(prompt for name, prompt in llm_stub.calls if name == "GenerationOutput")
-    focus = re.findall(r"- Soal \d dibuat dari konteks \[(\d)\]", prompt.split("PEMBAGIAN KONTEKS")[1])
+    focus = re.findall(r"- Soal \d dibuat dari konteks \[(\d)\]", prompt.split("PEMBAGIAN KONTEKS")[-1])
     assert sorted(focus) == ["1", "2", "3", "4", "5"]
+    kinds = re.findall(r"jenis (hitungan|konsep)\.", prompt.split("PEMBAGIAN KONTEKS")[-1])
+    assert len(kinds) == 5 and kinds.count("hitungan") in (2, 3)
+
+
+def test_question_kinds_are_balanced():
+    for count in range(1, 11):
+        kinds = [kind for _, kind in run._focus(5, count, QuestionType.MULTIPLE_CHOICE)]
+        assert abs(kinds.count(run.CALCULATION) - kinds.count(run.CONCEPT)) <= 1
+        essays = [kind for _, kind in run._focus(5, count, QuestionType.ESSAY)]
+        assert essays == [run.CONCEPT] * count
+
+
+def essay(question, keyword):
+    return GenerationOutput.model_validate({"questions": [{
+        "question_text": question,
+        "answer_key": "Kecepatan horizontal tetap karena tidak ada percepatan mendatar.",
+        "rubric": "Alasan (100).",
+        "keywords": [{"keyword": keyword, "synonyms": []}],
+        "explanation": "-",
+        "source_chunk": 1,
+        "source_quote": "isi",
+    }]}).questions[0]
+
+
+def test_essays_must_not_contain_formulas():
+    concept = essay("Jelaskan mengapa kecepatan horizontal pada gerak parabola tetap.", "percepatan")
+    assert rules.rejections(concept, QuestionType.ESSAY, 5) == []
+    for item in (
+        essay("Jelaskan arti persamaan h = 20t - 5t^2 pada gerak vertikal.", "ketinggian"),
+        essay("Jelaskan mengapa kecepatan horizontal pada gerak parabola tetap.", "v0 cos θ"),
+        essay("Jelaskan mengapa kecepatan horizontal pada gerak parabola tetap.", "x = v0 t"),
+    ):
+        assert "esai memuat rumus atau simbol" in rules.rejections(item, QuestionType.ESSAY, 5)
 
 
 def test_calculations_must_use_new_numbers():

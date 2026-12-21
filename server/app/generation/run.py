@@ -10,7 +10,6 @@ from sqlalchemy import select, update
 
 from app import llm
 from app.academic.models import Course
-from app.config import settings
 from app.database import SessionLocal
 from app.generation import retrieval
 from app.generation.models import GeneratedQuestion, GenerationStatus, QuestionGeneration
@@ -24,7 +23,10 @@ from app.topics.models import Topic
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 5
+MODEL_MAX = 100
 EXTRA_ROUNDS = 3
+CALCULATION = "hitungan"
+CONCEPT = "konsep"
 EXISTING_LIMIT = 40
 EXISTING_TEXT_MAX = 200
 DUPLICATE = "mirip soal yang sudah ada"
@@ -134,9 +136,11 @@ def _existing(db, generation: QuestionGeneration, topic_ids: set[UUID]) -> list[
     ]
 
 
-def _focus(size: int, count: int) -> list[int]:
+def _focus(size: int, count: int, question_type: QuestionType) -> list[tuple[int, str]]:
     order = random.sample(range(1, size + 1), size)
-    return [order[i % size] for i in range(count)]
+    calculations = 0 if question_type == QuestionType.ESSAY else count // 2 + (count % 2 and random.random() < 0.5)
+    kinds = random.sample([CALCULATION] * calculations + [CONCEPT] * (count - calculations), count)
+    return [(order[i % size], kinds[i]) for i in range(count)]
 
 
 def _summary(made: int, requested: int, discarded: Counter, stopped: bool, notes: list[str]) -> str | None:
@@ -163,7 +167,6 @@ def run_generation(generation_id: UUID) -> None:
         generation.status = GenerationStatus.PROCESSING
         generation.started_at = datetime.now(timezone.utc)
         generation.llm_provider = LLM_PROVIDER
-        generation.llm_model = settings.LLM_MODEL or None
         generation.prompt_version = PROMPT_VERSION
         db.commit()
 
@@ -178,6 +181,7 @@ def run_generation(generation_id: UUID) -> None:
         earlier = _existing(db, generation, scope)
         made_now: list[tuple[str, str]] = []
         answers: set[str | None] = set()
+        models_used: list[str | None] = []
         discarded = Counter()
         made = 0
         stopped = False
@@ -202,10 +206,12 @@ def run_generation(generation_id: UUID) -> None:
                 count=count,
                 chunks=chunks,
                 existing=[line for line, _ in [*reversed(made_now), *earlier]][:EXISTING_LIMIT],
-                focus=_focus(len(chunks), count),
+                focus=_focus(len(chunks), count, question_type),
             )
             try:
                 output = llm.generate_json(prompt, GenerationOutput, temperature=TEMPERATURE)
+                models_used = [*dict.fromkeys([*models_used, llm.last_model()])]
+                generation.llm_model = ", ".join(filter(None, models_used))[:MODEL_MAX] or None
             except llm.LLMError as exc:
                 logger.warning("generation %s batch %d failed: %s", generation_id, batch + 1, exc)
                 stopped = True

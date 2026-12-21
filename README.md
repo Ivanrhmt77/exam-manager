@@ -15,7 +15,7 @@ Arsitektur dan alasan keputusan: `docs/SYSTEM_ARCHITECTURE.md` dan `docs/PROJECT
 
 ## Konfigurasi
 
-Salin `.env.example` menjadi `.env` di root repo lalu isi nilainya. `JWT_SECRET_KEY` wajib diisi (minimal 32 karakter). `LLM_API_KEY` dan `LLM_MODEL` diperlukan untuk segmentasi topik dan deskripsi gambar.
+Salin `.env.example` menjadi `.env` di root repo lalu isi nilainya. `JWT_SECRET_KEY` wajib diisi (minimal 32 karakter). `LLM_API_KEY` dan `LLM_MODELS` diperlukan untuk segmentasi topik, deskripsi gambar, generasi, dan penilaian esai; `LLM_API_KEY_2` dan `LLM_GRADING_MODELS` opsional (D-61).
 
 ## Menjalankan dengan Docker
 

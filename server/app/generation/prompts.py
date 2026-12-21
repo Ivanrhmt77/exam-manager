@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from app.generation.rules import SHORT_ANSWER_MAX_WORDS
 from app.questions.models import BloomLevel, Difficulty, QuestionType
 
-PROMPT_VERSION = "gen-C-v7"
+PROMPT_VERSION = "gen-C-v9"
 TEMPERATURE = 0.7
 
 
@@ -144,6 +144,12 @@ TYPE_RULES = {
     ],
     QuestionType.ESSAY: [
         "Pertanyaan menuntut uraian (jelaskan, bandingkan, uraikan, analisis), bukan jawaban satu kata.",
+        (
+            "Esai selalu soal konsep, bukan soal hitungan. Pertanyaan, jawaban model, dan kata kunci tidak boleh "
+            "memuat rumus, persamaan, atau simbol (mis. =, ^, akar, huruf Yunani) karena jawaban diketik dengan "
+            "keyboard biasa. Tanyakan makna, sebab-akibat, perbandingan, atau penerapan konsep dengan kata-kata, "
+            'mis. "jelaskan mengapa kecepatan horizontal tetap" bukan "turunkan rumus jarak tempuh".'
+        ),
         "Batasan jawaban jelas, misalnya jumlah poin atau aspek yang harus dibahas.",
         '"answer_key" berisi jawaban model yang lengkap menurut konteks.',
         '"rubric" berisi poin-poin yang harus ada dalam jawaban beserta bobotnya (total 100).',
@@ -217,10 +223,12 @@ GENERAL_RULES = [
         "langkah hitung lengkap sampai kunci jawaban. Soal konsep tanpa perhitungan tetap seperti biasa."
     ),
     (
-        "Bila konteks yang ditugaskan untuk sebuah soal memuat rumus, contoh soal, atau pembahasan perhitungan, "
-        "utamakan membuat soal hitungan sejenis dengan angka baru (mis. kecepatan awal, sudut, atau ketinggian "
-        "lain) daripada soal hafalan, lalu hitung ulang kuncinya. Hanya konstanta baku (mis. g = 10 m/s^2 atau "
-        "9,8 m/s^2) yang boleh sama dengan konteks."
+        "Ikuti jenis soal di PEMBAGIAN KONTEKS. Jenis hitungan: soal perhitungan sejenis dengan contoh di "
+        "konteks tetapi dengan angka baru (mis. kecepatan awal, sudut, atau ketinggian lain); hanya konstanta "
+        "baku (mis. g = 10 m/s^2 atau 9,8 m/s^2) yang boleh sama dengan konteks. Bila konteks itu tidak memuat "
+        "rumus atau prosedur yang bisa dihitung, buat soal konsep. Jenis konsep: soal pemahaman tanpa "
+        "perhitungan, mis. pengertian, ciri, sebab-akibat, perbandingan, atau penerapan konsep pada situasi "
+        "sehari-hari; jangan menyamarkan soal hitungan sebagai soal konsep."
     ),
 ]
 EXAMPLE_CONTEXT = (
@@ -351,7 +359,7 @@ def build_prompt(
     count: int,
     chunks: list[dict],
     existing: list[str],
-    focus: list[int],
+    focus: list[tuple[int, str]],
 ) -> str:
     label = TYPE_LABELS[question_type]
     bloom = (
@@ -387,7 +395,7 @@ def build_prompt(
         )
     parts.append(
         "PEMBAGIAN KONTEKS\n"
-        + "\n".join(f"- Soal {i} dibuat dari konteks [{n}]." for i, n in enumerate(focus, 1))
+        + "\n".join(f"- Soal {i} dibuat dari konteks [{n}], jenis {kind}." for i, (n, kind) in enumerate(focus, 1))
         + "\nAmbil fakta atau konsep yang khas dari konteks itu, bukan gagasan umum yang juga muncul di banyak "
         "bagian materi."
     )

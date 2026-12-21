@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = Field(default=20, ge=1)
 
     LLM_API_KEY: str = ""
-    LLM_MODEL: str = ""
+    LLM_API_KEY_2: str = ""
+    LLM_MODELS: str = ""
+    LLM_GRADING_MODELS: str = ""
     MAX_CONCURRENT_AI_TASKS: int = Field(default=2, ge=1)
 
     @property

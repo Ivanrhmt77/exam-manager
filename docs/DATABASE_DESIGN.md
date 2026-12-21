@@ -762,6 +762,7 @@ Satu baris per soal dibuat saat pengerjaan dimulai, sehingga simpan otomatis cuk
 | `keyword_score` | `numeric(3,2)` | NULL | | M10: skor kata kunci 0–5; NULL bila soal tanpa kata kunci. CHECK `ck_exam_answers_keyword_score`. Usulan poin = (0,3 · `keyword_score` + 0,7 · `ai_score`) ÷ 5 × `points`, dihitung saat dibaca |
 | `ai_reason` | `text` | NULL | | M10: alasan skor dari LLM |
 | `prompt_version` | `varchar(50)` | NULL | | M10: `grade-essay-v1`; NULL bila LLM tidak dipanggil |
+| `ai_model` | `varchar(100)` | NULL | | D-61: model LLM yang menilai esai. Migration `f1b6d8a3c5e2` |
 | `error_message` | `text` | NULL | | M10: alasan bila `status = 'failed'` |
 | `feedback` | `text` | NULL | | Umpan balik dosen |
 | `graded_by_user_id` | `uuid` FK → `users.id` | NULL | | Dosen yang menilai/mengubah; NULL = otomatis; SET NULL |
@@ -808,6 +809,7 @@ Tidak ada migration yang dibuat pada tahap dokumentasi ini. Berikut daftar yang 
 | D-54 | `departments`, `study_programs`; `users.study_program_id`, `users.department_id` (prodi kelas diturunkan dari peserta, tanpa kolom); hapus `courses.study_program`, `courses.department` | Unique `departments.code`, `departments.name`, `study_programs (level, name)`; CHECK `level` (`d3`, `str`, `lj`), `ck_users_study_program_student`, `ck_users_department_lecturer`; semua FK RESTRICT. Revisi `b9e3f1a7c5d2` | Teks prodi/departemen mata kuliah hilang |
 | M10 | `questions.keywords`, `exam_questions.keywords`, `generated_questions.accepted_answers`/`keywords`; `exam_answers.ai_score`, `keyword_score`, `ai_reason`, `prompt_version`, `error_message`; status `failed`, metode `approximate`/`ai`; drop `exams.results_published_at` | §5.11, §13.1, §13.2, §13.4, §13.6 + CHECK `ck_questions_keywords_essay`, `ck_exam_questions_keywords_essay`, `ck_exam_answers_ai_score`, `ck_exam_answers_keyword_score`. Revisi `d8c3f5a2e7b1` (D-55) | — |
 | M10 (D-60) | `material_chunks.last_sampled_at` | §5.9, §10.2. Revisi `e4a7c2f9b1d3` | — |
+| M10 (D-61) | `exam_answers.ai_model` | §13.6. Revisi `f1b6d8a3c5e2` | — |
 
 **Perubahan image Postgres.** `postgres:16-alpine` (musl) → `pgvector/pgvector:pg16` (Debian, glibc) memiliki perbedaan collation; data directory dari image lama **tidak boleh** langsung dipakai ulang. Karena data saat ini hanya data seed/dev, cukup `docker compose down -v` lalu migrasi ulang dan seed. Jika ada data berharga, gunakan `pg_dump` → restore. D-33 (2026-12-17) mengganti `pgvector/pgvector:pg16` → `postgres:16` tanpa reset volume: keduanya Debian dengan PostgreSQL 16 yang sama, dan tidak ada database yang memasang ekstensi `vector`.
 
