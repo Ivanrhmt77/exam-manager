@@ -25,6 +25,7 @@ const question = (overrides: Partial<Question> = {}): Question => ({
   question_text: "Soal",
   answer_key: null,
   accepted_answers: [],
+  keywords: [],
   explanation: null,
   rubric: null,
   source: "manual",
@@ -101,6 +102,24 @@ describe("question drafts", () => {
     expect(draftFromQuestion(question({ question_type: "short_answer", accepted_answers: ["x", "y"] })).accepted_answers).toBe(
       "x\ny",
     )
+  })
+
+  it("parses, validates, and formats essay keywords", () => {
+    const essay = (keywords: string) => draft({ question_type: "essay", keywords })
+    expect(validateDraft(essay("primary key, kunci primer, PK\n\n unik ,"))).toEqual({})
+    expect(draftToInput(essay("primary key, kunci primer, PK\n\n unik ,")).keywords).toEqual([
+      { keyword: "primary key", synonyms: ["kunci primer", "PK"] },
+      { keyword: "unik", synonyms: [] },
+    ])
+    expect(validateDraft(essay("PK, pk")).keywords).toBe("Sinonim tidak boleh sama dengan kata kuncinya.")
+    expect(validateDraft(essay("PK\npk, kunci")).keywords).toBe("Kata kunci tidak boleh sama.")
+    expect(validateDraft(essay(Array.from({ length: 16 }, (_, i) => `k${i}`).join("\n"))).keywords).toBe(
+      "Kata kunci maksimal 15.",
+    )
+    expect(validateDraft(draft({ question_type: "short_answer", answer_key: "x", keywords: "PK, pk" })).keywords).toBeUndefined()
+    expect(draftToInput(draft({ question_type: "short_answer", answer_key: "x", keywords: "a" })).keywords).toEqual([])
+    const saved = question({ question_type: "essay", keywords: [{ keyword: "PK", synonyms: ["primary key"] }, { keyword: "unik", synonyms: [] }] })
+    expect(draftFromQuestion(saved).keywords).toBe("PK, primary key\nunik")
   })
 
   it("clears the answer when switching to or from true/false", () => {

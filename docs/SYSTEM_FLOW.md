@@ -246,7 +246,7 @@ flowchart TD
     C -->|"Tolak semua"| G
 ```
 
-Kandidat hanya dapat berubah status dari `pending` (selain itu 409); kandidat `accepted` tidak dapat diedit dari layar ini (edit lewat bank soal). Edit divalidasi dengan aturan bank soal (M6) dan menandai `is_edited` bila isinya berubah. Peringatan (SYSTEM_ARCHITECTURE §9.2) dihitung ulang setiap kali hasil generasi dibuka. **Terima semua** dan **Tolak semua** memproses semua kandidat `pending` dalam satu transaksi (D-44).
+Kandidat hanya dapat berubah status dari `pending` (selain itu 409); kandidat `accepted` tidak dapat diedit dari layar ini (edit lewat bank soal). Edit divalidasi dengan aturan bank soal (M6) dan menandai `is_edited` bila isinya berubah; form edit memuat jawaban alternatif (isian singkat) dan kata kunci + sinonim (esai) yang dibuat LLM (`gen-C-v5`, D-55), dan keduanya ikut disalin saat diterima. Peringatan (SYSTEM_ARCHITECTURE §9.2) dihitung ulang setiap kali hasil generasi dibuka. **Terima semua** dan **Tolak semua** memproses semua kandidat `pending` dalam satu transaksi (D-44).
 
 ## 11. Simpan ke bank soal (GEN-5, BANK-1..4)
 
@@ -279,7 +279,7 @@ Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manu
 
 ## 13. Tahap Ujian (D-46)
 
-§13.1 **[ada, M8]**; §13.2 dan seterusnya **[rencana, M9–M10]**. Tabel: DATABASE_DESIGN §13. Naskah dan penilaian: SYSTEM_ARCHITECTURE §9.4.
+§13.1 **[ada, M8]**; §13.2–§13.4 **[ada, M9–M10]**. Tabel: DATABASE_DESIGN §13. Naskah dan penilaian: SYSTEM_ARCHITECTURE §9.4.
 
 ### 13.1 Menyusun paket soal, membuat ujian, dan mengunduh naskah (SET, EXM, PRN; M8, D-47)
 
@@ -332,21 +332,22 @@ sequenceDiagram
     F->>A: POST /student/attempts/{id}/submit
     A->>D: submitted_at; nilai PG/BS/isian singkat
     A-->>F: 200
-    A->>A: M10: BackgroundTasks penilaian esai LLM
+    A->>A: M10: BackgroundTasks penilaian esai (kata kunci + LLM)
 ```
 
 - Sisa waktu di layar hanya tampilan (dikoreksi selisih jam server); batas ditegakkan server. Jawaban setelah `deadline_at` → 409. Saat sisa waktu habis, frontend mengirim jawaban tertunda lalu `submit`; server tetap memfinalisasi bila permintaan itu gagal.
 - Jawaban PG/BS dikirim langsung; isian singkat dan esai dikirim 0,8 detik setelah berhenti mengetik, dan semua jawaban tertunda dikirim sebelum dikumpulkan.
 - Penjagaan (D-50) untuk ujian **Tertutup**; ujian **Terbuka** (D-52) tanpa layar penuh dan tanpa penutup soal, tetapi meninggalkan halaman dan PrintScreen tetap dicatat. Ujian Tertutup: soal hanya tampil dalam layar penuh dengan jendela aktif; keluar layar penuh, pindah tab, jendela kehilangan fokus, atau PrintScreen menyembunyikan soal dan memanggil `POST /student/attempts/{id}/violations`. Layar penuh diminta langsung saat menekan Mulai/Lanjutkan ujian. Salin/tempel/klik kanan diblokir. Membuka ulang halaman ruang ujian (`GET /student/exams/{id}/attempt`) melanjutkan pengerjaan yang sama.
 - Pengerjaan yang lewat batas tetapi belum dikumpulkan difinalisasi (`submitted_at = deadline_at`, lalu dinilai) ketika dibaca mahasiswa atau dosen, dan saat startup. Tidak ada timer latar.
-- Ujian tanpa esai: hasil langsung terlihat setelah pengerjaan dikumpulkan. Halaman hasil tidak memuat kunci; bila dosen mengaktifkan "Kunci dan pembahasan" (`exams.show_answer_key`), halaman hasil yang sama berubah menjadi kunci dan pembahasan setelah jadwal ujian berakhir (D-52). Ujian berisi esai: sebelum nilai terbit, mahasiswa hanya melihat status "Menunggu nilai"; mahasiswa yang tidak mulai sampai ujian berakhir melihat "Tidak dikerjakan".
+- Ujian tanpa esai: hasil langsung terlihat setelah pengerjaan dikumpulkan. Halaman hasil tidak memuat kunci; bila dosen mengaktifkan "Kunci dan pembahasan" (`exams.show_answer_key`), halaman hasil yang sama berubah menjadi kunci dan pembahasan setelah jadwal ujian berakhir (D-52). Ujian berisi esai: sebelum semua jawaban esainya ditinjau dosen, mahasiswa hanya melihat status "Menunggu nilai"; hasil muncul otomatis begitu semuanya ditinjau (D-55); mahasiswa yang tidak mulai sampai ujian berakhir melihat "Tidak dikerjakan".
 
-### 13.3 Penilaian dan penerbitan nilai (GRD; M9–M10)
+### 13.3 Penilaian dan terbit nilai otomatis (GRD; M9–M10)
 
-1. Saat dikumpulkan: PG/BS dan isian singkat dinilai langsung (`auto_graded`; isian singkat dinormalisasi lalu dicocokkan dengan kunci [`exact`] atau alternatif [`alternative`] → penuh, selain itu 0, D-51). Esai menjadi `needs_review` (M9) atau `ungraded` lalu dinilai task latar LLM (M10).
-2. M10: esai → skor 0–5 + alasan (`auto_graded`); kegagalan → `failed` (dosen dapat menilai ulang atau menilai manual).
-3. Dosen membuka panel **Peserta dan nilai** di detail ujian (status pengerjaan, jumlah keluar layar, nilai, jumlah perlu ditinjau; diperbarui tiap 15 detik selama ujian berlangsung), menekan **Tinjau** pada satu mahasiswa, menyaring "Hanya perlu ditinjau", lalu mengisi nilai dan umpan balik per jawaban **esai** (`reviewed`, `method=manual`); PG/BS/isian singkat langsung bernilai dari kunci dan tidak perlu ditinjau (D-52). Setelah pengerjaan dikumpulkan, nilai yang sudah tersimpan (semua tipe) ditampilkan tanpa input dan dapat diubah lewat tombol **Ubah**; umpan balik hanya untuk esai.
-4. **Terbitkan nilai** (`results_published_at`) hanya diperlukan untuk ujian berisi esai (ujian tanpa esai langsung terlihat mahasiswa setelah dikumpulkan), hanya setelah jadwal ujian berakhir dan bila tidak ada jawaban `ungraded`, `needs_review`, atau (M10) `failed`. Setelah itu mahasiswa melihat nilai akhir, skor per soal, kunci, dan umpan balik. Mengubah nilai setelah terbit tetap boleh dan langsung terlihat.
+1. Saat dikumpulkan (atau difinalisasi karena lewat batas): PG/BS dan isian singkat dinilai langsung (`auto_graded`). Isian singkat dinormalisasi (huruf besar/kecil diabaikan) lalu dicocokkan dengan kunci (`exact`) atau alternatif (`alternative`) → penuh; bila tidak sama tetapi salah ketiknya masih dalam toleransi (1 per 4 huruf, maks. 3; jawaban ≤ 4 huruf dan yang memuat angka harus persis; susunan kata berbeda dihitung 1 kesalahan) → `approximate` dengan potongan 25 % per salah ketik; selain itu 0 (D-55, D-56). Esai menjadi `needs_review` dan dijadwalkan ke task latar penilaian AI.
+2. M10 (D-55): task latar menilai esai satu per satu: skor kata kunci (termasuk sinonim, toleran salah ketik) dan skor LLM 0–5 + alasan, disimpan sebagai **usulan** (`ai_score`, `keyword_score`, `ai_reason`); status tetap `needs_review`. Jawaban kosong → usulan 0 tanpa LLM; jawaban tanpa satu pun kata kunci tetap dinilai LLM (D-56). Kegagalan LLM → `failed` + pesan; dosen menekan **Nilai ulang dengan AI** atau menilai manual. Server restart di tengah penilaian → `failed` saat startup.
+3. Dosen membuka panel **Peserta dan nilai** di detail ujian (status pengerjaan, jumlah keluar layar, nilai, jumlah perlu ditinjau; diperbarui tiap 15 detik selama ujian berlangsung), menekan **Tinjau** pada satu mahasiswa, menyaring "Hanya perlu ditinjau", lalu mengisi nilai dan umpan balik per jawaban **esai** (`reviewed`, `method=manual`); PG/BS/isian singkat langsung bernilai dari kunci dan tidak perlu ditinjau (D-52). M10: kartu esai menampilkan usulan AI (poin, skor LLM, skor kata kunci + kata kunci yang ditemukan, alasan) dan form nilai terisi usulan itu; **Terima semua usulan AI** menyimpan semua usulan sekaligus (`method=ai`). Selama ada esai yang sedang dinilai AI, halaman memuat ulang tiap 4 detik. Setelah pengerjaan dikumpulkan, nilai yang sudah tersimpan (semua tipe) ditampilkan tanpa input dan dapat diubah lewat tombol **Ubah**; umpan balik hanya untuk esai.
+4. **Nilai terbit otomatis** (D-55, menggantikan tombol Terbitkan nilai M9): nilai seorang mahasiswa terlihat begitu pengerjaannya tidak memiliki jawaban `ungraded`, `needs_review`, atau `failed`, sehingga ujian tanpa esai langsung terlihat setelah dikumpulkan. Kunci dan pembahasan tetap hanya setelah jadwal berakhir bila diaktifkan (D-52). Mengubah nilai setelahnya tetap boleh dan langsung terlihat.
+5. **Unduh rekap (CSV)** di panel Peserta dan nilai: NRP, nama, kelas, status pengerjaan, keluar layar, skor, nilai 0–100 (kosong bila masih ada yang perlu ditinjau), jumlah perlu ditinjau.
 
 ### 13.4 Status Tahap Ujian
 
@@ -354,4 +355,4 @@ sequenceDiagram
 |---|---|---|
 | `exams` | draft, published | — |
 | `exam_attempts` (dihitung dari `submitted_at`) | mengerjakan, dikumpulkan | dikumpulkan |
-| `exam_answers` | ungraded, auto_graded, needs_review, reviewed, failed | auto_graded, reviewed |
+| `exam_answers` | ungraded, auto_graded, needs_review, failed, reviewed | auto_graded, reviewed (`failed` → `needs_review` lewat Nilai ulang dengan AI, atau → `reviewed` lewat nilai manual) |

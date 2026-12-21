@@ -8,6 +8,7 @@ import {
   QUESTION_TYPE_TONES,
   optionLetter,
   trueFalseLabel,
+  type Keyword,
   type Question,
   type QuestionType,
   type SourceLabel,
@@ -47,7 +48,21 @@ type AnswerContent = {
   options: { content: string; is_correct: boolean }[]
   answer_key: string | null
   accepted_answers?: string[]
+  keywords?: Keyword[]
   rubric: string | null
+}
+
+export function KeywordList({ keywords }: { keywords: Keyword[] }) {
+  return (
+    <ul className="list-inside list-disc">
+      {keywords.map((item) => (
+        <li key={item.keyword}>
+          {item.keyword}
+          {item.synonyms.length > 0 && <span className="text-neutral-500"> ({item.synonyms.join(", ")})</span>}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export function Answer({ question }: { question: AnswerContent }) {
@@ -96,6 +111,13 @@ export function Answer({ question }: { question: AnswerContent }) {
     <>
       <Section title="Jawaban model">{question.answer_key ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
       <Section title="Rubrik penilaian">{question.rubric ?? <span className="text-neutral-400">Tidak diisi</span>}</Section>
+      <Section title="Kata kunci">
+        {question.keywords && question.keywords.length > 0 ? (
+          <KeywordList keywords={question.keywords} />
+        ) : (
+          <span className="text-neutral-400">Tidak diisi (AI menilai tanpa kata kunci)</span>
+        )}
+      </Section>
     </>
   )
 }

@@ -47,6 +47,7 @@ class AnswerStatus(str, enum.Enum):
     UNGRADED = "ungraded"
     AUTO_GRADED = "auto_graded"
     NEEDS_REVIEW = "needs_review"
+    FAILED = "failed"
     REVIEWED = "reviewed"
 
 
@@ -54,6 +55,8 @@ class GradingMethod(str, enum.Enum):
     KEY = "key"
     EXACT = "exact"
     ALTERNATIVE = "alternative"
+    APPROXIMATE = "approximate"
+    AI = "ai"
     MANUAL = "manual"
 
 
@@ -129,7 +132,6 @@ class Exam(Base):
     duration_minutes = Column(SmallInteger, nullable=False)
     instructions = Column(Text, nullable=True)
     status = Column(str_enum(ExamStatus, 10), nullable=False, server_default="draft", default=ExamStatus.DRAFT)
-    results_published_at = Column(DateTime(timezone=True), nullable=True)
     show_answer_key = Column(Boolean, nullable=False, server_default=false(), default=False)
     created_at, updated_at = timestamps()
 
@@ -186,6 +188,7 @@ class ExamQuestion(Base):
     options = Column(JSONB(none_as_null=True), nullable=True)
     answer_key = Column(Text, nullable=True)
     accepted_answers = Column(JSONB(none_as_null=True), nullable=True)
+    keywords = Column(JSONB(none_as_null=True), nullable=True)
     rubric = Column(Text, nullable=True)
     explanation = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -196,6 +199,7 @@ class ExamQuestion(Base):
         CheckConstraint("points > 0", name="ck_exam_questions_points"),
         enum_check("question_type", QuestionType, "ck_exam_questions_question_type"),
         enum_check("difficulty", Difficulty, "ck_exam_questions_difficulty"),
+        CheckConstraint("question_type = 'essay' OR keywords IS NULL", name="ck_exam_questions_keywords_essay"),
     )
 
 
@@ -241,6 +245,11 @@ class ExamAnswer(Base):
     method = Column(str_enum(GradingMethod, 15), nullable=True)
     score = Column(Numeric(5, 2), nullable=True)
     feedback = Column(Text, nullable=True)
+    ai_score = Column(SmallInteger, nullable=True)
+    keyword_score = Column(Numeric(3, 2), nullable=True)
+    ai_reason = Column(Text, nullable=True)
+    prompt_version = Column(String(50), nullable=True)
+    error_message = Column(Text, nullable=True)
     graded_by_user_id = Column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -252,9 +261,14 @@ class ExamAnswer(Base):
         UniqueConstraint("attempt_id", "exam_question_id", name="uq_exam_answers_attempt_question"),
         enum_check("status", AnswerStatus, "ck_exam_answers_status"),
         CheckConstraint(
-            "method IS NULL OR method IN ('key', 'exact', 'alternative', 'manual')", name="ck_exam_answers_method"
+            "method IS NULL OR method IN ('key', 'exact', 'alternative', 'approximate', 'ai', 'manual')",
+            name="ck_exam_answers_method",
         ),
         CheckConstraint("score IS NULL OR score >= 0", name="ck_exam_answers_score"),
+        CheckConstraint("ai_score IS NULL OR ai_score BETWEEN 0 AND 5", name="ck_exam_answers_ai_score"),
+        CheckConstraint(
+            "keyword_score IS NULL OR keyword_score BETWEEN 0 AND 5", name="ck_exam_answers_keyword_score"
+        ),
     )
 
 

@@ -163,8 +163,8 @@ def warnings(candidate, question_type: QuestionType) -> list[str]:
             found.append("Pilihan angka tidak berurutan")
     if question_type == QuestionType.TRUE_FALSE and ABSOLUTE_WORD.search(text):
         found.append("Pernyataan memakai kata mutlak")
-    key = candidate.answer_key
-    if question_type == QuestionType.SHORT_ANSWER and key and norm(key) in norm(text):
+    answers = [candidate.answer_key, *(candidate.accepted_answers or [])]
+    if question_type == QuestionType.SHORT_ANSWER and any(a and norm(a) in norm(text) for a in answers):
         found.append("Jawaban tertulis di soal")
     return found
 

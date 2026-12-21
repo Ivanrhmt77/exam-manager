@@ -81,6 +81,7 @@ class Question(Base):
     explanation = Column(Text, nullable=True)
     rubric = Column(Text, nullable=True)
     accepted_answers = Column(JSONB(none_as_null=True), nullable=True)
+    keywords = Column(JSONB(none_as_null=True), nullable=True)
     source = Column(str_enum(QuestionSource, 10), nullable=False)
     created_at, updated_at = timestamps()
 
@@ -114,6 +115,7 @@ class Question(Base):
             "question_type = 'short_answer' OR accepted_answers IS NULL",
             name="ck_questions_accepted_answers_short_answer",
         ),
+        CheckConstraint("question_type = 'essay' OR keywords IS NULL", name="ck_questions_keywords_essay"),
     )
 
 

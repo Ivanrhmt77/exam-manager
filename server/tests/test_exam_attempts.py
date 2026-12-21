@@ -220,6 +220,15 @@ def test_answers_are_saved_validated_and_graded(client, db, course, headers, kla
     ]
     assert review["score"] == "30.00" and review["total_points"] == "100.00"
     assert review["violation_count"] == 1
+    assert [a["ai"] is None for a in review["answers"]] == [True, True, True, False]
+    assert review["answers"][3]["ai"] == {
+        "suggested_score": "48.00",
+        "llm_score": 4,
+        "keyword_score": None,
+        "matched_keywords": [],
+        "reason": "Konsep utama benar, contoh kurang.",
+        "error_message": None,
+    }
 
     participants = client.get(f"/api/v1/exams/{exam['id']}/participants", headers=headers).json()
     assert participants[0]["state"] == "submitted"
@@ -284,7 +293,7 @@ def test_exam_is_locked_after_attempts(client, db, course, headers, klass, stude
     assert client.delete(f"/api/v1/users/{student.id}", headers=admin_headers).status_code == 409
 
 
-def test_grade_and_publish_results(client, db, course, headers, klass, student_headers):
+def test_results_are_visible_once_everything_is_reviewed(client, db, course, headers, klass, student_headers):
     exam = make_exam(client, course, headers, klass, show_answer_key=True)
     assert exam["show_answer_key"] is True
     attempt = start(client, exam, student_headers)
@@ -294,11 +303,13 @@ def test_grade_and_publish_results(client, db, course, headers, klass, student_h
     grade_url = f"{review_url}/answers/{essay['id']}"
     assert client.put(grade_url, json={"score": 50}, headers=headers).json()["detail"] == "Attempt has not been submitted"
 
-    publish_url = f"/api/v1/exams/{exam['id']}/publish-results"
-    assert client.post(publish_url, headers=headers).json()["detail"] == "Exam has not ended"
     end_exam(db, exam)
-    assert client.post(publish_url, headers=headers).json()["detail"] == "Some answers still need review"
+    blank = client.get(review_url, headers=headers).json()["answers"][3]
+    assert blank["status"] == "needs_review"
+    assert (blank["ai"]["llm_score"], blank["ai"]["suggested_score"], blank["ai"]["reason"]) == (0, "0.00", "Jawaban kosong.")
     assert client.get(f"/api/v1/student/exams/{exam['id']}/result", headers=student_headers).status_code == 409
+    summary = client.get(f"/api/v1/student/exams/{exam['id']}", headers=student_headers).json()
+    assert summary["results_published"] is False and summary["attempt"]["score"] is None
 
     assert client.put(grade_url, json={"score": 61}, headers=headers).status_code == 422
     choice_url = f"{review_url}/answers/{client.get(review_url, headers=headers).json()['answers'][0]['id']}"
@@ -309,10 +320,8 @@ def test_grade_and_publish_results(client, db, course, headers, klass, student_h
     assert (graded["answers"][3]["status"], graded["answers"][3]["method"]) == ("reviewed", "manual")
     assert graded["answers"][3]["feedback"] == "Kurang contoh."
     assert graded["score"] == "50.50"
-
-    published = client.post(publish_url, headers=headers)
-    assert published.status_code == 200, published.text
-    assert published.json()["results_published_at"] is not None
+    assert "results_published_at" not in client.get(f"/api/v1/exams/{exam['id']}", headers=headers).json()
+    assert client.post(f"/api/v1/exams/{exam['id']}/publish-results", headers=headers).status_code == 404
 
     result = client.get(f"/api/v1/student/exams/{exam['id']}/result", headers=student_headers).json()
     assert result["score"] == "50.50" and result["total_points"] == "100.00"
@@ -322,7 +331,7 @@ def test_grade_and_publish_results(client, db, course, headers, klass, student_h
     key = result["answer_key"]
     assert key[0]["question"]["options"][0]["is_correct"] is True
     assert key[2]["question"]["answer_key"] == "DROP TABLE"
-    assert key[3]["question"]["rubric"] is None
+    assert key[3]["question"]["rubric"] is None and key[3]["ai"] is None
     db.query(Exam).filter_by(id=exam["id"]).update({"show_answer_key": False})
     db.flush()
     db.expire_all()

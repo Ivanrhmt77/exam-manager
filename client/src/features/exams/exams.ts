@@ -1,5 +1,5 @@
 import { TERM_ORDER, type ClassItem, type Term } from "@/shared/academic"
-import type { Difficulty, QuestionType } from "@/features/questions/questions"
+import type { Difficulty, Keyword, QuestionType } from "@/features/questions/questions"
 
 export type ExamType = "uts" | "uas" | "quiz" | "other"
 export type ExamNature = "open" | "closed"
@@ -7,8 +7,8 @@ export type ExamNature = "open" | "closed"
 export type ExamClass = { id: string; name: string }
 export type PublishStatus = "draft" | "published"
 export type AttemptState = "not_started" | "in_progress" | "submitted"
-export type AnswerStatus = "ungraded" | "auto_graded" | "needs_review" | "reviewed"
-export type GradingMethod = "key" | "exact" | "alternative" | "manual"
+export type AnswerStatus = "ungraded" | "auto_graded" | "needs_review" | "failed" | "reviewed"
+export type GradingMethod = "key" | "exact" | "alternative" | "approximate" | "ai" | "manual"
 
 export type ExamSummary = {
   id: string
@@ -25,7 +25,6 @@ export type ExamSummary = {
   total_points: string
   classes: ExamClass[]
   status: PublishStatus
-  results_published_at: string | null
   show_answer_key: boolean
   attempt_count: number
   created_at: string
@@ -44,6 +43,7 @@ export type ExamQuestion = {
   options: { content: string; is_correct: boolean }[]
   answer_key: string | null
   accepted_answers: string[]
+  keywords: Keyword[]
   rubric: string | null
   explanation: string | null
 }
@@ -97,6 +97,16 @@ export type AnsweredQuestion = {
   method: GradingMethod | null
   score: string | null
   feedback: string | null
+  ai: AiGrading | null
+}
+
+export type AiGrading = {
+  suggested_score: string | null
+  llm_score: number | null
+  keyword_score: string | null
+  matched_keywords: string[]
+  reason: string | null
+  error_message: string | null
 }
 
 export type AttemptReview = {
@@ -122,7 +132,17 @@ export const ANSWER_STATUS_LABELS: Record<AnswerStatus, string> = {
   ungraded: "Belum dinilai",
   auto_graded: "Otomatis",
   needs_review: "Perlu ditinjau",
+  failed: "AI gagal",
   reviewed: "Dinilai dosen",
+}
+
+export function aiPending(answer: AnsweredQuestion) {
+  return answer.status === "needs_review" && answer.ai !== null && answer.ai.llm_score === null
+}
+
+export function typoCount(answer: AnsweredQuestion) {
+  if (answer.method !== "approximate" || answer.score === null) return 0
+  return Math.round(4 * (1 - Number(answer.score) / Number(answer.question.points)))
 }
 
 export function toGrade(score: string | number, total: string | number) {
@@ -146,6 +166,33 @@ export function gradeRecap(participants: ExamParticipant[], total: string) {
     lowest: grades.length ? Math.min(...grades) : null,
     highest: grades.length ? Math.max(...grades) : null,
   }
+}
+
+function csvCell(value: string | number) {
+  const text = String(value)
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+export function recapCsv(participants: ExamParticipant[], total: string) {
+  const header = ["NRP", "Nama", "Kelas", "Pengerjaan", "Keluar layar", "Skor", "Nilai", "Perlu ditinjau"]
+  const rows = participants.map((p) => {
+    const graded = p.state === "submitted" && p.score !== null
+    return [
+      p.nrp ?? "",
+      p.name,
+      p.class_name,
+      ATTEMPT_STATE_LABELS[p.state],
+      p.violation_count,
+      graded ? Number(p.score) : "",
+      graded && p.pending_review === 0 ? toGrade(p.score as string, total) : "",
+      p.pending_review,
+    ]
+  })
+  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n")
+}
+
+export function recapFilename(exam: Exam) {
+  return `Rekap nilai - ${exam.title}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".csv"
 }
 
 export type DocumentVersion = "questions" | "key"

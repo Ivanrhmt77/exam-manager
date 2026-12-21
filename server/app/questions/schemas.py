@@ -9,6 +9,9 @@ from app.validators import blank_to_none, required_text
 MAX_OPTIONS = 10
 SHORT_ANSWER_MAX = 255
 MAX_ACCEPTED_ANSWERS = 10
+MAX_KEYWORDS = 15
+MAX_SYNONYMS = 10
+KEYWORD_MAX = 100
 
 
 class OptionIn(BaseModel):
@@ -16,6 +19,24 @@ class OptionIn(BaseModel):
     is_correct: bool = False
 
     _content = field_validator("content")(required_text)
+
+
+class Keyword(BaseModel):
+    keyword: str
+    synonyms: list[str] = Field(default_factory=list, max_length=MAX_SYNONYMS)
+
+    @model_validator(mode="after")
+    def clean(self):
+        self.keyword = self.keyword.strip()
+        self.synonyms = [value.strip() for value in self.synonyms]
+        terms = [self.keyword, *self.synonyms]
+        if any(not term for term in terms):
+            raise ValueError("Keywords must not be blank")
+        if any(len(term) > KEYWORD_MAX for term in terms):
+            raise ValueError("Keyword is too long")
+        if len({term.lower() for term in terms}) != len(terms):
+            raise ValueError("Keyword synonyms must be unique")
+        return self
 
 
 class QuestionInput(BaseModel):
@@ -30,6 +51,7 @@ class QuestionInput(BaseModel):
     material_id: UUID | None = None
     options: list[OptionIn] = Field(default_factory=list, max_length=MAX_OPTIONS)
     accepted_answers: list[str] = Field(default_factory=list, max_length=MAX_ACCEPTED_ANSWERS)
+    keywords: list[Keyword] = Field(default_factory=list, max_length=MAX_KEYWORDS)
 
     _question_text = field_validator("question_text")(required_text)
     _optional = field_validator("answer_key", "explanation", "rubric")(blank_to_none)
@@ -74,6 +96,11 @@ class QuestionInput(BaseModel):
                 raise ValueError("Only short answer questions have accepted answers")
             if self.answer_key.lower() in {value.lower() for value in self.accepted_answers}:
                 raise ValueError("Accepted answers must differ from answer_key")
+        if self.keywords:
+            if kind != QuestionType.ESSAY:
+                raise ValueError("Only essay questions have keywords")
+            if len({item.keyword.lower() for item in self.keywords}) != len(self.keywords):
+                raise ValueError("Keywords must be unique")
         return self
 
 
@@ -108,6 +135,7 @@ class QuestionOut(BaseModel):
     explanation: str | None = None
     rubric: str | None = None
     accepted_answers: list[str] = []
+    keywords: list[Keyword] = []
     source: QuestionSource
     topic: QuestionTopic | None = None
     topic_name_snapshot: str | None = None

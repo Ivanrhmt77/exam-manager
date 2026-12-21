@@ -23,11 +23,14 @@ export const examsApi = {
   publish: (id: string, showAnswerKey: boolean) =>
     api.post<Exam>(`/exams/${id}/publish`, { show_answer_key: showAnswerKey }).then((r) => r.data),
   unpublish: (id: string) => api.post<Exam>(`/exams/${id}/unpublish`).then((r) => r.data),
-  publishResults: (id: string) => api.post<Exam>(`/exams/${id}/publish-results`).then((r) => r.data),
   attempt: (examId: string, attemptId: string) =>
     api.get<AttemptReview>(`/exams/${examId}/attempts/${attemptId}`).then((r) => r.data),
   gradeAnswer: (examId: string, attemptId: string, answerId: string, input: { score: number; feedback: string | null }) =>
     api.put<AttemptReview>(`/exams/${examId}/attempts/${attemptId}/answers/${answerId}`, input).then((r) => r.data),
+  acceptAi: (examId: string, attemptId: string) =>
+    api.post<AttemptReview>(`/exams/${examId}/attempts/${attemptId}/accept-ai`).then((r) => r.data),
+  retryAi: (examId: string, attemptId: string) =>
+    api.post<AttemptReview>(`/exams/${examId}/attempts/${attemptId}/ai-grading`).then((r) => r.data),
   participants: (id: string) => api.get<ExamParticipant[]>(`/exams/${id}/participants`).then((r) => r.data),
   document: (id: string, version: DocumentVersion, format: DocumentFormat) =>
     api

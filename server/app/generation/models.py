@@ -116,6 +116,8 @@ class GeneratedQuestion(Base):
     answer_key = Column(Text, nullable=True)
     explanation = Column(Text, nullable=True)
     rubric = Column(Text, nullable=True)
+    accepted_answers = Column(JSONB(none_as_null=True), nullable=True)
+    keywords = Column(JSONB(none_as_null=True), nullable=True)
     source_quote = Column(Text, nullable=True)
     source_chunk_id = Column(
         UUID(as_uuid=True), ForeignKey("material_chunks.id", ondelete="SET NULL"), nullable=True

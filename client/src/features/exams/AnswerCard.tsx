@@ -3,11 +3,18 @@ import { Check, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import Badge from "@/shared/Badge"
 import { QUESTION_TYPE_LABELS, QUESTION_TYPE_TONES } from "@/features/questions/questions"
+import { KeywordList } from "@/features/questions/QuestionMeta"
 import { formatPoints } from "@/features/question-sets/questionSets"
-import { ANSWER_STATUS_LABELS, type AnsweredQuestion } from "@/features/exams/exams"
+import { ANSWER_STATUS_LABELS, typoCount, type AnsweredQuestion } from "@/features/exams/exams"
 
 const OPTION_LETTERS = "ABCDEFGHIJ"
-const STATUS_TONES = { ungraded: "neutral", auto_graded: "primary", needs_review: "warning", reviewed: "success" } as const
+const STATUS_TONES = {
+  ungraded: "neutral",
+  auto_graded: "primary",
+  needs_review: "warning",
+  failed: "danger",
+  reviewed: "success",
+} as const
 
 function Block({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -64,6 +71,11 @@ function StudentAnswer({ answer }: { answer: AnsweredQuestion }) {
         <Block label="Jawaban alternatif">{question.accepted_answers.join(", ")}</Block>
       )}
       {question.rubric && <Block label="Rubrik">{question.rubric}</Block>}
+      {question.keywords.length > 0 && (
+        <Block label="Kata kunci">
+          <KeywordList keywords={question.keywords} />
+        </Block>
+      )}
     </div>
   )
 }
@@ -95,6 +107,11 @@ export default function AnswerCard({
       </div>
       <p className="type-body-lg whitespace-pre-line text-neutral-900">{question.question_text}</p>
       <StudentAnswer answer={answer} />
+      {answer.method === "approximate" && (
+        <p className="type-body-sm text-warning-700">
+          Mendekati kunci ({typoCount(answer)} salah ketik atau susunan kata), nilai dikurangi {typoCount(answer) * 25}%.
+        </p>
+      )}
       {question.explanation && <Block label="Pembahasan">{question.explanation}</Block>}
       {answer.feedback && <Block label="Umpan balik dosen">{answer.feedback}</Block>}
       {footer}

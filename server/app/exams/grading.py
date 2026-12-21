@@ -2,14 +2,19 @@ import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal
 
+from fastapi import BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import SessionLocal
+from app.exams import essay
+from app.exams.typos import typo_count
 from app.exams.models import AnswerStatus, ExamAnswer, ExamAttempt, GradingMethod
 from app.questions.models import QuestionType
 
 PUNCTUATION = ".,;:!?\"'()[]"
+TYPO_PENALTY = Decimal("0.25")
+WAITING = (AnswerStatus.UNGRADED, AnswerStatus.NEEDS_REVIEW, AnswerStatus.FAILED)
 
 
 def utcnow() -> datetime:
@@ -21,10 +26,28 @@ def normalize(text: str | None) -> str:
     return " ".join(folded.split()).strip(PUNCTUATION).strip()
 
 
-def _auto(answer: ExamAnswer, method: GradingMethod, correct: bool) -> None:
+def _auto(answer: ExamAnswer, method: GradingMethod, correct: bool, typos: int = 0) -> None:
     answer.status = AnswerStatus.AUTO_GRADED
     answer.method = method
-    answer.score = Decimal(answer.question.points) if correct else Decimal(0)
+    credit = 1 - TYPO_PENALTY * typos if correct else Decimal(0)
+    answer.score = (Decimal(answer.question.points) * credit).quantize(Decimal("0.01"))
+
+
+def _short_answer(answer: ExamAnswer) -> None:
+    question = answer.question
+    given = normalize(answer.answer_text)
+    key = normalize(question.answer_key)
+    alternatives = [normalize(item) for item in question.accepted_answers or []]
+    if not given:
+        _auto(answer, GradingMethod.EXACT, False)
+    elif given == key:
+        _auto(answer, GradingMethod.EXACT, True)
+    elif given in alternatives:
+        _auto(answer, GradingMethod.ALTERNATIVE, True)
+    elif (typos := typo_count(given, [key, *alternatives])) is not None:
+        _auto(answer, GradingMethod.APPROXIMATE, True, typos)
+    else:
+        _auto(answer, GradingMethod.EXACT, False)
 
 
 def grade(answer: ExamAnswer) -> None:
@@ -36,17 +59,9 @@ def grade(answer: ExamAnswer) -> None:
     elif kind == QuestionType.TRUE_FALSE:
         _auto(answer, GradingMethod.KEY, answer.answer_text == question.answer_key)
     elif kind == QuestionType.SHORT_ANSWER:
-        given = normalize(answer.answer_text)
-        if given and given == normalize(question.answer_key):
-            _auto(answer, GradingMethod.EXACT, True)
-        elif given and given in {normalize(item) for item in question.accepted_answers or []}:
-            _auto(answer, GradingMethod.ALTERNATIVE, True)
-        else:
-            _auto(answer, GradingMethod.EXACT, False)
+        _short_answer(answer)
     else:
-        answer.status = AnswerStatus.NEEDS_REVIEW
-        answer.method = None
-        answer.score = None
+        essay.reset(answer)
 
 
 def submit(attempt: ExamAttempt, when: datetime) -> None:
@@ -55,13 +70,18 @@ def submit(attempt: ExamAttempt, when: datetime) -> None:
         grade(answer)
 
 
-def close_overdue(attempts: list[ExamAttempt], now: datetime) -> bool:
-    closed = False
-    for attempt in attempts:
-        if attempt.submitted_at is None and attempt.deadline_at <= now:
-            submit(attempt, attempt.deadline_at)
-            closed = True
+def close_overdue(attempts: list[ExamAttempt], now: datetime) -> list[ExamAttempt]:
+    closed = [attempt for attempt in attempts if attempt.submitted_at is None and attempt.deadline_at <= now]
+    for attempt in closed:
+        submit(attempt, attempt.deadline_at)
     return closed
+
+
+def settle(db: Session, attempts: list[ExamAttempt], background: BackgroundTasks) -> None:
+    closed = close_overdue(attempts, utcnow())
+    if closed:
+        db.commit()
+        essay.schedule(background, closed)
 
 
 def attempt_answers():
@@ -90,5 +110,4 @@ def total_score(attempt: ExamAttempt) -> Decimal | None:
 
 
 def pending_review(attempt: ExamAttempt) -> int:
-    waiting = (AnswerStatus.UNGRADED, AnswerStatus.NEEDS_REVIEW)
-    return sum(1 for answer in attempt.answers if answer.status in waiting)
+    return sum(1 for answer in attempt.answers if answer.status in WAITING)

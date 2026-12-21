@@ -90,8 +90,8 @@ function ActionPanel({
     return (
       <p className="type-body-md text-neutral-700">
         {exam.attempt.submitted_at
-          ? `Jawaban dikumpulkan ${wibTime(exam.attempt.submitted_at)}. Nilai tampil setelah jawaban esai dinilai dan diterbitkan dosen.`
-          : "Waktu pengerjaan Anda sudah berakhir. Nilai tampil setelah jawaban esai dinilai dan diterbitkan dosen."}
+          ? `Jawaban dikumpulkan ${wibTime(exam.attempt.submitted_at)}. Nilai tampil otomatis setelah semua jawaban esai Anda selesai ditinjau dosen.`
+          : "Waktu pengerjaan Anda sudah berakhir. Nilai tampil otomatis setelah semua jawaban esai Anda selesai ditinjau dosen."}
       </p>
     )
   if (action === "missed") return <p className="type-body-md text-neutral-700">Anda tidak mengerjakan ujian ini.</p>

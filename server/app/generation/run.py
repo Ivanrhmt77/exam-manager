@@ -16,6 +16,7 @@ from app.generation.models import GeneratedQuestion, GenerationStatus, QuestionG
 from app.generation.prompts import PROMPT_VERSION, TEMPERATURE, GenerationOutput, build_prompt
 from app.generation.rules import norm, rejections, similar
 from app.questions.models import Question, QuestionType
+from app.questions.schemas import KEYWORD_MAX, MAX_ACCEPTED_ANSWERS, MAX_KEYWORDS, MAX_SYNONYMS, SHORT_ANSWER_MAX
 from app.topics.models import Topic
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,34 @@ def _answer_key(item, question_type: QuestionType):
     if question_type == QuestionType.TRUE_FALSE and key:
         return key.lower()
     return key
+
+
+def _distinct(values: list[str], seen: set[str], limit: int) -> list[str]:
+    result = []
+    for value in values:
+        value = " ".join(value.split())
+        if value and len(value) <= limit and norm(value) not in seen:
+            seen.add(norm(value))
+            result.append(value)
+    return result
+
+
+def _accepted_answers(item, question_type: QuestionType, key: str | None):
+    if question_type != QuestionType.SHORT_ANSWER or not key:
+        return None
+    return _distinct(item.accepted_answers or [], {norm(key)}, SHORT_ANSWER_MAX)[:MAX_ACCEPTED_ANSWERS] or None
+
+
+def _keywords(item, question_type: QuestionType):
+    if question_type != QuestionType.ESSAY:
+        return None
+    result, seen = [], set()
+    for entry in item.keywords or []:
+        keyword = _distinct([entry.keyword], seen, KEYWORD_MAX)
+        if keyword:
+            synonyms = _distinct(entry.synonyms, {norm(keyword[0])}, KEYWORD_MAX)[:MAX_SYNONYMS]
+            result.append({"keyword": keyword[0], "synonyms": synonyms})
+    return result[:MAX_KEYWORDS] or None
 
 
 def _existing_line(text: str, answer_key: str | None, question_type: QuestionType) -> str:
@@ -177,6 +206,7 @@ def run_generation(generation_id: UUID) -> None:
                 made_now.append((_existing_line(item.question_text, item.answer_key, question_type), text))
                 made += 1
                 source = chunks[item.source_chunk - 1]
+                key = _answer_key(item, question_type)
                 db.add(
                     GeneratedQuestion(
                         question_generation_id=generation.id,
@@ -184,9 +214,11 @@ def run_generation(generation_id: UUID) -> None:
                         position=made,
                         question_text=item.question_text.strip(),
                         options=_options(item, question_type),
-                        answer_key=_answer_key(item, question_type),
+                        answer_key=key,
+                        accepted_answers=_accepted_answers(item, question_type, key),
                         explanation=item.explanation.strip() or None,
                         rubric=(item.rubric or "").strip() or None if question_type == QuestionType.ESSAY else None,
+                        keywords=_keywords(item, question_type),
                         source_quote=item.source_quote.strip() or None,
                         source_chunk_id=source["chunk_id"],
                     )

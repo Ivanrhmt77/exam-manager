@@ -1,7 +1,9 @@
 import {
   emptyDraft,
+  formatKeywords,
   type BloomLevel,
   type Difficulty,
+  type Keyword,
   type QuestionDraft,
   type QuestionType,
 } from "@/features/questions/questions"
@@ -22,8 +24,10 @@ export type Candidate = {
   question_text: string
   options: CandidateOption[]
   answer_key: string | null
+  accepted_answers: string[]
   explanation: string | null
   rubric: string | null
+  keywords: Keyword[]
   source_quote: string | null
   source_chunk: {
     id: string
@@ -70,8 +74,10 @@ export type GenerationInput = {
 export type CandidateInput = {
   question_text: string
   answer_key: string | null
+  accepted_answers: string[]
   explanation: string | null
   rubric: string | null
+  keywords: Keyword[]
   options: { content: string; is_correct: boolean }[]
 }
 
@@ -136,9 +142,10 @@ export function draftFromCandidate(candidate: Candidate, type: QuestionType): Qu
     question_type: type,
     question_text: candidate.question_text,
     answer_key: candidate.answer_key ?? "",
-    accepted_answers: "",
+    accepted_answers: candidate.accepted_answers.join("\n"),
     explanation: candidate.explanation ?? "",
     rubric: candidate.rubric ?? "",
+    keywords: formatKeywords(candidate.keywords),
     options: multipleChoice ? candidate.options.map((option) => option.content) : emptyDraft().options,
     correct: multipleChoice && correct >= 0 ? correct : null,
   }

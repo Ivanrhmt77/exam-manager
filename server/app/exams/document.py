@@ -188,6 +188,9 @@ def _key_lines(question) -> list[str]:
             lines.append(f"Jawaban model: {question.answer_key}")
         if question.rubric:
             lines.append(f"Rubrik: {question.rubric}")
+        if question.keywords:
+            terms = [" / ".join([item["keyword"], *item["synonyms"]]) for item in question.keywords]
+            lines.append(f"Kata kunci: {'; '.join(terms)}")
     if question.explanation:
         lines.append(f"Pembahasan: {question.explanation}")
     return lines

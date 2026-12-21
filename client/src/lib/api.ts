@@ -134,9 +134,6 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Exam already has attempts": "Ujian sudah dikerjakan mahasiswa sehingga tidak dapat diubah, diambil ulang, dibatalkan terbitnya, atau dihapus.",
   "Exam must be scheduled before publishing": "Isi jadwal ujian sebelum menerbitkan.",
   "Exam schedule has already ended": "Jadwal ujian sudah lewat. Ubah jadwal sebelum menerbitkan.",
-  "Exam is not published": "Ujian belum diterbitkan.",
-  "Exam has not ended": "Nilai dapat diterbitkan setelah jadwal ujian berakhir.",
-  "Some answers still need review": "Masih ada jawaban yang perlu ditinjau.",
   "Attempt not found": "Pengerjaan tidak ditemukan.",
   "Answer not found": "Jawaban tidak ditemukan.",
   "Attempt has not been submitted": "Pengerjaan belum dikumpulkan.",
@@ -145,7 +142,7 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Exam already started": "Ujian sudah pernah dimulai.",
   "Attempt is already closed": "Waktu pengerjaan sudah berakhir atau jawaban sudah dikumpulkan.",
   "Answer does not match the question type": "Jawaban tidak sesuai dengan tipe soal.",
-  "Results are not published": "Nilai belum diterbitkan.",
+  "Results are not published": "Nilai belum tersedia karena jawaban esai masih ditinjau dosen.",
   "Question set not found": "Paket soal tidak ditemukan.",
   "Each question can appear only once in a question set": "Satu soal hanya boleh muncul sekali dalam paket soal.",
   "question_set_id must reference one of your question sets in this course":

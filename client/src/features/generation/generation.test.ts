@@ -42,6 +42,8 @@ const candidate = (overrides: Partial<Candidate> = {}): Candidate => ({
     { position: 2, content: "B", is_correct: true },
   ],
   answer_key: null,
+  accepted_answers: [],
+  keywords: [],
   explanation: "Karena B",
   rubric: null,
   source_quote: null,

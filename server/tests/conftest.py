@@ -17,7 +17,7 @@ from app.academic import period
 from app.academic.models import Department, StudyProgram, StudyProgramLevel
 from app.config import settings
 from app.database import get_db
-from app.exams import grading
+from app.exams import essay, grading
 from app.generation import run as generation_run
 from app.generation.prompts import GenerationOutput
 from app.main import app
@@ -93,6 +93,7 @@ class LLMStub:
         self.error = None
         self.figure_error = None
         self.generations = []
+        self.essay_grades = [{"score": 4, "reason": "Konsep utama benar, contoh kurang."}]
 
     def __call__(self, prompt, schema, *, parts=None, temperature=0.0, check=None):
         self.calls.append((schema.__name__, prompt))
@@ -103,6 +104,14 @@ class LLMStub:
             if isinstance(output, Exception):
                 raise output
             return GenerationOutput.model_validate(output)
+        if schema is essay.EssayGrade:
+            output = self.essay_grades.pop(0) if len(self.essay_grades) > 1 else self.essay_grades[0]
+            if isinstance(output, Exception):
+                raise output
+            result = essay.EssayGrade.model_validate(output)
+            if check is not None:
+                check(result)
+            return result
         if schema is FigureList:
             if self.figure_error is not None:
                 raise self.figure_error
@@ -127,6 +136,7 @@ def client(db, monkeypatch, tmp_path, llm_stub):
     monkeypatch.setattr(pipeline, "SessionLocal", lambda: db)
     monkeypatch.setattr(generation_run, "SessionLocal", lambda: db)
     monkeypatch.setattr(grading, "SessionLocal", lambda: db)
+    monkeypatch.setattr(essay, "SessionLocal", lambda: db)
     monkeypatch.setattr(pipeline, "convert_to_pdf", fake_convert_to_pdf)
     monkeypatch.setattr(period, "today", lambda: TODAY)
     app.dependency_overrides[get_db] = lambda: db

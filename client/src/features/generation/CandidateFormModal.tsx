@@ -45,13 +45,15 @@ export default function CandidateFormModal({ candidate, questionType, onClose, o
     setSaving(true)
     setError(null)
     try {
-      const { question_text, answer_key, explanation, rubric, options } = draftToInput(draft)
+      const { question_text, answer_key, accepted_answers, explanation, rubric, keywords, options } = draftToInput(draft)
       onSaved(
         await generationApi.updateCandidate(candidate.id, {
           question_text,
           answer_key,
+          accepted_answers,
           explanation,
           rubric,
+          keywords,
           options,
         }),
       )

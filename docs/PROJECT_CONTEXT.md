@@ -25,7 +25,7 @@
 |---|---|---|
 | **Admin** | Kelola akun dosen/mahasiswa (tambah, ubah, aktif/nonaktif, reset password, hapus); mata kuliah; penugasan dosen; kelas; peserta kelas; profil sendiri | Melihat/mengelola materi, topik, soal dosen; rencana D-46: tidak melihat ujian dan nilai |
 | **Dosen** | Pada mata kuliah yang ditugaskan: unggah materi, lihat status pemrosesan, kelola topik, generasi soal, review, kelola bank soal; lihat kelas sendiri; profil | Mengelola akun/mata kuliah; mengakses mata kuliah atau konten dosen lain |
-| **Mahasiswa** | Login, ganti password, profil, melihat kelasnya | Semua fitur dosen/admin. Rencana Tahap Ujian (D-46): mengerjakan ujian online kelasnya dan melihat hasil setelah nilai terbit |
+| **Mahasiswa** | Login, ganti password, profil, melihat kelasnya | Semua fitur dosen/admin. Tahap Ujian (D-46): mengerjakan ujian online kelasnya dan melihat hasil setelah semua jawabannya dinilai (D-55) |
 
 Tidak ada registrasi mandiri; akun dibuat admin dengan password awal dan `must_change_password`. Login hanya dengan email + password.
 
@@ -37,7 +37,7 @@ Ringkasan; daftar lengkap dengan ID di [`FEATURE_SCOPE.md`](FEATURE_SCOPE.md).
 
 **Pendukung (bila waktu cukup):** dashboard, profil, pelengkap kecil.
 
-**Tahap Ujian (D-46, D-47; M8–M9 selesai, M10 rencana):** paket soal yang dapat dipakai ulang dari bank soal (manual atau otomatis berdasarkan distribusi topik, tipe, kesulitan), ujian yang dibuat dari paket dengan jadwal dan kelas peserta, unduh naskah PDF/DOCX dengan template institusi, ujian online mahasiswa, penilaian otomatis (PG/BS dengan kunci, isian singkat dengan jawaban alternatif, esai LLM skor 0–5 mengikuti PA Salsabilla) yang ditinjau dosen, rekap dan penerbitan nilai.
+**Tahap Ujian (D-46, D-47; M8–M10 selesai):** paket soal yang dapat dipakai ulang dari bank soal (manual atau otomatis berdasarkan distribusi topik, tipe, kesulitan), ujian yang dibuat dari paket dengan jadwal dan kelas peserta, unduh naskah PDF/DOCX dengan template institusi, ujian online mahasiswa, penilaian otomatis (PG/BS dengan kunci, isian singkat dengan jawaban alternatif dan toleransi salah ketik, esai dengan kata kunci + LLM skor 0–5 mengikuti PA Salsabilla sebagai usulan, D-55) yang ditinjau dosen, rekap nilai (CSV), dan nilai yang terbit otomatis setelah ditinjau.
 
 **Ditunda (Tahap 2):** penyusunan paket otomatis, statistik nilai lanjutan, acak soal, regenerate per soal, feed aktivitas, notifikasi, pencarian global, distribusi Bloom.
 

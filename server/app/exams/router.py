@@ -15,7 +15,7 @@ from app.database import get_db
 from app.deps import assigned_to, require_course_access, require_lecturer
 from app.exams import document
 from app.exams import grading
-from app.exams.models import Exam, ExamAttempt, ExamClass, ExamQuestion, ExamStatus, QuestionSet
+from app.exams.models import Exam, ExamClass, ExamQuestion, ExamStatus, QuestionSet
 from app.exams.schemas import (
     DocumentFormat,
     DocumentVersion,
@@ -49,9 +49,6 @@ CONVERSION_FAILED = "PDF conversion failed"
 EXAM_LOCKED = "Exam already has attempts"
 PUBLISH_UNSCHEDULED = "Exam must be scheduled before publishing"
 PUBLISH_ENDED = "Exam schedule has already ended"
-NOT_PUBLISHED = "Exam is not published"
-EXAM_NOT_ENDED = "Exam has not ended"
-ANSWERS_PENDING = "Some answers still need review"
 MEDIA_TYPES = {
     DocumentFormat.PDF: "application/pdf",
     DocumentFormat.DOCX: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -100,7 +97,6 @@ def _summary_fields(exam: Exam) -> dict:
         "total_points": sum((Decimal(q.points) for q in exam.questions), Decimal(0)),
         "classes": [ExamClassOut(id=cls.id, name=cls.name) for cls in exam.classes],
         "status": exam.status,
-        "results_published_at": exam.results_published_at,
         "show_answer_key": exam.show_answer_key,
         "attempt_count": exam.attempt_count,
         "created_at": exam.created_at,
@@ -143,6 +139,7 @@ def question_out(q: ExamQuestion) -> ExamQuestionOut:
         options=[ExamOption(**option) for option in q.options or []],
         answer_key=q.answer_key,
         accepted_answers=q.accepted_answers or [],
+        keywords=q.keywords or [],
         rubric=q.rubric,
         explanation=q.explanation,
     )
@@ -314,26 +311,6 @@ def unpublish_exam(exam_id: UUID, user: User = Depends(require_lecturer), db: Se
     return _out(_reload(db, user, exam_id))
 
 
-@router.post("/exams/{exam_id}/publish-results", response_model=ExamOut)
-def publish_results(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
-    exam = owned_exam(db, user, exam_id)
-    if exam.status != ExamStatus.PUBLISHED:
-        raise HTTPException(status.HTTP_409_CONFLICT, NOT_PUBLISHED)
-    now = grading.utcnow()
-    if exam.ends_at > now:
-        raise HTTPException(status.HTTP_409_CONFLICT, EXAM_NOT_ENDED)
-    attempts = db.scalars(
-        select(ExamAttempt).where(ExamAttempt.exam_id == exam.id).options(grading.attempt_answers())
-    ).all()
-    grading.close_overdue(list(attempts), now)
-    if any(grading.pending_review(attempt) for attempt in attempts):
-        db.commit()
-        raise HTTPException(status.HTTP_409_CONFLICT, ANSWERS_PENDING)
-    exam.results_published_at = now
-    db.commit()
-    return _out(_reload(db, user, exam_id))
-
-
 def _snapshot(question: Question, topic_name: str | None) -> ExamQuestion:
     return ExamQuestion(
         question_id=question.id,
@@ -344,6 +321,7 @@ def _snapshot(question: Question, topic_name: str | None) -> ExamQuestion:
         options=[{"content": o.content, "is_correct": o.is_correct} for o in question.options] or None,
         answer_key=question.answer_key,
         accepted_answers=question.accepted_answers,
+        keywords=question.keywords,
         rubric=question.rubric,
         explanation=question.explanation,
     )

@@ -8,7 +8,7 @@ Urutan yang dipilih: **fondasi aplikasi dikerjakan lebih dulu (refactor sesuai a
 
 ```mermaid
 flowchart LR
-    P1["Fase 1<br/>Perencanaan<br/>(selesai)"] --> F["Fase 2<br/>Fondasi<br/>M0 M1 M2"] --> X1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> X2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> A["Fase 3a<br/>Pipeline materi<br/>M3 M4 M5"] --> M6["M6<br/>Bank soal"] --> B["Fase 3b<br/>Generasi<br/>M7"] --> U["Fase 3c<br/>Tahap Ujian<br/>M8 M9 PoC-3 M10"] --> P4["Fase 4<br/>Integrasi dan evaluasi<br/>M11"]
+    P1["Fase 1<br/>Perencanaan<br/>(selesai)"] --> F["Fase 2<br/>Fondasi<br/>M0 M1 M2"] --> X1["PoC-1<br/>Notebook 01<br/>segmentasi"] --> X2["PoC-2<br/>Notebook 02<br/>generasi soal"] --> A["Fase 3a<br/>Pipeline materi<br/>M3 M4 M5"] --> M6["M6<br/>Bank soal"] --> B["Fase 3b<br/>Generasi<br/>M7"] --> U["Fase 3c<br/>Tahap Ujian<br/>M8 M9 M10"] --> P4["Fase 4<br/>Integrasi dan evaluasi<br/>M11"]
 ```
 
 | Tahap | Isi | Gerbang keluar |
@@ -20,7 +20,7 @@ flowchart LR
 | **3a. Pipeline materi (M3–M5)** | Porting hasil PoC-1 dan PoC-2, upload materi, ekstraksi, segmentasi, topik, chunk | Materi menjadi topik dan chunk di UI |
 | **M6** | Bank soal manual (tidak bergantung AI) | Bank soal berjalan |
 | **3b. Generasi (M7)** | Generasi, review, retrieval berbasis topik | Alur materi → soal → bank soal end-to-end |
-| **3c. Tahap Ujian (M8–M10, D-46)** | Paket soal manual/otomatis, ujian dari paket + unduh naskah (M8, D-47), ujian online + penilaian PG/BS/isian singkat (M9), PoC-3 notebook 04 penilaian esai, penilaian esai LLM (M10) | Alur bank soal → paket soal → ujian → naskah/ujian online → nilai terbit berjalan end-to-end |
+| **3c. Tahap Ujian (M8–M10, D-46)** | Paket soal manual/otomatis, ujian dari paket + unduh naskah (M8, D-47), ujian online + penilaian PG/BS/isian singkat (M9), penilaian esai LLM mengikuti PA Salsabilla tanpa PoC-3 (M10, D-55) | Alur bank soal → paket soal → ujian → naskah/ujian online → nilai terbit berjalan end-to-end |
 | **4. Integrasi & evaluasi (M11)** | Pengujian end-to-end, evaluasi terhadap tujuan | Skenario demo dan data evaluasi |
 
 **Aturan gerbang:**
@@ -28,7 +28,7 @@ flowchart LR
 - **PoC-2 dimulai setelah gerbang PoC-1**; keputusan PoC-1 yang bergantung pada kualitas soal boleh ditandai "diputuskan di PoC-2".
 - **M3–M5 (ekstraksi, segmentasi, chunking, `llm.py`) tidak dimulai sebelum gerbang PoC-1 dan PoC-2 terpenuhi** (§3.8).
 - **M7 (generasi, retrieval) tidak dimulai sebelum PoC-2 memenuhi gerbangnya.**
-- **M8 dan M9 tidak memuat LLM** dan tidak menunggu PoC-3. **M10 (penilaian esai LLM) tidak dimulai sebelum PoC-3 memenuhi gerbangnya** (§3.10). PoC-3 boleh dikerjakan paralel dengan M8–M9 (D-46).
+- **M8 dan M9 tidak memuat LLM.** PoC-3 dibatalkan (D-55): M10 langsung menerapkan metode PA Salsabilla, dan kesesuaian usulan AI dengan nilai dosen diukur di M11.
 - Tidak ada kode AI di `server/` yang mendahului PoC-nya.
 - Notebook hanya lingkungan eksperimen; bukan bagian runtime aplikasi dan tidak diimpor oleh `server/`.
 
@@ -45,7 +45,7 @@ flowchart LR
 
 ## 3. Eksperimen (PoC) dengan Jupyter Notebook
 
-Status: **PoC-1 selesai (2026-12-16): `notebooks/01_topic_segmentation.ipynb` dijalankan dengan Gemini (`gemini-3.5-flash-lite`) pada 5 dokumen (4 PDF, 1 PPTX) berlabel emas; F1 `auto` rata-rata 0,95; penilaian manual topik dan deskripsi gambar sudah diisi; rekomendasi di `POC_FINDINGS.md` disetujui dan diterapkan (D-29). PoC-2: eksperimen selesai (2026-12-17) dengan `notebooks/02_question_generation.ipynb` pada 3 dokumen/7 topik (PraktikumAngka, CT101, Clustering); konfigurasi terpilih dan capaian kriteria di `POC_FINDINGS.md` §11–§19; rekomendasi §18 disetujui dan diterapkan (D-32); **PoC-2 selesai (gerbang terpenuhi 2026-12-17)**. Berikutnya M3.** E0: dokumen uji (5 dokumen berlabel emas), API key, `requirements.txt`, `.env.example`, dan `.gitignore` selesai. **PoC-3 (notebook 04, penilaian esai, D-46): direncanakan, lihat §3.10.**
+Status: **PoC-1 selesai (2026-12-16): `notebooks/01_topic_segmentation.ipynb` dijalankan dengan Gemini (`gemini-3.5-flash-lite`) pada 5 dokumen (4 PDF, 1 PPTX) berlabel emas; F1 `auto` rata-rata 0,95; penilaian manual topik dan deskripsi gambar sudah diisi; rekomendasi di `POC_FINDINGS.md` disetujui dan diterapkan (D-29). PoC-2: eksperimen selesai (2026-12-17) dengan `notebooks/02_question_generation.ipynb` pada 3 dokumen/7 topik (PraktikumAngka, CT101, Clustering); konfigurasi terpilih dan capaian kriteria di `POC_FINDINGS.md` §11–§19; rekomendasi §18 disetujui dan diterapkan (D-32); **PoC-2 selesai (gerbang terpenuhi 2026-12-17)**. Berikutnya M3.** E0: dokumen uji (5 dokumen berlabel emas), API key, `requirements.txt`, `.env.example`, dan `.gitignore` selesai. **PoC-3 (notebook 04, penilaian esai, D-46): dibatalkan (D-55), §3.10 hanya arsip rencana.**
 
 ### 3.1 Urutan
 
@@ -233,7 +233,9 @@ M3 dan M7 hanya memindahkan hasil PoC ke kode aplikasi, bukan menemukan ulang pe
 | Hasil tidak dapat direproduksi | Versi dipin, seed/`temperature` rendah, keluaran mentah disimpan |
 | Hak cipta/privasi dokumen | Dokumen uji tidak di-commit bila tidak boleh; hanya MANIFEST dan label emas |
 
-### 3.10 Notebook 04 — `04_essay_grading.ipynb` (PoC-3, D-46)
+### 3.10 Notebook 04 — `04_essay_grading.ipynb` (PoC-3, D-46) — **dibatalkan (D-55)**
+
+> Rencana di bawah tidak dikerjakan. Pengguna memilih menerapkan langsung metode PA Salsabilla di M10; konfigurasi final (bobot 0,3/0,7, prompt `grade-essay-v1`, kata kunci + sinonim) tercatat di D-55 dan evaluasi QWK/MAE terhadap nilai dosen dipindah ke M11.
 
 **Tujuan:** memilih cara penilaian otomatis jawaban **esai** sebelum kodenya ditulis di `server/` (M10). Rujukan utama: PA Salsabilla Azzahra (penilaian esai hibrida kecocokan kata kunci + LLM few-shot, skala 0–5, dievaluasi dengan QWK, MAE, RMSE, akurasi). PG/BS (kunci) dan isian singkat (kunci + jawaban alternatif) tidak memakai LLM dan tidak perlu PoC.
 
@@ -276,7 +278,6 @@ Kesimpulan PA: LLM saja sedikit lebih baik daripada gabungan dengan kata kunci; 
 ```mermaid
 flowchart LR
     M0["M0 Fondasi backend"] --> M1["M1 Fondasi frontend"] --> M2["M2 Admin akademik"] --> M3["M3 Porting hasil PoC"] --> M4["M4 Materi + ekstraksi"] --> M5["M5 Segmentasi + topik + chunk"] --> M6["M6 Bank soal"] --> M7["M7 Generasi + review"] --> M8["M8 Paket ujian + unduh naskah"] --> M9["M9 Ujian online + nilai objektif"] --> M10["M10 Penilaian esai LLM"] --> M11["M11 Evaluasi + rilis"]
-    P3["PoC-3 Notebook 04 penilaian esai"] -.-> M10
 ```
 
 | Milestone | Hasil yang bisa didemokan | Ukuran |
@@ -293,8 +294,7 @@ flowchart LR
 | M7 | Generasi soal (mode `topic`), review, simpan | L |
 | M8 | Dosen menyusun paket soal (manual/otomatis) dari bank soal, membuat ujian dari paket, dan mengunduh naskah PDF/DOCX dengan template institusi (D-46; nomor M8 lama dihapus oleh D-33) | M–L |
 | M9 | Mahasiswa mengerjakan ujian online; PG/BS/isian singkat dinilai otomatis; dosen meninjau dan menerbitkan nilai (D-46) | L |
-| PoC-3 | Notebook 04 + keputusan penilaian esai (D-46) | S–M |
-| M10 | Penilaian esai LLM (skor 0–5) dengan tinjauan dosen (D-46) | M |
+| M10 | Penilaian esai LLM (skor 0–5, kata kunci + LLM) sebagai usulan yang ditinjau dosen, isian singkat toleran salah ketik, nilai terbit otomatis (D-46, D-55; PoC-3 dibatalkan) | M |
 | M11 | Evaluasi (termasuk penilaian esai), polish, dashboard, deploy demo (sebelumnya M9, D-46) | M |
 
 ## 5. Milestone (detail)
@@ -436,20 +436,21 @@ Nomor M8 dipakai ulang (D-46). M8 lama (embedding chunk dan mode retrieval `topi
   - Tes: pytest 378 (17 di di `test_exam_attempts.py`: normalisasi, aturan terbit, visibilitas mahasiswa, mulai sekali di dalam jendela, batas waktu dibatasi `ends_at`, validasi + penilaian jawaban, finalisasi lewat batas saat dibaca dan saat startup, status peserta, kunci 409 + hapus mahasiswa 409, nilai manual + terbit nilai + hasil, hasil langsung untuk ujian tanpa esai, nilai manual hanya esai + kunci jawaban opsional [D-52], dosen lain 404), Vitest 108 (fase, aksi mahasiswa, sisa waktu, terjawab, urutan, nilai 0–100, rekap, validasi nilai). Migration diuji upgrade → downgrade → upgrade dan `alembic check`.
   - Belum: uji manual layar penuh di beberapa browser; screenshot tidak dapat dicegah sepenuhnya (D-50).
 
-### M10 — Penilaian esai LLM (D-46, setelah PoC-3)
+### M10 — Penilaian esai LLM (D-46, D-55)
 
-- **Tujuan:** memindahkan konfigurasi penilaian esai terpilih PoC-3 ke aplikasi.
-- **Fitur:** GRD-4, GRD-5 (usulan AI + alasan), GRD-8.
-- **Perubahan DB:** kolom LLM di `exam_answers` (`ai_score`, `ai_reason`, `prompt_version`, dan `keyword_score` bila dipakai); `questions.keywords` + `exam_questions.keywords` hanya bila PoC-3 memilih gabungan kata kunci.
-- **Backend:** `exams/prompts.py` (prompt dari notebook 04), `exams/run.py` (task latar setelah dikumpulkan: fungsi `def`, session sendiri, semaphore, gagal → `failed` + pesan; pemulihan saat startup), nilai ulang yang tidak menimpa nilai dari dosen; semua panggilan lewat `llm.generate_json` (di-mock di tes); ekspor rekap CSV.
-- **Frontend:** usulan skor + alasan + badge "AI" / "Perlu ditinjau" di layar tinjau, filter perlu ditinjau, tombol Nilai ulang, kata kunci di form soal esai (bila dipakai), unduh rekap CSV.
-- **Tes:** validasi skor (di luar 0–5, JSON rusak → `failed`), konversi skor ke poin, nilai dosen tidak ditimpa, penerbitan nilai.
-- **Kriteria:** keluaran aplikasi setara notebook pada sampel yang sama; dosen tetap penentu nilai akhir.
+- **Tujuan:** penilaian esai otomatis mengikuti PA Salsabilla sebagai usulan bagi dosen, tanpa PoC-3 (D-55).
+- **Fitur:** GRD-2 (toleransi salah ketik), GRD-4, GRD-5 (usulan AI + alasan), GRD-6 (terbit otomatis), GRD-8, GEN-5/BANK-5 (jawaban alternatif dan kata kunci dari generasi).
+- **Perubahan DB:** migration `d8c3f5a2e7b1`: `questions.keywords`, `exam_questions.keywords` (CHECK esai), `generated_questions.accepted_answers`/`keywords`, `exam_answers.ai_score`/`keyword_score`/`ai_reason`/`prompt_version`/`error_message` (+ CHECK 0–5), status `failed`, metode `approximate` dan `ai`, drop `exams.results_published_at`.
+- **Status: selesai (2026-12-21).**
+  - Backend: `exams/essay.py` (pra-proses, skor kata kunci, prompt `grade-essay-v1` few-shot KDD, `grade_attempt` task latar per pengerjaan dengan update bersyarat agar nilai dosen tidak tertimpa, `fail_interrupted` saat startup, `suggested_score`); `typos.py` (jarak Damerau–Levenshtein OSA, toleransi 1 salah ketik per 4 huruf maks. 3, susunan kata berbeda = 1 kesalahan, jawaban berangka harus persis, D-56; juga untuk kata kunci esai); `grading.py` ( −25 % per salah ketik, metode `approximate`; `settle` menutup pengerjaan lewat batas dan menjadwalkan penilaian esai); endpoint `POST /exams/{id}/attempts/{attempt_id}/accept-ai` dan `/ai-grading`; `publish-results` dihapus, hasil mahasiswa terlihat bila tidak ada jawaban `ungraded`/`needs_review`/`failed`. Generasi `gen-C-v5`: `accepted_answers` (kepanjangan singkatan wajib, batas 3 kata hanya untuk kunci) dan `keywords` esai, dibersihkan di `run.py`, ikut diubah/diterima di review. Kata kunci di bank soal, salinan ujian, dan naskah kunci.
+  - Frontend: kata kunci (satu baris per kata kunci, sinonim dipisah koma) dan jawaban alternatif di form bank soal dan form ubah kandidat; tinjau pengerjaan: usulan AI + skor LLM + skor kata kunci + alasan, form terisi usulan, **Terima semua usulan AI**, **Nilai ulang dengan AI**, muat ulang tiap 4 detik selama AI menilai, keterangan "Mendekati (n salah ketik)"; tombol Terbitkan nilai dihapus; **Unduh rekap (CSV)** di panel Peserta dan nilai.
+  - Tes: pytest 423 (`test_essay_grading.py`: toleransi dan jumlah salah ketik, skor kata kunci, salinan kata kunci, nilai isian singkat bertahap, singkatan harus persis, esai kata kunci + LLM + Terima semua usulan, tanpa kata kunci cocok tetap memanggil LLM (D-56), kata kunci toleran salah ketik, LLM saja, gagal → Nilai ulang, nilai dosen tidak ditimpa, startup → `failed`, validasi kata kunci; `test_generation.py`: alternatif singkatan dan kata kunci esai), Vitest 114 (kata kunci draf, AI tertunda, jumlah salah ketik, rekap CSV). LLM selalu di-mock.
+  - Belum: uji dengan Gemini asli pada jawaban nyata; evaluasi QWK/MAE usulan AI vs nilai dosen (M11).
 
 ### M11 — Evaluasi, polish, rilis demo (sebelumnya M9, D-46)
 
 - **Tujuan:** Siap untuk pengujian Bab 4 dan demo/sidang.
-- **Fitur:** DASH-1..3, OPS-1, EVAL-1, penutupan celah PRO-1/COM-1; evaluasi penilaian esai terhadap nilai dosen pada ujian demo (D-46).
+- **Fitur:** DASH-1..3, OPS-1, EVAL-1, penutupan celah PRO-1/COM-1; evaluasi penilaian esai: QWK, MAE, dan akurasi usulan AI (`exam_answers.ai_score`, `keyword_score`) terhadap nilai akhir dosen (D-46, D-55).
 - **Frontend:** dashboard dosen/mahasiswa/admin dengan data nyata; pesan error; responsif dasar; penyisiran `UI_DESIGN` §9.
 - **Backend:** ekspor/query data evaluasi (kueri atau skrip dari `question_generations`, `generated_questions`, `questions`, `exam_answers`); logging; seed demo.
 - **Perubahan DB:** hanya bila temuan nyata.
@@ -469,5 +470,5 @@ Dikerjakan hanya bila waktu tersisa dan atas keputusan eksplisit (FEATURE_SCOPE 
 | Scope merayap | FEATURE_SCOPE sebagai gerbang; fitur baru masuk Tahap 2 |
 | Hilangnya data saat reset volume Postgres (M0) | Dilakukan sekali, hanya data seed/uji; konfirmasi pengguna sebelum eksekusi |
 | Tahap Ujian (D-46) menggeser evaluasi (M11) | M8 diselesaikan lebih dulu; bila waktu habis, potong dari belakang: M10 (esai tetap dinilai dosen manual) → M9 |
-| Data esai berlabel untuk PoC-3 sulit diperoleh | Dataset PA Salsabilla bila diizinkan; jawaban sukarelawan berlabel dosen; keterbatasan dicatat (A-17) |
+| Usulan penilaian esai AI belum divalidasi (PoC-3 dibatalkan, D-55) | Usulan selalu ditinjau dosen; skor AI dan nilai akhir dosen tersimpan untuk evaluasi QWK/MAE di M11 |
 | Penilaian esai LLM tidak konsisten atau bias | Temperature rendah, uji kestabilan (P3.5), nilai AI hanya usulan, dosen menerbitkan nilai |

@@ -8,6 +8,10 @@ import {
   scoreError,
   toGrade,
   type ExamParticipant,
+  aiPending,
+  recapCsv,
+  typoCount,
+  type AnsweredQuestion,
   formFromExam,
   formToInput,
   formatSchedule,
@@ -34,7 +38,6 @@ const exam = (overrides: Partial<Exam> = {}): Exam => ({
   total_points: "0",
   classes: [],
   status: "draft",
-  results_published_at: null,
   show_answer_key: false,
   attempt_count: 0,
   created_at: "",
@@ -190,6 +193,45 @@ describe("grades", () => {
     )
     expect(recap).toEqual({ submitted: 3, inProgress: 1, pending: 2, average: 60, lowest: 40, highest: 80 })
     expect(gradeRecap([], "100").average).toBeNull()
+  })
+
+  it("detects pending AI grading and typo counts", () => {
+    const answer = (overrides: Partial<AnsweredQuestion>): AnsweredQuestion =>
+      ({
+        id: "a",
+        question: { points: "20.00" },
+        selected_position: null,
+        answer_text: "x",
+        status: "needs_review",
+        method: null,
+        score: null,
+        feedback: null,
+        ai: { suggested_score: null, llm_score: null, keyword_score: null, matched_keywords: [], reason: null, error_message: null },
+        ...overrides,
+      }) as AnsweredQuestion
+    expect(aiPending(answer({}))).toBe(true)
+    expect(aiPending(answer({ status: "failed" }))).toBe(false)
+    expect(aiPending(answer({ ai: null }))).toBe(false)
+    expect(typoCount(answer({ status: "auto_graded", method: "approximate", score: "15.00", ai: null }))).toBe(1)
+    expect(typoCount(answer({ status: "auto_graded", method: "approximate", score: "5.00", ai: null }))).toBe(3)
+    expect(typoCount(answer({ status: "auto_graded", method: "exact", score: "20.00", ai: null }))).toBe(0)
+  })
+
+  it("exports the grade recap as CSV", () => {
+    const csv = recapCsv(
+      [
+        participant({ nrp: "1", name: 'Ani "A", S', state: "submitted", score: "80.50" }),
+        participant({ nrp: "2", name: "Budi", state: "submitted", score: "10", pending_review: 1, violation_count: 2 }),
+        participant({ name: "Citra" }),
+      ],
+      "100",
+    )
+    expect(csv.split("\n")).toEqual([
+      "NRP,Nama,Kelas,Pengerjaan,Keluar layar,Skor,Nilai,Perlu ditinjau",
+      '1,"Ani ""A"", S",A,Dikumpulkan,0,80.5,80.5,0',
+      "2,Budi,A,Dikumpulkan,2,10,,1",
+      ",Citra,A,Belum mulai,0,,,0",
+    ])
   })
 
   it("validates a manual score against the question points", () => {

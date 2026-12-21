@@ -1,20 +1,21 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { Link } from "react-router"
-import { AlertTriangle, BadgeCheck, RefreshCw, Users } from "lucide-react"
+import { AlertTriangle, Download, RefreshCw, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAsync } from "@/lib/useAsync"
 import { useNow } from "@/lib/useNow"
 import Badge from "@/shared/Badge"
-import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
 import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
-import { useToast } from "@/shared/Toast"
+import { saveBlob } from "@/features/materials/materials"
 import { examsApi } from "@/features/exams/api"
 import {
   ATTEMPT_STATE_LABELS,
   examStatus,
   formatGrade,
   gradeRecap,
+  recapCsv,
+  recapFilename,
   toGrade,
   type Exam,
   type ExamParticipant,
@@ -35,12 +36,10 @@ function Grade({ participant, total }: { participant: ExamParticipant; total: st
   )
 }
 
-export default function ExamParticipants({ exam, onExamChange }: { exam: Exam; onExamChange: (exam: Exam) => void }) {
-  const toast = useToast()
+export default function ExamParticipants({ exam }: { exam: Exam }) {
   const now = useNow()
   const classKey = exam.classes.map((cls) => cls.id).join(",")
   const { data, error, loading, reload } = useAsync(() => examsApi.participants(exam.id), [exam.id, classKey])
-  const [publishing, setPublishing] = useState(false)
   const status = examStatus(exam, now)
   const published = exam.status === "published"
   const recap = gradeRecap(data ?? [], exam.total_points)
@@ -51,13 +50,7 @@ export default function ExamParticipants({ exam, onExamChange }: { exam: Exam; o
     return () => window.clearInterval(timer)
   }, [published, status, reload])
 
-  const publishResults = async () => {
-    onExamChange(await examsApi.publishResults(exam.id))
-    toast("Nilai diterbitkan.")
-  }
-
   const hasEssay = exam.questions.some((question) => question.question_type === "essay")
-  const canPublishResults = published && hasEssay && status === "finished" && !exam.results_published_at
 
   return (
     <Panel>
@@ -73,29 +66,31 @@ export default function ExamParticipants({ exam, onExamChange }: { exam: Exam; o
               : "Mahasiswa di kelas peserta"}
           </p>
         </div>
-        {exam.results_published_at ? (
-          <Badge tone="success">Nilai terbit</Badge>
-        ) : published && !hasEssay ? (
-          <Badge tone="success">Nilai langsung terbit</Badge>
-        ) : (
-          canPublishResults && (
-            <Button onClick={() => setPublishing(true)} disabled={!data || recap.pending > 0}>
-              <BadgeCheck aria-hidden="true" />
-              Terbitkan nilai
-            </Button>
-          )
-        )}
+        <Button
+          variant="outline"
+          onClick={() =>
+            data &&
+            saveBlob(
+              new Blob(["\uFEFF" + recapCsv(data, exam.total_points)], { type: "text/csv;charset=utf-8" }),
+              recapFilename(exam),
+            )
+          }
+          disabled={!data?.length}
+        >
+          <Download aria-hidden="true" />
+          Unduh rekap (CSV)
+        </Button>
         <Button variant="outline" size="icon" onClick={reload} aria-label="Muat ulang peserta" title="Muat ulang">
           <RefreshCw aria-hidden="true" />
         </Button>
       </PanelToolbar>
-      {published && hasEssay && !exam.results_published_at && (
+      {published && (
         <p className="border-b border-neutral-100 px-4 py-2.5 type-body-sm text-neutral-500">
-          {status === "finished"
+          {hasEssay
             ? recap.pending > 0
-              ? `Tinjau ${recap.pending} jawaban esai sebelum menerbitkan nilai.`
-              : "Nilai dapat diterbitkan. Mahasiswa melihat nilai, kunci, dan umpan balik setelah diterbitkan."
-            : "Nilai dapat diterbitkan setelah jadwal ujian berakhir."}
+              ? `${recap.pending} jawaban esai perlu ditinjau. Esai dinilai AI terlebih dahulu sebagai usulan; nilai mahasiswa terbit otomatis setelah semua jawabannya ditinjau.`
+              : "Nilai mahasiswa terbit otomatis setelah semua jawaban esainya ditinjau."
+            : "Nilai mahasiswa terbit otomatis setelah jawaban dikumpulkan."}
         </p>
       )}
       {loading && !data ? (
@@ -162,15 +157,6 @@ export default function ExamParticipants({ exam, onExamChange }: { exam: Exam; o
           </tbody>
         </Table>
       )}
-      <ConfirmDialog
-        open={publishing}
-        title="Terbitkan nilai"
-        tone="primary"
-        description="Mahasiswa yang mengerjakan dapat melihat nilai akhir, skor per soal, kunci jawaban, dan umpan balik. Nilai yang diubah setelah terbit langsung terlihat oleh mahasiswa."
-        confirmLabel="Terbitkan"
-        onConfirm={publishResults}
-        onClose={() => setPublishing(false)}
-      />
     </Panel>
   )
 }

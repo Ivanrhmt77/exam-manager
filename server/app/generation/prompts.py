@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from app.generation.rules import SHORT_ANSWER_MAX_WORDS
 from app.questions.models import BloomLevel, Difficulty, QuestionType
 
-PROMPT_VERSION = "gen-C-v4"
+PROMPT_VERSION = "gen-C-v5"
 TEMPERATURE = 0.2
 
 
@@ -15,11 +15,18 @@ class OutputOption(BaseModel):
     is_correct: bool
 
 
+class OutputKeyword(BaseModel):
+    keyword: str
+    synonyms: list[str]
+
+
 class OutputQuestion(BaseModel):
     question_text: str
     options: list[OutputOption] | None = None
     answer_key: str | None = None
+    accepted_answers: list[str] | None = None
     rubric: str | None = None
+    keywords: list[OutputKeyword] | None = None
     explanation: str
     bloom_level: str | None = None
     source_chunk: int
@@ -53,17 +60,21 @@ BLOOM_BY_DIFFICULTY = {
 TYPE_FIELDS = {
     QuestionType.MULTIPLE_CHOICE: (
         '"options" berisi tepat 4 item {position 1-4, content, is_correct} dengan tepat satu is_correct true; '
-        '"answer_key" dan "rubric" null.'
+        '"answer_key", "accepted_answers", "rubric", dan "keywords" null.'
     ),
     QuestionType.TRUE_FALSE: (
         '"options" null; "answer_key" bernilai "true" bila pernyataan benar atau "false" bila salah; '
-        '"rubric" null.'
+        '"accepted_answers", "rubric", dan "keywords" null.'
     ),
     QuestionType.SHORT_ANSWER: (
         f'"options" null; "answer_key" berisi jawaban singkat (paling banyak {SHORT_ANSWER_MAX_WORDS} kata); '
-        '"rubric" null.'
+        '"accepted_answers" berisi semua penulisan lain dari jawaban yang sama (boleh lebih dari '
+        f'{SHORT_ANSWER_MAX_WORDS} kata), atau [] bila tidak ada; "rubric" dan "keywords" null.'
     ),
-    QuestionType.ESSAY: '"options" null; "answer_key" berisi jawaban model; "rubric" berisi pedoman penskoran.',
+    QuestionType.ESSAY: (
+        '"options" dan "accepted_answers" null; "answer_key" berisi jawaban model; "rubric" berisi pedoman '
+        'penskoran; "keywords" berisi kata kunci jawaban model, masing-masing {keyword, synonyms}.'
+    ),
 }
 TYPE_RULES = {
     QuestionType.MULTIPLE_CHOICE: [
@@ -86,12 +97,30 @@ TYPE_RULES = {
             "Jawaban hanya satu yang mungkin benar, berupa kata, frasa, angka, atau simbol, "
             f"paling banyak {SHORT_ANSWER_MAX_WORDS} kata."
         ),
+        (
+            '"accepted_answers" memuat SEMUA bentuk lain dari jawaban yang sama yang harus dinilai benar: '
+            "sinonim, istilah bahasa Inggris atau Indonesia, penulisan lain (spasi, tanda hubung, angka dengan "
+            "atau tanpa satuan), dan bentuk singular/plural. Jangan memasukkan jawaban yang berbeda makna."
+        ),
+        (
+            'Bila kunci berupa singkatan atau akronim, kepanjangannya WAJIB ada di "accepted_answers" walaupun '
+            f"lebih dari {SHORT_ANSWER_MAX_WORDS} kata; bila kunci berupa istilah panjang yang punya singkatan "
+            'baku, singkatannya juga dimasukkan. Jangan mengulang "answer_key" di "accepted_answers".'
+        ),
     ],
     QuestionType.ESSAY: [
         "Pertanyaan menuntut uraian (jelaskan, bandingkan, uraikan, analisis), bukan jawaban satu kata.",
         "Batasan jawaban jelas, misalnya jumlah poin atau aspek yang harus dibahas.",
         '"answer_key" berisi jawaban model yang lengkap menurut konteks.',
         '"rubric" berisi poin-poin yang harus ada dalam jawaban beserta bobotnya (total 100).',
+        (
+            '"keywords" berisi 3-8 kata kunci (istilah atau frasa pendek 1-3 kata) yang wajib muncul dalam '
+            'jawaban yang benar. "synonyms" berisi padanan yang juga dianggap menyebut kata kunci itu: sinonim, '
+            "istilah bahasa Inggris atau Indonesia, singkatan atau kepanjangannya, bentuk kata lain "
+            '(mis. "unik" dan "keunikan"), dan ungkapan sehari-hari yang biasa ditulis mahasiswa '
+            '(mis. "mendatar" untuk "horizontal", "waktu yang sama" untuk "bersamaan"); [] bila tidak ada. '
+            "Sinonim harus berbeda kata dari kata kuncinya, bukan frasa yang memuat kata kunci itu."
+        ),
     ],
 }
 GENERAL_RULES = [
@@ -137,7 +166,7 @@ GENERAL_RULES = [
 ]
 EXAMPLE_CONTEXT = (
     "Primary key adalah atribut atau kumpulan atribut yang nilainya unik untuk setiap baris dalam tabel. "
-    "DBMS menolak penyisipan baris yang nilai primary key-nya sudah ada. Foreign key adalah atribut pada satu tabel "
+    "DBMS (Database Management System) menolak penyisipan baris yang nilai primary key-nya sudah ada. Foreign key adalah atribut pada satu tabel "
     "yang merujuk ke primary key tabel lain; nilainya boleh berulang. Fungsi agregat AVG menghitung rata-rata "
     "nilai sebuah kolom."
 )
@@ -154,17 +183,21 @@ EXAMPLES = {
             {"position": 4, "content": "Baris baru disimpan dengan NIM yang dikosongkan", "is_correct": False},
         ],
         "answer_key": None,
+        "accepted_answers": None,
         "rubric": None,
+        "keywords": None,
         "explanation": "Nilai primary key harus unik, sehingga DBMS menolak baris dengan NIM yang sudah ada.",
         "bloom_level": "understand",
         "source_chunk": 1,
-        "source_quote": "DBMS menolak penyisipan baris yang nilai primary key-nya sudah ada.",
+        "source_quote": "menolak penyisipan baris yang nilai primary key-nya sudah ada.",
     },
     QuestionType.TRUE_FALSE: {
         "question_text": "Nilai foreign key pada sebuah tabel boleh muncul di lebih dari satu baris.",
         "options": None,
         "answer_key": "true",
+        "accepted_answers": None,
         "rubric": None,
+        "keywords": None,
         "explanation": "Foreign key merujuk ke primary key tabel lain dan nilainya boleh berulang.",
         "bloom_level": "understand",
         "source_chunk": 1,
@@ -172,16 +205,18 @@ EXAMPLES = {
     },
     QuestionType.SHORT_ANSWER: {
         "question_text": (
-            "Tabel Nilai memiliki kolom skor. Fungsi agregat SQL apa yang dipakai untuk menghitung "
-            "rata-rata kolom tersebut?"
+            "Perangkat lunak yang menolak penyisipan baris bila nilai primary key-nya sudah ada di tabel "
+            "disebut apa? Tuliskan singkatannya."
         ),
         "options": None,
-        "answer_key": "AVG",
+        "answer_key": "DBMS",
+        "accepted_answers": ["Database Management System", "Sistem Manajemen Basis Data"],
         "rubric": None,
-        "explanation": "AVG adalah fungsi agregat untuk menghitung rata-rata nilai sebuah kolom.",
-        "bloom_level": "apply",
+        "keywords": None,
+        "explanation": "DBMS (Database Management System) menolak baris yang melanggar keunikan primary key.",
+        "bloom_level": "remember",
         "source_chunk": 1,
-        "source_quote": "Fungsi agregat AVG menghitung rata-rata nilai sebuah kolom.",
+        "source_quote": "DBMS (Database Management System) menolak penyisipan baris yang nilai primary key-nya sudah ada.",
     },
     QuestionType.ESSAY: {
         "question_text": (
@@ -195,11 +230,19 @@ EXAMPLES = {
             "Mahasiswa dengan primary key NIM dan tabel KRS yang memiliki kolom NIM sebagai foreign key, sehingga "
             "satu mahasiswa dapat muncul di banyak baris KRS."
         ),
+        "accepted_answers": None,
         "rubric": (
             "1. Menjelaskan bahwa primary key unik untuk setiap baris (30)\n"
             "2. Menjelaskan bahwa foreign key merujuk ke primary key tabel lain dan boleh berulang (30)\n"
             "3. Memberikan contoh dua tabel dengan relasi yang tepat (40)"
         ),
+        "keywords": [
+            {"keyword": "primary key", "synonyms": ["kunci primer", "PK"]},
+            {"keyword": "unik", "synonyms": ["keunikan", "tidak boleh sama", "unique"]},
+            {"keyword": "foreign key", "synonyms": ["kunci tamu", "kunci asing", "FK"]},
+            {"keyword": "merujuk", "synonyms": ["mereferensikan", "mengacu", "referensi"]},
+            {"keyword": "berulang", "synonyms": ["boleh sama", "duplikat"]},
+        ],
         "explanation": "Jawaban memuat sifat keunikan kedua jenis key dan contoh relasinya.",
         "bloom_level": "understand",
         "source_chunk": 1,

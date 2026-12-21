@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.academic.models import Term
 from app.exams.models import AnswerStatus, ExamNature, ExamStatus, ExamType, GradingMethod
 from app.questions.models import Difficulty, QuestionType
+from app.questions.schemas import Keyword
 from app.validators import blank_to_none, required_text
 
 MAX_QUESTIONS = 200
@@ -151,6 +152,7 @@ class ExamQuestionOut(BaseModel):
     options: list[ExamOption] = []
     answer_key: str | None = None
     accepted_answers: list[str] = []
+    keywords: list[Keyword] = []
     rubric: str | None = None
     explanation: str | None = None
 
@@ -202,7 +204,6 @@ class ExamSummary(BaseModel):
     total_points: Points
     classes: list[ExamClassOut]
     status: ExamStatus
-    results_published_at: datetime | None = None
     show_answer_key: bool
     attempt_count: int
     created_at: datetime
@@ -294,6 +295,15 @@ class ViolationCount(BaseModel):
     violation_count: int
 
 
+class AiGrading(BaseModel):
+    suggested_score: Points | None = None
+    llm_score: int | None = None
+    keyword_score: Points | None = None
+    matched_keywords: list[str] = []
+    reason: str | None = None
+    error_message: str | None = None
+
+
 class AnsweredQuestion(BaseModel):
     id: UUID
     question: ExamQuestionOut
@@ -303,6 +313,7 @@ class AnsweredQuestion(BaseModel):
     method: GradingMethod | None = None
     score: Points | None = None
     feedback: str | None = None
+    ai: AiGrading | None = None
 
 
 class ParticipantRef(BaseModel):

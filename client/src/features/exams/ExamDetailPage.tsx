@@ -190,7 +190,7 @@ export default function ExamDetailPage() {
           )}
         </dl>
       </Panel>
-      <ExamParticipants exam={exam} onExamChange={setExam} />
+      <ExamParticipants exam={exam} />
       <Panel>
         <PanelToolbar>
           <div>

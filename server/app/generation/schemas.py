@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.generation.models import GenerationStatus, ReviewStatus
 from app.questions.models import BloomLevel, Difficulty, QuestionType
-from app.questions.schemas import MAX_OPTIONS, OptionIn
+from app.questions.schemas import MAX_ACCEPTED_ANSWERS, MAX_KEYWORDS, MAX_OPTIONS, Keyword, OptionIn
 from app.validators import blank_to_none, required_text
 
 MAX_COUNT = 10
@@ -25,6 +25,8 @@ class CandidateInput(BaseModel):
     explanation: str | None = None
     rubric: str | None = None
     options: list[OptionIn] = Field(default_factory=list, max_length=MAX_OPTIONS)
+    accepted_answers: list[str] = Field(default_factory=list, max_length=MAX_ACCEPTED_ANSWERS)
+    keywords: list[Keyword] = Field(default_factory=list, max_length=MAX_KEYWORDS)
 
     _question_text = field_validator("question_text")(required_text)
     _optional = field_validator("answer_key", "explanation", "rubric")(blank_to_none)
@@ -56,6 +58,8 @@ class CandidateOut(BaseModel):
     answer_key: str | None = None
     explanation: str | None = None
     rubric: str | None = None
+    accepted_answers: list[str] = []
+    keywords: list[Keyword] = []
     source_quote: str | None = None
     source_chunk: SourceChunk | None = None
     topic: Ref | None = None

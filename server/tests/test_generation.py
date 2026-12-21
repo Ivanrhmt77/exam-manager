@@ -115,7 +115,7 @@ def test_generation_creates_candidates_in_batches(client, db, course, headers, t
     existing = prompts[1].split("SOAL YANG SUDAH ADA")[1].split("KONTEKS")[0]
     assert all(QUESTIONS[n] in existing for n in range(5))
     generation = db.get(QuestionGeneration, body["id"])
-    assert generation.prompt_version == "gen-C-v4"
+    assert generation.prompt_version == "gen-C-v5"
     assert generation.started_at <= generation.completed_at
     batches = [item["batch"] for item in generation.context]
     assert batches.count(1) == 5 and batches.count(2) == 5
@@ -542,3 +542,72 @@ def test_database_rules(db, course, lecturer, topic):
             db.flush()
     db.execute(text("DELETE FROM question_generations WHERE id = :id"), {"id": str(generation.id)})
     assert db.scalar(select(GeneratedQuestion.id)) is None
+
+
+def test_short_answer_alternatives_include_long_expansions(client, course, headers, topic, llm_stub):
+    item = {"explanation": "-", "source_chunk": 1, "source_quote": "isi"}
+    llm_stub.generations = [
+        output(
+            {
+                **item,
+                "question_text": "Perangkat lunak pengelola basis data disebut apa? Tuliskan singkatannya.",
+                "answer_key": "DBMS",
+                "accepted_answers": [
+                    "Database Management System",
+                    "dbms",
+                    " Sistem  Manajemen Basis Data ",
+                    "database management system",
+                    "",
+                ],
+            }
+        )
+    ]
+    body = generate(client, course, headers, payload(topic, question_type="short_answer", question_count=1))
+    candidate = body["candidates"][0]
+    assert candidate["accepted_answers"] == ["Database Management System", "Sistem Manajemen Basis Data"]
+    assert candidate["keywords"] == []
+    prompt = next(prompt for name, prompt in llm_stub.calls if name == "GenerationOutput")
+    assert "kepanjangannya WAJIB ada" in prompt
+    accepted = client.post(f"/api/v1/generated-questions/{candidate['id']}/accept", headers=headers).json()
+    question = client.get(f"/api/v1/questions/{accepted['question_id']}", headers=headers).json()
+    assert question["accepted_answers"] == ["Database Management System", "Sistem Manajemen Basis Data"]
+
+
+def test_essay_keywords_are_kept_and_editable(client, course, headers, topic, llm_stub):
+    llm_stub.generations = [
+        output(
+            {
+                "question_text": "Jelaskan perbedaan 2NF dan 3NF beserta contohnya.",
+                "answer_key": "3NF menghilangkan dependensi transitif.",
+                "rubric": "Definisi (50), contoh (50).",
+                "keywords": [
+                    {"keyword": "dependensi transitif", "synonyms": ["transitive dependency", "Dependensi Transitif"]},
+                    {"keyword": "3NF", "synonyms": []},
+                    {"keyword": "3nf", "synonyms": ["bentuk normal ketiga"]},
+                ],
+                "explanation": "-",
+                "source_chunk": 1,
+                "source_quote": "isi",
+            }
+        )
+    ]
+    body = generate(client, course, headers, payload(topic, question_type="essay", question_count=1))
+    candidate = body["candidates"][0]
+    assert candidate["keywords"] == [
+        {"keyword": "dependensi transitif", "synonyms": ["transitive dependency"]},
+        {"keyword": "3NF", "synonyms": []},
+    ]
+    edited = client.put(
+        f"/api/v1/generated-questions/{candidate['id']}",
+        json={
+            "question_text": candidate["question_text"],
+            "answer_key": candidate["answer_key"],
+            "rubric": candidate["rubric"],
+            "keywords": [{"keyword": "3NF", "synonyms": ["bentuk normal ketiga"]}],
+        },
+        headers=headers,
+    ).json()
+    assert edited["is_edited"] is True
+    accepted = client.post(f"/api/v1/generated-questions/{candidate['id']}/accept", headers=headers).json()
+    question = client.get(f"/api/v1/questions/{accepted['question_id']}", headers=headers).json()
+    assert question["keywords"] == [{"keyword": "3NF", "synonyms": ["bentuk normal ketiga"]}]

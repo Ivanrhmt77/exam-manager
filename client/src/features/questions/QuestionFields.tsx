@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label"
 import FormField from "@/shared/FormField"
 import {
   MAX_ACCEPTED_ANSWERS,
+  MAX_KEYWORDS,
   MAX_OPTIONS,
   MIN_OPTIONS,
   SHORT_ANSWER_MAX,
@@ -77,7 +78,6 @@ type QuestionContentFieldsProps = {
   draft: QuestionDraft
   errors: DraftErrors
   disabled: boolean
-  acceptedAnswers?: boolean
   onChange: (draft: QuestionDraft) => void
 }
 
@@ -85,7 +85,6 @@ export function QuestionContentFields({
   draft,
   errors,
   disabled,
-  acceptedAnswers = false,
   onChange,
 }: QuestionContentFieldsProps) {
   const update = (patch: Partial<QuestionDraft>) => onChange({ ...draft, ...patch })
@@ -197,14 +196,14 @@ export function QuestionContentFields({
               disabled={disabled}
             />
           )}
-          {type === "short_answer" && acceptedAnswers && (
+          {type === "short_answer" && (
             <TextArea
               id="question-accepted-answers"
               label="Jawaban alternatif"
               value={draft.accepted_answers}
               onChange={(value) => update({ accepted_answers: value })}
               error={errors.accepted_answers}
-              hint={`Satu jawaban per baris, maksimal ${MAX_ACCEPTED_ANSWERS}. Jawaban mahasiswa yang sama dengan kunci atau salah satu alternatif dinilai benar (huruf besar/kecil dan spasi diabaikan).`}
+              hint={`Satu jawaban per baris, maksimal ${MAX_ACCEPTED_ANSWERS}, misalnya kepanjangan singkatan atau sinonim. Huruf besar/kecil diabaikan. Salah ketik ditoleransi 1 per 4 huruf (maks. 3), masing-masing mengurangi nilai 25%; angka dan jawaban sampai 4 huruf harus persis.`}
               disabled={disabled}
             />
           )}
@@ -223,6 +222,15 @@ export function QuestionContentFields({
                 value={draft.rubric}
                 onChange={(value) => update({ rubric: value })}
                 hint="Poin yang dinilai beserta bobotnya."
+                disabled={disabled}
+              />
+              <TextArea
+                id="question-keywords"
+                label="Kata kunci"
+                value={draft.keywords}
+                onChange={(value) => update({ keywords: value })}
+                error={errors.keywords}
+                hint={`Satu kata kunci per baris, maksimal ${MAX_KEYWORDS}; sinonim dipisahkan koma, misalnya "primary key, kunci primer, PK". Dipakai penilaian AI: jawaban tanpa satu pun kata kunci bernilai 0.`}
                 disabled={disabled}
               />
             </>

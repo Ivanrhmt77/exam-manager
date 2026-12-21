@@ -94,6 +94,8 @@ def _question_input(generation: QuestionGeneration, payload) -> QuestionInput:
             answer_key=payload.answer_key,
             explanation=payload.explanation,
             rubric=payload.rubric,
+            accepted_answers=payload.accepted_answers or [],
+            keywords=payload.keywords or [],
             options=[
                 {"content": option["content"], "is_correct": option["is_correct"]}
                 if isinstance(option, dict)
@@ -197,6 +199,8 @@ def _serialize_candidates(
                 answer_key=candidate.answer_key,
                 explanation=candidate.explanation,
                 rubric=candidate.rubric,
+                accepted_answers=candidate.accepted_answers or [],
+                keywords=candidate.keywords or [],
                 source_quote=candidate.source_quote,
                 source_chunk=source,
                 topic=topics.get(candidate.topic_id),
@@ -231,6 +235,8 @@ def _accept(db: Session, user: User, generation: QuestionGeneration, candidate: 
         answer_key=data.answer_key,
         explanation=data.explanation,
         rubric=data.rubric,
+        accepted_answers=data.accepted_answers or None,
+        keywords=[item.model_dump() for item in data.keywords] or None,
         source=QuestionSource.AI,
         options=[
             QuestionOption(position=position, content=option.content, is_correct=option.is_correct)
@@ -385,6 +391,8 @@ def update_candidate(
         "answer_key": data.answer_key,
         "explanation": data.explanation,
         "rubric": data.rubric,
+        "accepted_answers": data.accepted_answers or None,
+        "keywords": [item.model_dump() for item in data.keywords] or None,
         "options": options,
     }
     if any(getattr(candidate, field) != value for field, value in changes.items()):

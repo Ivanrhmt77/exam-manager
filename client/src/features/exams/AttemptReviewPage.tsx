@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { useParams } from "react-router"
-import { Loader2, Pencil } from "lucide-react"
+import { Loader2, Pencil, RotateCcw, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
@@ -16,7 +16,47 @@ import { TextArea } from "@/features/questions/QuestionFields"
 import { formatPoints } from "@/features/question-sets/questionSets"
 import { examsApi } from "@/features/exams/api"
 import AnswerCard from "@/features/exams/AnswerCard"
-import { formatGrade, scoreError, toGrade, wibTime, type AnsweredQuestion, type AttemptReview } from "@/features/exams/exams"
+import {
+  aiPending,
+  formatGrade,
+  scoreError,
+  toGrade,
+  wibTime,
+  type AnsweredQuestion,
+  type AttemptReview,
+} from "@/features/exams/exams"
+
+const POLL_MS = 4_000
+const WAITING = ["needs_review", "failed"]
+
+function AiSuggestion({ answer }: { answer: AnsweredQuestion }) {
+  const ai = answer.ai
+  if (!ai) return null
+  if (aiPending(answer))
+    return (
+      <p className="inline-flex items-center gap-2 type-body-md text-neutral-600">
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        Sedang dinilai AI…
+      </p>
+    )
+  if (answer.status === "failed") return <Alert variant="error">Penilaian AI gagal: {ai.error_message}</Alert>
+  if (ai.suggested_score === null) return null
+  const details = [
+    ai.llm_score !== null && `skor AI ${ai.llm_score}/5`,
+    ai.keyword_score !== null &&
+      `kata kunci ${formatPoints(ai.keyword_score)}/5${ai.matched_keywords.length ? ` (${ai.matched_keywords.join(", ")})` : ""}`,
+  ].filter(Boolean)
+  return (
+    <div className="space-y-1 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3">
+      <p className="inline-flex items-center gap-2 type-label-lg text-violet-800">
+        <Sparkles className="size-4" aria-hidden="true" />
+        Usulan AI: {formatPoints(ai.suggested_score)} / {formatPoints(answer.question.points)}
+        {details.length > 0 && <span className="type-body-sm text-violet-700">· {details.join(" · ")}</span>}
+      </p>
+      {ai.reason && <p className="type-body-md whitespace-pre-line text-neutral-800">{ai.reason}</p>}
+    </div>
+  )
+}
 
 function GradeForm({
   answer,
@@ -28,16 +68,17 @@ function GradeForm({
   onCancel?: () => void
 }) {
   const essay = answer.question.question_type === "essay"
-  const [score, setScore] = useState(answer.score ?? "")
+  const initialScore = answer.score ?? answer.ai?.suggested_score ?? ""
+  const [score, setScore] = useState(initialScore)
   const [feedback, setFeedback] = useState(answer.feedback ?? "")
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    setScore(answer.score ?? "")
+    setScore(initialScore)
     setFeedback(answer.feedback ?? "")
-  }, [answer.score, answer.feedback])
+  }, [initialScore, answer.feedback])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -104,11 +145,19 @@ export default function AttemptReviewPage() {
   const [review, setReview] = useState<AttemptReview | null>(null)
   const [onlyPending, setOnlyPending] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+  const [busy, setBusy] = useState<"accept" | "retry" | null>(null)
   const back = <BackLink to={`/courses/${course.id}/exams/${examId}`}>Detail ujian</BackLink>
 
   useEffect(() => {
     if (data) setReview(data)
   }, [data])
+
+  const grading = review?.answers.some(aiPending) ?? false
+  useEffect(() => {
+    if (!grading) return
+    const timer = window.setInterval(reload, POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [grading, reload])
 
   if (!review)
     return (
@@ -118,8 +167,29 @@ export default function AttemptReviewPage() {
       </div>
     )
 
-  const pending = review.answers.filter((answer) => answer.status === "needs_review").length
-  const shown = onlyPending ? review.answers.filter((answer) => answer.status === "needs_review") : review.answers
+  const waiting = review.answers.filter((answer) => WAITING.includes(answer.status))
+  const shown = onlyPending ? waiting : review.answers
+  const suggestions = review.answers.filter(
+    (answer) => answer.status === "needs_review" && answer.ai?.suggested_score != null,
+  ).length
+  const failed = review.answers.filter((answer) => answer.status === "failed").length
+
+  const run = async (kind: "accept" | "retry") => {
+    setBusy(kind)
+    try {
+      if (kind === "accept") {
+        setReview(await examsApi.acceptAi(examId, attemptId))
+        toast(`${suggestions} usulan AI diterima.`)
+      } else {
+        setReview(await examsApi.retryAi(examId, attemptId))
+        toast("Penilaian AI diulang.")
+      }
+    } catch (err) {
+      toast(getApiErrorMessage(err), "error")
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const save = (answer: AnsweredQuestion) => async (score: number, feedback: string | null) => {
     setReview(await examsApi.gradeAnswer(examId, attemptId, answer.id, { score, feedback }))
@@ -160,9 +230,25 @@ export default function AttemptReviewPage() {
             checked={onlyPending}
             onChange={(event) => setOnlyPending(event.target.checked)}
           />
-          Hanya perlu ditinjau ({pending})
+          Hanya perlu ditinjau ({waiting.length})
         </label>
       </Panel>
+      {review.submitted_at && (suggestions > 0 || failed > 0) && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {failed > 0 && (
+            <Button variant="outline" onClick={() => run("retry")} disabled={busy !== null}>
+              {busy === "retry" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
+              Nilai ulang dengan AI ({failed})
+            </Button>
+          )}
+          {suggestions > 0 && (
+            <Button onClick={() => run("accept")} disabled={busy !== null}>
+              {busy === "accept" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
+              Terima semua usulan AI ({suggestions})
+            </Button>
+          )}
+        </div>
+      )}
       {!review.submitted_at && (
         <Alert variant="warning">Mahasiswa masih mengerjakan. Nilai dapat diisi atau diubah setelah dikumpulkan.</Alert>
       )}
@@ -183,12 +269,17 @@ export default function AttemptReviewPage() {
                 ) : undefined
               }
               footer={
-                open ? (
-                  <GradeForm
-                    answer={answer}
-                    onSave={save(answer)}
-                    onCancel={scored ? () => setEditing(null) : undefined}
-                  />
+                review.submitted_at && (answer.ai || open) ? (
+                  <>
+                    <AiSuggestion answer={answer} />
+                    {open && (
+                      <GradeForm
+                        answer={answer}
+                        onSave={save(answer)}
+                        onCancel={scored ? () => setEditing(null) : undefined}
+                      />
+                    )}
+                  </>
                 ) : undefined
               }
             />

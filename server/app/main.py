@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.academic import assignments, calendar, classes, courses, me, programs, student
 from app.auth.router import router as auth_router
 from app.config import settings
-from app.exams import grading
+from app.exams import essay, grading
 from app.exams.attempts import router as exam_attempts_router
 from app.exams.router import router as exams_router
 from app.exams.student import router as student_exams_router
@@ -28,6 +28,7 @@ async def lifespan(_: FastAPI):
     pipeline.fail_interrupted()
     generation_run.fail_interrupted()
     grading.close_overdue_on_startup()
+    essay.fail_interrupted()
     yield
 
 

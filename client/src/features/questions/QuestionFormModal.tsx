@@ -145,7 +145,6 @@ export default function QuestionFormModal({
             draft={draft}
             errors={errors}
             disabled={saving}
-            acceptedAnswers
             onChange={(next) => {
               setDraft(next)
               setErrors({})

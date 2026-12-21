@@ -24,7 +24,7 @@ Admin menyiapkan data → Dosen unggah materi → sistem mengekstrak, segmentasi
 
 ```text
 Dosen menyusun paket soal dari bank soal → membuat ujian dari paket (jadwal, kelas) → unduh naskah PDF/DOCX (template institusi) dan/atau terbitkan ke kelas
-→ Mahasiswa mengerjakan online → sistem menilai (PG/BS dengan kunci, isian singkat dengan jawaban alternatif, esai LLM)
+→ Mahasiswa mengerjakan online → sistem menilai (PG/BS dengan kunci, isian singkat dengan jawaban alternatif dan toleransi salah ketik, esai dengan usulan LLM + kata kunci yang ditinjau dosen)
 → Dosen meninjau dan menerbitkan nilai → Mahasiswa melihat hasil
 ```
 
@@ -92,7 +92,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | GEN-2 | Generasi asinkron dengan status (pending → processing → completed/failed) dan polling | `BackgroundTasks` |
 | GEN-3 | Retrieval konteks RAG berdasarkan topik: chunk dari topik terpilih, yang paling jarang dipakai lebih dahulu | Satu mode `topic`, tanpa embedding (D-33) |
 | GEN-4 | Layar review: edit, terima (→ bank soal), tolak | Human-in-the-loop |
-| GEN-5 | Empat tipe soal: pilihan ganda, benar/salah, isian singkat, esai | Jawaban isian singkat harus berupa kata/frasa/angka/simbol (perbaikan terhadap penelitian Khanza) |
+| GEN-5 | Empat tipe soal: pilihan ganda, benar/salah, isian singkat, esai | Jawaban isian singkat harus berupa kata/frasa/angka/simbol (perbaikan terhadap penelitian Khanza); isian singkat disertai jawaban alternatif (termasuk kepanjangan singkatan walaupun > 3 kata) dan esai disertai kata kunci + sinonim (`gen-C-v5`, D-55) |
 
 ### 1.6 Bank soal — M6
 
@@ -127,7 +127,7 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | EXM-5 | Hapus ujian | Ditolak (409) bila sudah ada pengerjaan (M9) |
 | PRN-1 | Unduh naskah soal **PDF** dan **DOCX** dari halaman ujian dengan template institusi: logo, kop (jenis ujian, semester Ganjil/Genap dan tahun akademik dari periode ujian, program studi, departemen, kampus, alamat), tabel info (Mata Kuliah, Dosen, Kelas, Sifat, Durasi, Hari/tanggal), "Awali dengan membaca doa", Catatan, soal bernomor dengan bobot persen, penutup | Dibuat server (`python-docx` + LibreOffice, sudah ada) |
 | PRN-2 | Unduh kunci jawaban PDF/DOCX (kunci, jawaban alternatif, rubrik) | |
-| BANK-5 | Jawaban alternatif untuk soal isian singkat di form bank soal | Dipakai penilaian isian singkat (GRD-2) dan kunci jawaban; tidak ada di form review generasi (diisi setelah soal masuk bank) |
+| BANK-5 | Jawaban alternatif untuk soal isian singkat dan kata kunci + sinonim untuk soal esai, di form bank soal dan form ubah kandidat generasi | Jawaban alternatif dipakai penilaian isian singkat (GRD-2), kata kunci dipakai penilaian esai (GRD-4); keduanya tercantum di naskah kunci (D-55) |
 | ADM-10 | Program studi dan departemen di kop naskah | Sejak D-54 diambil dari program studi mahasiswa peserta (bukan isian mata kuliah); kampus, alamat, logo tetap (A-18) |
 
 ### 1.9 Ujian online — milestone M9
@@ -141,16 +141,16 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | ATT-5 | Penjagaan ruang ujian: wajib layar penuh, soal disembunyikan dan kejadian dicatat saat keluar layar penuh/pindah tab/jendela, ujian Tertutup: layar penuh langsung aktif saat menekan Mulai; ujian Terbuka: tanpa layar penuh, meninggalkan halaman tetap dicatat (D-52); salin-tempel dan klik kanan diblokir, clipboard dikosongkan saat PrintScreen | D-50; screenshot tidak dapat dicegah sepenuhnya dari browser |
 | ATT-6 | Mahasiswa: menu **Kelas Saya** (daftar kelas yang diikuti, detail kelas dengan ujian kelas itu) dan menu **Ujian** | D-51 |
 
-### 1.10 Penilaian — milestone M9 (tanpa LLM), M10 (esai LLM, setelah PoC-3)
+### 1.10 Penilaian — milestone M9 (tanpa LLM), M10 (esai LLM, D-55)
 
 | ID | Fitur | Milestone |
 |---|---|---|
 | GRD-1 | PG dan B/S dinilai otomatis dengan kunci | M9 |
-| GRD-2 | Isian singkat dinilai otomatis tanpa LLM: normalisasi lalu cocok dengan kunci atau jawaban alternatif (BANK-5); tidak cocok → 0, dapat diubah dosen | M9 |
-| GRD-4 | Esai: LLM few-shot skor 0–5 berdasarkan deskripsi rubrik, kunci, dan rubrik soal (± kecocokan kata kunci), mengikuti PA Salsabilla | M10 |
-| GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan; esai wajib dinilai dosen, nilai semua tipe dapat diubah lewat tombol Ubah, umpan balik hanya esai (D-52); filter "perlu ditinjau" (esai) | M9 (manual), M10 (usulan AI) |
-| GRD-6 | Rekap nilai per ujian (nilai per mahasiswa, rata-rata, terendah, tertinggi) dan **Terbitkan nilai** (hanya ujian berisi esai; ujian tanpa esai langsung terlihat mahasiswa setelah dikumpulkan) | M9 |
-| GRD-7 | Mahasiswa melihat hasil setelah nilai terbit (ujian tanpa esai: setelah dikumpulkan): nilai akhir, soal dan jawaban sendiri (tanpa skor per soal/benar-salah); halaman yang sama berubah menjadi **kunci dan pembahasan** bila diaktifkan dosen, setelah jadwal berakhir (D-52) | M9 |
+| GRD-2 | Isian singkat dinilai otomatis tanpa LLM: normalisasi (huruf besar/kecil diabaikan) lalu cocok dengan kunci atau jawaban alternatif (BANK-5); salah ketik ditoleransi 1 per 4 huruf (maks. 3; jawaban ≤ 4 huruf dan jawaban yang memuat angka harus persis; susunan kata berbeda dihitung 1 kesalahan) dengan potongan 25 % per salah ketik; di luar itu → 0; dapat diubah dosen | M9, toleransi salah ketik M10 (D-55, D-56) |
+| GRD-4 | Esai mengikuti PA Salsabilla: skor kata kunci (termasuk sinonim, toleran salah ketik, D-56) 0–5 dan skor LLM few-shot 0–5 (deskripsi skala, jawaban model, rubrik soal), skor akhir 0,3·kata kunci + 0,7·LLM (LLM selalu dipanggil walaupun tidak ada kata kunci yang cocok, D-56; soal tanpa kata kunci → LLM saja), poin = skor ÷ 5 × bobot; dijalankan di latar setelah jawaban dikumpulkan sebagai **usulan** | M10 (D-55, D-56) |
+| GRD-5 | Dosen meninjau jawaban per mahasiswa: nilai otomatis/usulan + alasan; esai wajib dinilai dosen, nilai semua tipe dapat diubah lewat tombol Ubah, umpan balik hanya esai (D-52); filter "perlu ditinjau" (esai); usulan AI + alasan + kata kunci yang ditemukan, form terisi usulan, **Terima semua usulan AI**, **Nilai ulang dengan AI** bila gagal | M9 (manual), M10 (usulan AI, D-55) |
+| GRD-6 | Rekap nilai per ujian (nilai per mahasiswa, rata-rata, terendah, tertinggi); nilai mahasiswa **terbit otomatis** begitu semua jawabannya dinilai/ditinjau (tanpa tombol Terbitkan nilai, D-55) | M9, terbit otomatis M10 |
+| GRD-7 | Mahasiswa melihat hasil setelah semua jawabannya dinilai (ujian tanpa esai: setelah dikumpulkan): nilai akhir, soal dan jawaban sendiri (tanpa skor per soal/benar-salah); halaman yang sama berubah menjadi **kunci dan pembahasan** bila diaktifkan dosen, setelah jadwal berakhir (D-52) | M9 |
 
 ## 2. Fitur pendukung
 
@@ -172,7 +172,7 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | OPS-1 | Seed data demo (`python -m app.seed`) | sudah ada |
 | EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode segmentasi | M11 |
 | DASH-4 | Dashboard mahasiswa: ujian yang sedang berlangsung dan akan datang | M9 (D-46) |
-| GRD-8 | Ekspor rekap nilai ujian (CSV) | M10 (D-46) |
+| GRD-8 | Ekspor rekap nilai ujian (CSV, dibuat di browser dari daftar peserta) | M10 (D-46) |
 
 ## 3. Ditunda (setelah Core, bila waktu ada)
 
@@ -213,7 +213,7 @@ Urutan di bawah adalah urutan pengerjaan yang disarankan. Tidak ada tabel, endpo
 | Admin mengakses/mengubah materi atau soal dosen | Pemisahan tanggung jawab (PROJECT_CONTEXT §3.1) |
 | Proctoring kamera, aplikasi browser terkunci, pencegahan screenshot di tingkat sistem operasi | Di luar tujuan penelitian dan di luar kemampuan browser; penjagaan browser (layar penuh, deteksi pindah tab, anti-salin) dikerjakan di ATT-5 (D-50) |
 | Penilaian esai dengan model yang dilatih sendiri (IndoBERT) | Butuh pelatihan dan GPU; PA Salsabilla menunjukkan hasilnya di bawah LLM few-shot (D-46) |
-| Penilaian isian singkat dengan LLM atau kemiripan karakter | Jawaban alternatif dari dosen cukup (D-46) |
+| Penilaian isian singkat dengan LLM | Jawaban alternatif + toleransi salah ketik cukup (D-46, D-55) |
 
 ## Aturan perubahan scope
 

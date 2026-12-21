@@ -3,6 +3,8 @@ export type Difficulty = "easy" | "medium" | "hard"
 export type BloomLevel = "remember" | "understand" | "apply" | "analyze" | "evaluate" | "create"
 export type QuestionSource = "ai" | "manual"
 
+export type Keyword = { keyword: string; synonyms: string[] }
+
 export type QuestionOption = {
   id: string
   position: number
@@ -19,6 +21,7 @@ export type Question = {
   question_text: string
   answer_key: string | null
   accepted_answers: string[]
+  keywords: Keyword[]
   explanation: string | null
   rubric: string | null
   source: QuestionSource
@@ -45,6 +48,7 @@ export type QuestionInput = {
   question_text: string
   answer_key: string | null
   accepted_answers: string[]
+  keywords: Keyword[]
   explanation: string | null
   rubric: string | null
   topic_id: string | null
@@ -91,6 +95,9 @@ export const MAX_OPTIONS = 10
 export const DEFAULT_OPTIONS = 4
 export const SHORT_ANSWER_MAX = 255
 export const MAX_ACCEPTED_ANSWERS = 10
+export const MAX_KEYWORDS = 15
+export const MAX_SYNONYMS = 10
+export const KEYWORD_MAX = 100
 
 export function toOptions<T extends string>(labels: Record<T, string>) {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
@@ -129,6 +136,7 @@ export type QuestionDraft = {
   accepted_answers: string
   explanation: string
   rubric: string
+  keywords: string
   topic_id: string
   material_id: string
   options: string[]
@@ -145,6 +153,7 @@ export function emptyDraft(): QuestionDraft {
     accepted_answers: "",
     explanation: "",
     rubric: "",
+    keywords: "",
     topic_id: "",
     material_id: "",
     options: Array.from({ length: DEFAULT_OPTIONS }, () => ""),
@@ -164,6 +173,7 @@ export function draftFromQuestion(question: Question): QuestionDraft {
     accepted_answers: question.accepted_answers.join("\n"),
     explanation: question.explanation ?? "",
     rubric: question.rubric ?? "",
+    keywords: formatKeywords(question.keywords),
     topic_id: question.topic?.id ?? "",
     material_id: question.material?.id ?? "",
     options: multipleChoice ? question.options.map((option) => option.content) : emptyDraft().options,
@@ -184,13 +194,40 @@ export function removeOption(draft: QuestionDraft, index: number): QuestionDraft
   return { ...draft, options, correct }
 }
 
-export type DraftErrors = Partial<Record<"question_text" | "answer_key" | "accepted_answers" | "options", string>>
+export type DraftErrors = Partial<
+  Record<"question_text" | "answer_key" | "accepted_answers" | "keywords" | "options", string>
+>
 
 export function parseAcceptedAnswers(value: string) {
   return value
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
+}
+
+export function formatKeywords(keywords: Keyword[]) {
+  return keywords.map((item) => [item.keyword, ...item.synonyms].join(", ")).join("\n")
+}
+
+export function parseKeywords(value: string): Keyword[] {
+  return value
+    .split("\n")
+    .map((line) => line.split(",").map((term) => term.trim()).filter(Boolean))
+    .filter((terms) => terms.length > 0)
+    .map(([keyword, ...synonyms]) => ({ keyword, synonyms }))
+}
+
+function keywordsError(value: string) {
+  const keywords = parseKeywords(value)
+  if (keywords.length > MAX_KEYWORDS) return `Kata kunci maksimal ${MAX_KEYWORDS}.`
+  if (keywords.some((item) => item.synonyms.length > MAX_SYNONYMS)) return `Sinonim maksimal ${MAX_SYNONYMS} per kata kunci.`
+  const terms = keywords.map((item) => [item.keyword, ...item.synonyms])
+  if (terms.flat().some((term) => term.length > KEYWORD_MAX)) return `Tiap kata kunci maksimal ${KEYWORD_MAX} karakter.`
+  if (terms.some((line) => new Set(line.map((term) => term.toLowerCase())).size !== line.length))
+    return "Sinonim tidak boleh sama dengan kata kuncinya."
+  const lowered = keywords.map((item) => item.keyword.toLowerCase())
+  if (new Set(lowered).size !== lowered.length) return "Kata kunci tidak boleh sama."
+  return undefined
 }
 
 export function validateDraft(draft: QuestionDraft): DraftErrors {
@@ -220,6 +257,10 @@ export function validateDraft(draft: QuestionDraft): DraftErrors {
     else if (answer && lowered.includes(answer.toLowerCase()))
       errors.accepted_answers = "Jawaban alternatif tidak boleh sama dengan kunci jawaban."
   }
+  if (draft.question_type === "essay") {
+    const found = keywordsError(draft.keywords)
+    if (found) errors.keywords = found
+  }
   return errors
 }
 
@@ -236,6 +277,7 @@ export function draftToInput(draft: QuestionDraft): QuestionInput {
     question_text: draft.question_text.trim(),
     answer_key: type === "multiple_choice" ? null : optional(draft.answer_key),
     accepted_answers: type === "short_answer" ? parseAcceptedAnswers(draft.accepted_answers) : [],
+    keywords: type === "essay" ? parseKeywords(draft.keywords) : [],
     explanation: optional(draft.explanation),
     rubric: type === "essay" ? optional(draft.rubric) : null,
     topic_id: draft.topic_id || null,

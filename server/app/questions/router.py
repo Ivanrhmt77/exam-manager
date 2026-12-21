@@ -130,6 +130,7 @@ def _serialize(db: Session, questions: list[Question]) -> list[QuestionOut]:
                 explanation=question.explanation,
                 rubric=question.rubric,
                 accepted_answers=question.accepted_answers or [],
+                keywords=question.keywords or [],
                 source=question.source,
                 topic=topic,
                 topic_name_snapshot=question.topic_name_snapshot,
@@ -152,6 +153,7 @@ def _apply(db: Session, question: Question, payload: QuestionInput) -> None:
     question.explanation = payload.explanation
     question.rubric = payload.rubric
     question.accepted_answers = payload.accepted_answers or None
+    question.keywords = [item.model_dump() for item in payload.keywords] or None
     current = effective_topics(db, {question.topic_id} if question.topic_id else set())
     same_topic = question.topic_id in current and current[question.topic_id][0] == payload.topic_id
     if not same_topic and payload.topic_id != question.topic_id:

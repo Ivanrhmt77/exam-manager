@@ -1,17 +1,18 @@
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.academic.models import Class, ClassStudent
 from app.database import get_db
 from app.deps import require_lecturer
-from app.exams import grading
+from app.exams import essay, grading
 from app.exams.models import AnswerStatus, Exam, ExamAnswer, ExamAttempt, ExamClass, GradingMethod
 from app.exams.router import owned_exam, question_out
 from app.exams.schemas import (
+    AiGrading,
     AnswerGrade,
     AnsweredQuestion,
     AttemptReview,
@@ -36,15 +37,27 @@ def attempt_state(attempt: ExamAttempt | None) -> AttemptState:
     return AttemptState.SUBMITTED if attempt.submitted_at else AttemptState.IN_PROGRESS
 
 
-def exam_attempts(db: Session, exam: Exam) -> list[ExamAttempt]:
+def exam_attempts(db: Session, exam: Exam, background: BackgroundTasks) -> list[ExamAttempt]:
     attempts = list(
         db.scalars(
             select(ExamAttempt).where(ExamAttempt.exam_id == exam.id).options(grading.attempt_answers())
         ).all()
     )
-    if grading.close_overdue(attempts, grading.utcnow()):
-        db.commit()
+    grading.settle(db, attempts, background)
     return attempts
+
+
+def _ai(answer: ExamAnswer) -> AiGrading | None:
+    if answer.question.question_type != QuestionType.ESSAY:
+        return None
+    return AiGrading(
+        suggested_score=essay.suggested_score(answer),
+        llm_score=answer.ai_score,
+        keyword_score=answer.keyword_score,
+        matched_keywords=essay.matched_keywords(answer.answer_text, answer.question.keywords),
+        reason=answer.ai_reason,
+        error_message=answer.error_message,
+    )
 
 
 def answered(answer: ExamAnswer) -> AnsweredQuestion:
@@ -57,6 +70,7 @@ def answered(answer: ExamAnswer) -> AnsweredQuestion:
         method=answer.method,
         score=answer.score,
         feedback=answer.feedback,
+        ai=_ai(answer),
     )
 
 
@@ -65,9 +79,14 @@ def sorted_answers(attempt: ExamAttempt) -> list[ExamAnswer]:
 
 
 @router.get("/exams/{exam_id}/participants", response_model=list[ExamParticipant])
-def list_participants(exam_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
+def list_participants(
+    exam_id: UUID,
+    background: BackgroundTasks,
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+):
     exam = owned_exam(db, user, exam_id)
-    attempts = {attempt.student_user_id: attempt for attempt in exam_attempts(db, exam)}
+    attempts = {attempt.student_user_id: attempt for attempt in exam_attempts(db, exam, background)}
     rows = db.execute(
         select(User, Class)
         .join(ClassStudent, ClassStudent.user_id == User.id)
@@ -98,7 +117,9 @@ def list_participants(exam_id: UUID, user: User = Depends(require_lecturer), db:
     return result
 
 
-def _attempt(db: Session, user: User, exam_id: UUID, attempt_id: UUID) -> tuple[Exam, ExamAttempt]:
+def _attempt(
+    db: Session, user: User, exam_id: UUID, attempt_id: UUID, background: BackgroundTasks
+) -> tuple[Exam, ExamAttempt]:
     exam = owned_exam(db, user, exam_id)
     attempt = db.scalar(
         select(ExamAttempt)
@@ -107,8 +128,7 @@ def _attempt(db: Session, user: User, exam_id: UUID, attempt_id: UUID) -> tuple[
     )
     if attempt is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, ATTEMPT_NOT_FOUND)
-    if grading.close_overdue([attempt], grading.utcnow()):
-        db.commit()
+    grading.settle(db, [attempt], background)
     return exam, attempt
 
 
@@ -129,9 +149,26 @@ def _review(exam: Exam, attempt: ExamAttempt) -> AttemptReview:
 
 @router.get("/exams/{exam_id}/attempts/{attempt_id}", response_model=AttemptReview)
 def get_attempt(
-    exam_id: UUID, attempt_id: UUID, user: User = Depends(require_lecturer), db: Session = Depends(get_db)
+    exam_id: UUID,
+    attempt_id: UUID,
+    background: BackgroundTasks,
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
 ):
-    return _review(*_attempt(db, user, exam_id, attempt_id))
+    return _review(*_attempt(db, user, exam_id, attempt_id, background))
+
+
+def _submitted(db: Session, user: User, exam_id: UUID, attempt_id: UUID, background: BackgroundTasks):
+    exam, attempt = _attempt(db, user, exam_id, attempt_id, background)
+    if attempt.submitted_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, ATTEMPT_NOT_SUBMITTED)
+    return exam, attempt
+
+
+def _reviewed(db: Session, user: User, exam_id: UUID, attempt_id: UUID, background: BackgroundTasks):
+    db.commit()
+    db.expire_all()
+    return _review(*_attempt(db, user, exam_id, attempt_id, background))
 
 
 @router.put("/exams/{exam_id}/attempts/{attempt_id}/answers/{answer_id}", response_model=AttemptReview)
@@ -140,10 +177,11 @@ def grade_answer(
     attempt_id: UUID,
     answer_id: UUID,
     payload: AnswerGrade,
+    background: BackgroundTasks,
     user: User = Depends(require_lecturer),
     db: Session = Depends(get_db),
 ):
-    exam, attempt = _attempt(db, user, exam_id, attempt_id)
+    _, attempt = _attempt(db, user, exam_id, attempt_id, background)
     answer = next((item for item in attempt.answers if item.id == answer_id), None)
     if answer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, ANSWER_NOT_FOUND)
@@ -156,6 +194,39 @@ def grade_answer(
     answer.status = AnswerStatus.REVIEWED
     answer.method = GradingMethod.MANUAL
     answer.graded_by_user_id = user.id
-    db.commit()
-    db.expire_all()
-    return _review(*_attempt(db, user, exam_id, attempt_id))
+    return _reviewed(db, user, exam_id, attempt_id, background)
+
+
+@router.post("/exams/{exam_id}/attempts/{attempt_id}/accept-ai", response_model=AttemptReview)
+def accept_ai_scores(
+    exam_id: UUID,
+    attempt_id: UUID,
+    background: BackgroundTasks,
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+):
+    _, attempt = _submitted(db, user, exam_id, attempt_id, background)
+    for answer in attempt.answers:
+        suggestion = essay.suggested_score(answer)
+        if answer.status == AnswerStatus.NEEDS_REVIEW and suggestion is not None:
+            answer.score = suggestion
+            answer.status = AnswerStatus.REVIEWED
+            answer.method = GradingMethod.AI
+            answer.graded_by_user_id = user.id
+    return _reviewed(db, user, exam_id, attempt_id, background)
+
+
+@router.post("/exams/{exam_id}/attempts/{attempt_id}/ai-grading", response_model=AttemptReview)
+def retry_ai_grading(
+    exam_id: UUID,
+    attempt_id: UUID,
+    background: BackgroundTasks,
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+):
+    _, attempt = _submitted(db, user, exam_id, attempt_id, background)
+    for answer in attempt.answers:
+        if answer.status == AnswerStatus.FAILED:
+            essay.reset(answer)
+    essay.schedule(background, [attempt])
+    return _reviewed(db, user, exam_id, attempt_id, background)
