@@ -61,8 +61,7 @@ export default function SplitTopicModal({ request, onClose, onSplit }: SplitTopi
       description={
         topic && (
           <>
-            Topik <strong>{topic.name}</strong> adalah gabungan {topic.merged.length + 1} topik. Pilih topik yang dikembalikan
-            menjadi topik sendiri beserta materinya.
+            Pilih topik yang dikembalikan menjadi topik sendiri dari gabungan <strong>{topic.name}</strong>.
           </>
         )
       }
@@ -71,13 +70,13 @@ export default function SplitTopicModal({ request, onClose, onSplit }: SplitTopi
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
           <fieldset className="flex flex-col gap-2" disabled={saving}>
-            <legend className="mb-2 type-label-md text-neutral-700">Topik yang dipisahkan</legend>
+            <legend className="mb-2 type-label text-fg">Topik yang dipisahkan</legend>
             {topic?.merged.map((merged) => (
               <label
                 key={merged.id}
                 className={cn(
                   "flex cursor-pointer gap-3 rounded-lg border px-3 py-2.5 transition-colors",
-                  mergedId === merged.id ? "border-primary-500 bg-primary-50" : "border-neutral-200 hover:bg-neutral-50",
+                  mergedId === merged.id ? "border-primary-500 bg-primary-50" : "border-line hover:bg-surface-muted",
                 )}
               >
                 <input
@@ -94,9 +93,11 @@ export default function SplitTopicModal({ request, onClose, onSplit }: SplitTopi
                   className="mt-1 accent-primary-600"
                 />
                 <span className="min-w-0">
-                  <span className="block type-label-lg text-neutral-900">{merged.name}</span>
-                  <span className="block type-body-sm text-neutral-500">
-                    {merged.material_titles.length > 0 ? merged.material_titles.join(", ") : "Tidak ada di materi mana pun"}
+                  <span className="block type-label text-fg">{merged.name}</span>
+                  <span className="block type-caption text-fg-muted">
+                    {merged.material_titles.length > 0
+                      ? merged.material_titles.join(", ")
+                      : "Tidak ada di materi mana pun"}
                   </span>
                 </span>
               </label>

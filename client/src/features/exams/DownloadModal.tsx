@@ -12,7 +12,11 @@ import { documentFilename, type DocumentFormat, type DocumentVersion, type Exam 
 
 const VERSIONS: { value: DocumentVersion; label: string; description: string }[] = [
   { value: "questions", label: "Naskah soal", description: "Untuk dibagikan ke mahasiswa." },
-  { value: "key", label: "Kunci jawaban", description: "Naskah beserta kunci, jawaban alternatif, rubrik, dan pembahasan." },
+  {
+    value: "key",
+    label: "Kunci jawaban",
+    description: "Naskah beserta kunci, jawaban alternatif, rubrik, dan pembahasan.",
+  },
 ]
 
 type DownloadModalProps = {
@@ -44,7 +48,7 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
       open={open}
       onClose={() => !downloading && onClose()}
       title="Unduh naskah ujian"
-      description="Naskah memakai template institusi. Unduh DOCX bila perlu menyunting sebelum dicetak."
+      description="Unduh DOCX bila naskah perlu disunting sebelum dicetak."
       size="lg"
     >
       <ModalBody>
@@ -54,7 +58,7 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
               key={item.value}
               className={cn(
                 "flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3",
-                version === item.value ? "border-primary-500 bg-primary-50" : "border-neutral-200 hover:bg-neutral-50",
+                version === item.value ? "border-primary-500 bg-primary-50" : "border-line hover:bg-surface-muted",
               )}
             >
               <input
@@ -66,15 +70,15 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
                 disabled={downloading !== null}
               />
               <span>
-                <span className="block type-label-lg text-neutral-900">{item.label}</span>
-                <span className="block type-body-sm text-neutral-500">{item.description}</span>
+                <span className="block type-label text-fg">{item.label}</span>
+                <span className="block type-caption text-fg-muted">{item.description}</span>
               </span>
             </label>
           ))}
         </div>
         {error && <Alert variant="error">{error}</Alert>}
         {open && (
-          <div className="overflow-hidden rounded-lg border border-neutral-200">
+          <div className="overflow-hidden rounded-lg border border-line">
             <PdfPreview
               load={() => examsApi.document(exam.id, version, "pdf")}
               reloadKey={`${exam.id}:${version}:${exam.updated_at}`}
@@ -89,11 +93,19 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
           Tutup
         </Button>
         <Button variant="outline" onClick={() => download("docx")} disabled={downloading !== null}>
-          {downloading === "docx" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+          {downloading === "docx" ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Download aria-hidden="true" />
+          )}
           Unduh DOCX
         </Button>
         <Button onClick={() => download("pdf")} disabled={downloading !== null}>
-          {downloading === "pdf" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+          {downloading === "pdf" ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Download aria-hidden="true" />
+          )}
           Unduh PDF
         </Button>
       </ModalFooter>

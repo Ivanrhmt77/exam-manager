@@ -62,7 +62,7 @@ export function userReasonLabels(role: ManagedRole): Record<string, string> {
     missing_department: "Departemen kosong",
     department_not_found: "Departemen tidak ditemukan (isi kode atau nama departemen)",
     missing_study_program: "Program studi kosong",
-    study_program_not_found: "Program studi tidak ditemukan (mis. S.Tr. Teknik Informatika)",
+    study_program_not_found: "Program studi tidak ditemukan (misalnya S.Tr. Teknik Informatika)",
   }
 }
 
@@ -90,7 +90,8 @@ export function previewUserRows(
     else if (!EMAIL_PATTERN.test(email)) reason = "invalid_email"
     else if (!row.number) reason = "missing_number"
     else if (!row.unit.trim()) reason = lecturer ? "missing_department" : "missing_study_program"
-    else if (!knownUnits.has(normalizeLabel(row.unit))) reason = lecturer ? "department_not_found" : "study_program_not_found"
+    else if (!knownUnits.has(normalizeLabel(row.unit)))
+      reason = lecturer ? "department_not_found" : "study_program_not_found"
     else if (seenEmails.has(email) || seenNumbers.has(row.number)) reason = "duplicate_in_file"
     else if (emails.has(email)) reason = "email_exists"
     else if (numbers.has(row.number)) reason = "number_exists"
@@ -106,7 +107,11 @@ export const COURSE_FIELDS: FieldSpec<keyof Omit<CourseImportRow, "line">>[] = [
   { key: "description", aliases: ["deskripsi", "description", "keterangan"], required: false },
   { key: "credits", aliases: ["sks", "credits", "kredit"], required: true },
   { key: "category", aliases: ["kategori", "category"], required: true },
-  { key: "delivery_type", aliases: ["jenis", "delivery_type", "delivery type", "jenis perkuliahan", "tipe"], required: true },
+  {
+    key: "delivery_type",
+    aliases: ["jenis", "delivery_type", "delivery type", "jenis perkuliahan", "tipe"],
+    required: true,
+  },
 ]
 
 export const COURSE_REASON_LABELS: Record<string, string> = {
@@ -153,7 +158,8 @@ export function previewCourseRows(rows: CourseImportRow[], existingCodes: string
     else if (!row.name) reason = "missing_name"
     else if (!/^\d{1,2}$/.test(row.credits)) reason = "invalid_credits"
     else if (!CATEGORIES.includes(row.category as CourseCategory)) reason = "invalid_category"
-    else if (!Object.values(DELIVERY_ALIASES).includes(row.delivery_type as DeliveryType)) reason = "invalid_delivery_type"
+    else if (!Object.values(DELIVERY_ALIASES).includes(row.delivery_type as DeliveryType))
+      reason = "invalid_delivery_type"
     else if (seen.has(row.code)) reason = "duplicate_in_file"
     else if (taken.has(row.code)) reason = "code_exists"
     if (row.code) seen.add(row.code)
@@ -237,7 +243,9 @@ export function previewClassRows(
   lecturers: Pick<User, "id" | "role" | "nip" | "is_active">[],
 ): Previewed<ClassImportRow>[] {
   const byCode = new Map(courses.map((course) => [course.code, course]))
-  const byNip = new Map(lecturers.filter((user) => user.role === "lecturer" && user.nip).map((user) => [user.nip, user]))
+  const byNip = new Map(
+    lecturers.filter((user) => user.role === "lecturer" && user.nip).map((user) => [user.nip, user]),
+  )
   return rows.map((raw) => {
     const row = normalizeClassRow(raw)
     const course = byCode.get(row.course_code)
@@ -252,7 +260,8 @@ export function previewClassRows(
     else if (!lecturer) reason = "lecturer_not_found"
     else if (!lecturer.is_active) reason = "lecturer_inactive"
     else if (Boolean(row.academic_year) !== Boolean(row.term)) reason = "incomplete_period"
-    else if (row.academic_year && !(/^\d{4}$/.test(row.academic_year) && year >= 2000 && year <= 2100)) reason = "invalid_year"
+    else if (row.academic_year && !(/^\d{4}$/.test(row.academic_year) && year >= 2000 && year <= 2100))
+      reason = "invalid_year"
     else if (row.term && !Object.values(TERM_ALIASES).includes(row.term as Term)) reason = "invalid_term"
     else if (row.schedule_day && !DAYS.includes(row.schedule_day)) reason = "invalid_day"
     else if ((start && !TIME_PATTERN.test(start)) || (end && !TIME_PATTERN.test(end))) reason = "invalid_time"

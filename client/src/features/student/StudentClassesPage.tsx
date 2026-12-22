@@ -3,6 +3,7 @@ import { CalendarX } from "lucide-react"
 import { useAsync } from "@/lib/useAsync"
 import { ClassStatusBadge } from "@/shared/ClassViews"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
 import { Panel, Table, Td, Th, Tr } from "@/shared/Table"
 import { formatPeriod, formatSchedule } from "@/shared/academic"
@@ -12,15 +13,19 @@ export default function StudentClassesPage() {
   const { data, error, loading, reload } = useAsync(studentApi.classes, [])
 
   return (
-    <div className="space-y-5 p-6">
-      <PageHeader title="Kelas Saya" description="Kelas yang Anda ikuti. Keanggotaan kelas dikelola oleh Admin." />
+    <Page>
+      <PageHeader title="Kelas Saya" />
       <Panel>
         {loading && !data ? (
           <LoadingRows />
         ) : error ? (
           <ErrorState error={error} onRetry={reload} />
         ) : !data?.length ? (
-          <EmptyState icon={CalendarX} title="Belum ada kelas" description="Anda belum terdaftar di kelas mana pun." />
+          <EmptyState
+            icon={CalendarX}
+            title="Belum ada kelas"
+            description="Anda belum terdaftar di kelas mana pun. Hubungi admin bila ini keliru."
+          />
         ) : (
           <Table>
             <thead>
@@ -39,7 +44,7 @@ export default function StudentClassesPage() {
                   <Td>
                     <Link
                       to={`/student/classes/${item.id}`}
-                      className="type-label-lg text-neutral-900 hover:text-primary-700 hover:underline"
+                      className="type-label text-fg hover:text-primary-700 hover:underline"
                     >
                       {item.name}
                     </Link>
@@ -59,6 +64,6 @@ export default function StudentClassesPage() {
           </Table>
         )}
       </Panel>
-    </div>
+    </Page>
   )
 }

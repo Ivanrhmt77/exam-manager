@@ -25,7 +25,9 @@ const ACTION_TONES = {
 export function PhaseBadge({ phase }: { phase: ExamPhase }) {
   return (
     <Badge tone={PHASE_TONES[phase]}>
-      {phase === "open" && <span className="mr-1.5 size-1.5 animate-pulse rounded-full bg-success-500" aria-hidden="true" />}
+      {phase === "open" && (
+        <span className="mr-1.5 size-1.5 animate-pulse rounded-full bg-success-500" aria-hidden="true" />
+      )}
       {PHASE_LABELS[phase]}
     </Badge>
   )
@@ -42,7 +44,15 @@ export function ActionBadge({ exam, action }: { exam: StudentExam; action: Stude
   return <Badge tone={ACTION_TONES[action]}>{ACTION_LABELS[action]}</Badge>
 }
 
-export default function StudentExamTable({ exams, now, showCourse = true }: { exams: StudentExam[]; now: Date; showCourse?: boolean }) {
+export default function StudentExamTable({
+  exams,
+  now,
+  showCourse = true,
+}: {
+  exams: StudentExam[]
+  now: Date
+  showCourse?: boolean
+}) {
   return (
     <Table>
       <thead>
@@ -60,11 +70,11 @@ export default function StudentExamTable({ exams, now, showCourse = true }: { ex
             <Td className="max-w-80">
               <Link
                 to={`/student/exams/${exam.id}`}
-                className="line-clamp-2 type-label-lg text-neutral-900 hover:text-primary-700 hover:underline"
+                className="line-clamp-2 type-label text-fg hover:text-primary-700 hover:underline"
               >
                 {exam.title}
               </Link>
-              <span className="block type-body-sm text-neutral-500">
+              <span className="block type-caption text-fg-muted">
                 {EXAM_TYPE_LABELS[exam.exam_type]}
                 {showCourse ? ` · ${exam.course.code} ${exam.course.name}` : ""}
               </span>

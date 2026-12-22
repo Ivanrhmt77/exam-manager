@@ -268,6 +268,8 @@ sequenceDiagram
 
 Soal bank juga dapat dibuat manual (`POST /courses/{id}/questions`, `source=manual`), diedit (`PUT /questions/{id}`, isi lengkap; opsi diganti), difilter (topik/materi/tipe/kesulitan/sumber/kata kunci, dengan paginasi), dan dihapus satu per satu atau massal (`POST /courses/{id}/questions/bulk-delete`, semua atau tidak sama sekali). Filter topik memakai topik efektif, sehingga soal pada topik yang sudah digabung ikut tampil di topik gabungan dan kembali ke topik asal setelah Pisahkan (D-40). Saat mengedit, memilih topik/materi baru mengosongkan salinan namanya (D-31). Hapus soal tidak menghapus kandidat asal (`generated_questions.question_id` → SET NULL).
 
+**Hapus massal di frontend (D-63, D-64).** Semua daftar CRUD memiliki tombol **Pilih** yang memunculkan kotak centang; Batal atau hapus yang selesai mengakhiri mode pilih. Materi, topik, dan soal memakai endpoint massal masing-masing (semua atau tidak sama sekali). Entitas lain (pengguna, departemen, program studi, mata kuliah, penugasan, kelas, peserta kelas, riwayat generasi, paket soal, ujian) dihapus satu per satu lewat endpoint `DELETE` yang sudah ada, berurutan; tiap item tetap melewati pemeriksaan akses dan aturan 409 di backend, item yang gagal dilaporkan dengan pesannya, dan item yang sudah terhapus tidak dikembalikan. Penghapusan data penting dan penghapusan ≥ 5 item meminta pengguna mengetik HAPUS.
+
 ## 12. Ringkasan status
 
 | Objek | Status | Terminal |

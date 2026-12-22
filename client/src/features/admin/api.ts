@@ -63,6 +63,13 @@ export type AdminSummary = {
   courses: number
   classes: number
   active_classes: number
+  departments: number
+  study_programs: number
+  inactive_users: number
+  password_not_changed: number
+  courses_without_lecturer: number
+  active_classes_without_students: number
+  students_without_active_class: number
 }
 
 export const adminApi = {

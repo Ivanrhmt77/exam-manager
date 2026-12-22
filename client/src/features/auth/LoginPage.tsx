@@ -11,19 +11,11 @@ import { validateLogin, type FieldErrors } from "@/features/auth/validation"
 
 type LoginLocationState = { from?: string; expired?: boolean } | null
 
-function RoleCard({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: string }) {
-  return (
-    <div className="flex gap-3 rounded-xl border border-neutral-200 bg-white p-4">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200">
-        <Icon className="size-4.5 text-primary-500" aria-hidden="true" />
-      </div>
-      <div className="flex flex-col gap-0.5">
-        <span className="type-title-sm text-neutral-900">{title}</span>
-        <span className="type-body-sm text-neutral-500">{description}</span>
-      </div>
-    </div>
-  )
-}
+const HIGHLIGHTS: { icon: LucideIcon; text: string }[] = [
+  { icon: BookOpen, text: "Soal disusun dari materi kuliah Anda sendiri." },
+  { icon: ShieldCheck, text: "Setiap soal buatan AI ditinjau dosen sebelum dipakai." },
+  { icon: ClipboardCheck, text: "Ujian online dengan penilaian otomatis." },
+]
 
 export default function LoginPage() {
   const { status, user, login } = useAuth()
@@ -59,39 +51,32 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen w-full">
-      <div className="hidden w-[44%] max-w-140 flex-col justify-between border-r border-primary-200 bg-primary-50 p-12 text-neutral-900 lg:flex">
+      <div className="hidden w-[44%] max-w-140 flex-col justify-between border-r border-primary-200 bg-primary-50 p-12 text-fg lg:flex">
         <AppLogo />
-        <div className="flex flex-col gap-8">
-          <div className="flex flex-col gap-3">
-            <h2 className="type-headline-lg">Pembuatan soal ujian berbasis materi kuliah.</h2>
-            <p className="type-body-md text-neutral-500">
-              Unggah materi, kelola topik, dan susun bank soal dengan bantuan LLM. Setiap soal hasil AI
-              ditinjau dosen sebelum masuk bank soal.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3">
-            <RoleCard icon={ShieldCheck} title="Admin" description="Kelola dosen, mahasiswa, mata kuliah, dan kelas." />
-            <RoleCard
-              icon={BookOpen}
-              title="Dosen"
-              description="Kelola materi, topik, dan bank soal dengan bantuan LLM."
-            />
-            <RoleCard icon={ClipboardCheck} title="Mahasiswa" description="Lihat profil dan kelas yang diikuti." />
-          </div>
+        <div className="space-y-8">
+          <h2 className="max-w-md type-display text-balance text-fg">Soal ujian dari materi kuliah Anda.</h2>
+          <ul className="space-y-4">
+            {HIGHLIGHTS.map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-3 type-body-lg text-fg-secondary">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface">
+                  <Icon className="size-4.5 text-primary-600" aria-hidden="true" />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="type-body-sm text-neutral-500">© 2026 ExamManager</p>
+        <p className="type-caption text-fg-muted">© 2026 ExamManager</p>
       </div>
 
-      <div className="flex w-full flex-col items-center justify-center gap-8 bg-neutral-50 px-4 py-10 text-neutral-900">
+      <div className="flex w-full animate-page-in flex-col items-center justify-center gap-8 bg-canvas px-4 py-10 text-fg">
         <div className="lg:hidden">
           <AppLogo />
         </div>
-        <div className="flex w-full max-w-100 flex-col gap-6 rounded-xl border border-neutral-200 bg-white p-8">
+        <div className="flex w-full max-w-100 flex-col gap-6 rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-1.5">
-            <h1 className="type-headline-md">Masuk ke ExamManager</h1>
-            <p className="type-body-md text-neutral-500">
-              Gunakan email dan password akun terdaftar Anda. Akun dibuat oleh Admin kampus.
-            </p>
+            <h1 className="type-page-title">Masuk</h1>
+            <p className="type-body text-fg-muted">Gunakan akun yang diberikan admin kampus.</p>
           </div>
           <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
             {error ? (
@@ -115,8 +100,8 @@ export default function LoginPage() {
               id="password"
               name="password"
               type="password"
-              label="Password"
-              placeholder="Masukkan password"
+              label="Kata sandi"
+              placeholder="Masukkan kata sandi"
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}

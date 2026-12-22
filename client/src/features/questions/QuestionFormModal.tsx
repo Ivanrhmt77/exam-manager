@@ -5,6 +5,7 @@ import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
+import { FormSection } from "@/shared/Layout"
 import SelectField from "@/shared/SelectField"
 import { materialsApi } from "@/features/materials/api"
 import { questionsApi } from "@/features/questions/api"
@@ -52,7 +53,7 @@ type QuestionFormModalProps = {
 function PreviousSource({ label }: { label: { name: string; note: string | null } | null }) {
   if (!label?.note || label.note === "tidak ada di materi") return null
   return (
-    <p className="type-body-sm text-neutral-500">
+    <p className="type-caption text-fg-muted">
       Sebelumnya: {label.name} ({label.note}). Pilih yang baru untuk menggantinya.
     </p>
   )
@@ -93,7 +94,9 @@ export default function QuestionFormModal({
     setError(null)
     try {
       const input = draftToInput(draft)
-      const saved = question ? await questionsApi.update(question.id, input) : await questionsApi.create(courseId, input)
+      const saved = question
+        ? await questionsApi.update(question.id, input)
+        : await questionsApi.create(courseId, input)
       onSaved(saved)
     } catch (err) {
       setError(getApiErrorMessage(err))
@@ -109,38 +112,40 @@ export default function QuestionFormModal({
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <SelectField
-              id="question-type"
-              label="Tipe soal"
-              required
-              options={toOptions(QUESTION_TYPE_LABELS)}
-              value={type}
-              onChange={(event) => {
-                setDraft(changeType(draft, event.target.value as QuestionType))
-                setErrors({})
-              }}
-              disabled={saving}
-            />
-            <SelectField
-              id="question-difficulty"
-              label="Tingkat kesulitan"
-              required
-              options={toOptions(DIFFICULTY_LABELS)}
-              value={draft.difficulty}
-              onChange={(event) => update({ difficulty: event.target.value as QuestionDraft["difficulty"] })}
-              disabled={saving}
-            />
-            <SelectField
-              id="question-bloom"
-              label="Level Bloom"
-              placeholder="Tidak ditentukan"
-              options={toOptions(BLOOM_LABELS)}
-              value={draft.bloom_level}
-              onChange={(event) => update({ bloom_level: event.target.value as QuestionDraft["bloom_level"] })}
-              disabled={saving}
-            />
-          </div>
+          <FormSection title="Pengaturan">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <SelectField
+                id="question-type"
+                label="Tipe soal"
+                required
+                options={toOptions(QUESTION_TYPE_LABELS)}
+                value={type}
+                onChange={(event) => {
+                  setDraft(changeType(draft, event.target.value as QuestionType))
+                  setErrors({})
+                }}
+                disabled={saving}
+              />
+              <SelectField
+                id="question-difficulty"
+                label="Tingkat kesulitan"
+                required
+                options={toOptions(DIFFICULTY_LABELS)}
+                value={draft.difficulty}
+                onChange={(event) => update({ difficulty: event.target.value as QuestionDraft["difficulty"] })}
+                disabled={saving}
+              />
+              <SelectField
+                id="question-bloom"
+                label="Level Bloom"
+                placeholder="Tidak ditentukan"
+                options={toOptions(BLOOM_LABELS)}
+                value={draft.bloom_level}
+                onChange={(event) => update({ bloom_level: event.target.value as QuestionDraft["bloom_level"] })}
+                disabled={saving}
+              />
+            </div>
+          </FormSection>
           <QuestionContentFields
             draft={draft}
             errors={errors}
@@ -150,32 +155,34 @@ export default function QuestionFormModal({
               setErrors({})
             }}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <SelectField
-                id="question-topic"
-                label="Topik"
-                placeholder="Tanpa topik"
-                options={topics}
-                value={draft.topic_id}
-                onChange={(event) => update({ topic_id: event.target.value })}
-                disabled={saving}
-              />
-              {question && !draft.topic_id && <PreviousSource label={topicLabel(question)} />}
+          <FormSection title="Asal soal" description="Opsional. Membantu menyaring soal di bank soal.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <SelectField
+                  id="question-topic"
+                  label="Topik"
+                  placeholder="Tanpa topik"
+                  options={topics}
+                  value={draft.topic_id}
+                  onChange={(event) => update({ topic_id: event.target.value })}
+                  disabled={saving}
+                />
+                {question && !draft.topic_id && <PreviousSource label={topicLabel(question)} />}
+              </div>
+              <div className="flex flex-col gap-2">
+                <SelectField
+                  id="question-material"
+                  label="Materi acuan"
+                  placeholder="Tanpa materi"
+                  options={materials}
+                  value={draft.material_id}
+                  onChange={(event) => update({ material_id: event.target.value })}
+                  disabled={saving}
+                />
+                {question && !draft.material_id && <PreviousSource label={materialLabel(question)} />}
+              </div>
             </div>
-            <div className="flex flex-col gap-2">
-              <SelectField
-                id="question-material"
-                label="Materi acuan"
-                placeholder="Tanpa materi"
-                options={materials}
-                value={draft.material_id}
-                onChange={(event) => update({ material_id: event.target.value })}
-                disabled={saving}
-              />
-              {question && !draft.material_id && <PreviousSource label={materialLabel(question)} />}
-            </div>
-          </div>
+          </FormSection>
         </ModalBody>
         <ModalFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>

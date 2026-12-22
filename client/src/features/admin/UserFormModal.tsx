@@ -35,7 +35,9 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
       !open
         ? Promise.resolve([])
         : role === "lecturer"
-          ? adminApi.departments().then((items) => items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` })))
+          ? adminApi
+              .departments()
+              .then((items) => items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` })))
           : adminApi.studyPrograms().then((items) => items.map((item) => ({ value: item.id, label: item.label }))),
     [open, role],
   )
@@ -94,7 +96,11 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
       open={open}
       onClose={() => !saving && onClose()}
       title={user ? `Ubah ${roleLabel}` : `Tambah ${roleLabel}`}
-      description={user ? undefined : `Password awal sama dengan ${idLabel}. Pengguna wajib menggantinya saat login pertama.`}
+      description={
+        user
+          ? undefined
+          : `Kata sandi awal sama dengan ${idLabel}. Pengguna wajib menggantinya saat pertama kali masuk.`
+      }
     >
       <form onSubmit={submit} noValidate>
         <ModalBody>
@@ -128,7 +134,7 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
             onChange={set("identifier")}
             error={errors.identifier}
             disabled={saving}
-            hint={user ? `Mengubah ${idLabel} tidak mengubah password.` : undefined}
+            hint={user ? `Mengubah ${idLabel} tidak mengubah kata sandi.` : undefined}
           />
           <SelectField
             id="user-unit"

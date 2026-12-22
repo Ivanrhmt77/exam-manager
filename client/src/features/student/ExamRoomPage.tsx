@@ -48,7 +48,7 @@ function AnswerField({
               key={position}
               className={cn(
                 "flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3",
-                checked ? "border-primary-500 bg-primary-50" : "border-neutral-200 hover:bg-neutral-50",
+                checked ? "border-primary-500 bg-primary-50" : "border-line hover:bg-surface-muted",
               )}
             >
               <input
@@ -59,8 +59,10 @@ function AnswerField({
                 disabled={disabled}
                 onChange={() => onChange({ selected_position: position, answer_text: null }, true)}
               />
-              <span className="type-label-lg text-neutral-500">{OPTION_LETTERS[index]}.</span>
-              <span className="type-body-md whitespace-pre-line text-neutral-900"><MathText text={option} /></span>
+              <span className="type-label text-fg-muted">{OPTION_LETTERS[index]}.</span>
+              <span className="type-body whitespace-pre-line text-fg">
+                <MathText text={option} />
+              </span>
             </label>
           )
         })}
@@ -79,7 +81,7 @@ function AnswerField({
               key={value}
               className={cn(
                 "flex flex-1 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3",
-                checked ? "border-primary-500 bg-primary-50" : "border-neutral-200 hover:bg-neutral-50",
+                checked ? "border-primary-500 bg-primary-50" : "border-line hover:bg-surface-muted",
               )}
             >
               <input
@@ -90,7 +92,7 @@ function AnswerField({
                 disabled={disabled}
                 onChange={() => onChange({ selected_position: null, answer_text: value }, true)}
               />
-              <span className="type-label-lg text-neutral-900">{label}</span>
+              <span className="type-label text-fg">{label}</span>
             </label>
           )
         })}
@@ -100,7 +102,7 @@ function AnswerField({
   return (
     <textarea
       aria-label="Jawaban"
-      className="w-full rounded-lg border border-neutral-300 px-3 py-2 type-body-md text-neutral-900 select-text focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:outline-none"
+      className="w-full rounded-lg border border-line-strong px-3 py-2 type-body text-fg select-text focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:outline-none"
       rows={short ? 2 : 10}
       maxLength={short ? 500 : 10000}
       spellCheck={false}
@@ -116,8 +118,8 @@ function AnswerField({
 function Gate({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/95 p-6">
-      <div className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-center">
-        <h2 className="type-title-lg text-neutral-900">{title}</h2>
+      <div className="w-full max-w-md space-y-4 rounded-xl bg-surface p-6 text-center">
+        <h2 className="type-section-title text-fg">{title}</h2>
         {children}
       </div>
     </div>
@@ -182,17 +184,22 @@ export default function ExamRoomPage() {
   }, [send])
 
   const change = (question: AttemptQuestion, input: AnswerInput, immediate: boolean) => {
-    setAttempt((current) =>
-      current && {
-        ...current,
-        questions: current.questions.map((item) => (item.id === question.id ? { ...item, ...input } : item)),
-      },
+    setAttempt(
+      (current) =>
+        current && {
+          ...current,
+          questions: current.questions.map((item) => (item.id === question.id ? { ...item, ...input } : item)),
+        },
     )
     pending.current.set(question.id, input)
     setSaves((current) => ({ ...current, [question.id]: "saving" }))
     window.clearTimeout(timers.current.get(question.id))
     if (immediate) void send(question.id)
-    else timers.current.set(question.id, window.setTimeout(() => void send(question.id), TEXT_DELAY_MS))
+    else
+      timers.current.set(
+        question.id,
+        window.setTimeout(() => void send(question.id), TEXT_DELAY_MS),
+      )
   }
 
   const leave = useCallback(async () => {
@@ -223,7 +230,7 @@ export default function ExamRoomPage() {
     if (error && !loading)
       return (
         <Gate title="Ruang ujian tidak tersedia">
-          <p className="type-body-md text-neutral-600">{getApiErrorMessage(error)}</p>
+          <p className="type-body text-fg-secondary">{getApiErrorMessage(error)}</p>
           <Link to={`/student/exams/${examId}`} className={buttonVariants({ variant: "outline" })}>
             Kembali ke detail ujian
           </Link>
@@ -231,7 +238,7 @@ export default function ExamRoomPage() {
       )
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-neutral-400" aria-label="Memuat ujian" />
+        <Loader2 className="size-6 animate-spin text-fg-subtle" aria-label="Memuat ujian" />
       </div>
     )
   }
@@ -250,16 +257,16 @@ export default function ExamRoomPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 select-none print:hidden">
-      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white">
+    <div className="min-h-screen bg-surface-muted select-none print:hidden">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-6 py-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate type-title-md text-neutral-900">{attempt.exam_title}</p>
-            <p className="truncate type-body-sm text-neutral-500">
+            <p className="truncate type-item-title text-fg">{attempt.exam_title}</p>
+            <p className="truncate type-caption text-fg-muted">
               {attempt.course_name} · {user.name}
             </p>
           </div>
-          <span className="type-body-sm text-neutral-500" aria-live="polite">
+          <span className="type-caption text-fg-muted" aria-live="polite">
             {failed ? (
               <span className="text-danger-600">Gagal menyimpan, mencoba lagi saat jawaban diubah</span>
             ) : unsaved ? (
@@ -273,8 +280,10 @@ export default function ExamRoomPage() {
           </span>
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 type-label-lg tabular-nums",
-              remaining !== null && remaining < 5 * 60_000 ? "bg-danger-50 text-danger-700" : "bg-neutral-100 text-neutral-900",
+              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 type-label tabular-nums",
+              remaining !== null && remaining < 5 * 60_000
+                ? "bg-danger-50 text-danger-700"
+                : "bg-surface-hover text-fg",
             )}
             aria-label="Sisa waktu"
           >
@@ -289,14 +298,20 @@ export default function ExamRoomPage() {
       </header>
       {!guard.locked && (
         <main className="mx-auto grid max-w-6xl gap-5 px-6 py-6 lg:grid-cols-[1fr_16rem]">
-          <section className="space-y-5 rounded-xl border border-neutral-200 bg-white p-6">
-            <div className="flex flex-wrap items-center gap-2 type-body-sm text-neutral-500">
-              <span className="type-title-md text-neutral-900">Soal {question.position}</span>
+          <section className="space-y-5 rounded-xl border border-line bg-surface p-6">
+            <div className="flex flex-wrap items-center gap-2 type-caption text-fg-muted">
+              <span className="type-item-title text-fg">Soal {question.position}</span>
               <span>· {QUESTION_TYPE_LABELS[question.question_type]}</span>
               <span>· Bobot {formatPoints(question.points)}</span>
             </div>
-            <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={question.question_text} /></p>
-            <AnswerField question={question} disabled={finished} onChange={(input, immediate) => change(question, input, immediate)} />
+            <p className="type-body-lg whitespace-pre-line text-fg">
+              <MathText text={question.question_text} />
+            </p>
+            <AnswerField
+              question={question}
+              disabled={finished}
+              onChange={(input, immediate) => change(question, input, immediate)}
+            />
             <div className="flex justify-between">
               <Button variant="outline" onClick={() => setIndex(index - 1)} disabled={index === 0}>
                 <ChevronLeft aria-hidden="true" />
@@ -312,8 +327,8 @@ export default function ExamRoomPage() {
               </Button>
             </div>
           </section>
-          <aside className="space-y-3 self-start rounded-xl border border-neutral-200 bg-white p-4">
-            <p className="type-label-lg text-neutral-900">
+          <aside className="space-y-3 self-start rounded-xl border border-line bg-surface p-4">
+            <p className="type-label text-fg">
               Terjawab {answered} dari {attempt.questions.length}
             </p>
             <div className="grid grid-cols-5 gap-2">
@@ -325,11 +340,11 @@ export default function ExamRoomPage() {
                   aria-label={`Soal ${item.position}${isAnswered(item) ? ", terjawab" : ""}`}
                   aria-current={itemIndex === index}
                   className={cn(
-                    "h-9 rounded-md border type-label-md tabular-nums",
+                    "h-9 rounded-md border type-label-sm tabular-nums",
                     itemIndex === index && "ring-2 ring-primary-500",
                     isAnswered(item)
                       ? "border-primary-600 bg-primary-600 text-white"
-                      : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50",
+                      : "border-line-strong bg-surface text-fg-secondary hover:bg-surface-muted",
                   )}
                 >
                   {item.position}
@@ -337,12 +352,12 @@ export default function ExamRoomPage() {
               ))}
             </div>
             {attempt.nature === "open" && (
-              <p className="type-body-sm text-neutral-500">
+              <p className="type-caption text-fg-muted">
                 Ujian terbuka: Anda boleh membuka materi di tab atau aplikasi lain.
               </p>
             )}
             {attempt.nature === "closed" && violations > 0 && (
-              <p className="flex items-start gap-1.5 type-body-sm text-warning-700">
+              <p className="flex items-start gap-1.5 type-caption text-warning-700">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 Tercatat {violations} kali keluar dari layar ujian.
               </p>
@@ -352,7 +367,7 @@ export default function ExamRoomPage() {
       )}
       {!guard.supported ? (
         <Gate title="Layar penuh tidak didukung">
-          <p className="type-body-md text-neutral-600">
+          <p className="type-body text-fg-secondary">
             Browser ini tidak mendukung mode layar penuh. Kerjakan ujian dari komputer atau laptop dengan Chrome, Edge,
             atau Firefox.
           </p>
@@ -361,12 +376,12 @@ export default function ExamRoomPage() {
         guard.locked &&
         !finished && (
           <Gate title={guard.entered ? "Kembali ke layar ujian" : "Masuk layar penuh"}>
-            <p className="type-body-md text-neutral-600">
+            <p className="type-body text-fg-secondary">
               {guard.entered
-                ? "Anda keluar dari layar penuh atau berpindah ke jendela lain. Soal disembunyikan dan kejadian ini dicatat untuk dosen. Waktu tetap berjalan."
-                : "Ujian dikerjakan dalam layar penuh. Tekan tombol di bawah untuk melanjutkan. Keluar dari layar penuh, berpindah tab, atau membuka aplikasi lain akan menyembunyikan soal dan dicatat untuk dosen."}
+                ? "Anda keluar dari layar penuh atau berpindah jendela. Kejadian ini dicatat untuk dosen dan waktu tetap berjalan."
+                : "Ujian dikerjakan dalam layar penuh. Keluar dari layar penuh, berpindah tab, atau membuka aplikasi lain akan menyembunyikan soal dan dicatat untuk dosen."}
             </p>
-            <p className="type-label-lg text-neutral-900 tabular-nums">Sisa waktu {formatRemaining(remaining ?? 0)}</p>
+            <p className="type-label text-fg tabular-nums">Sisa waktu {formatRemaining(remaining ?? 0)}</p>
             {enterError && <Alert variant="error">{enterError}</Alert>}
             <Button onClick={enter} className="w-full">
               <Maximize aria-hidden="true" />
@@ -377,7 +392,7 @@ export default function ExamRoomPage() {
       )}
       <ConfirmDialog
         open={confirming}
-        title="Kumpulkan jawaban"
+        title="Kumpulkan jawaban?"
         tone="primary"
         description={
           answered < attempt.questions.length

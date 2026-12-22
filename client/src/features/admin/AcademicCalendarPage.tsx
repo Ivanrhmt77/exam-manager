@@ -7,6 +7,7 @@ import { useAsync } from "@/lib/useAsync"
 import { cn } from "@/lib/utils"
 import Badge from "@/shared/Badge"
 import { ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
 import SelectField from "@/shared/SelectField"
 import { useToast } from "@/shared/Toast"
@@ -101,7 +102,10 @@ export default function AcademicCalendarPage() {
   const yearOptions =
     thisYear === null
       ? []
-      : [thisYear - 1, thisYear, thisYear + 1].map((value) => ({ value: String(value), label: formatAcademicYear(value) }))
+      : [thisYear - 1, thisYear, thisYear + 1].map((value) => ({
+          value: String(value),
+          label: formatAcademicYear(value),
+        }))
 
   const startEdit = (term: Term, value: string) => {
     setEditingTerm(term)
@@ -122,7 +126,9 @@ export default function AcademicCalendarPage() {
       const result = await adminApi.saveAcademicCalendar(shown.academic_year, starts)
       setCalendar(result)
       setEditingTerm(null)
-      toast(`${TERM_LABELS[editingTerm]} ${formatAcademicYear(result.academic_year)} mulai ${formatDate(starts[editingTerm])}.`)
+      toast(
+        `${TERM_LABELS[editingTerm]} ${formatAcademicYear(result.academic_year)} mulai ${formatDate(starts[editingTerm])}.`,
+      )
       window.dispatchEvent(new Event(PERIOD_CHANGED_EVENT))
     } catch (err) {
       setSaveError(getApiErrorMessage(err))
@@ -132,11 +138,8 @@ export default function AcademicCalendarPage() {
   }
 
   return (
-    <div className="space-y-5 p-6">
-      <PageHeader
-        title="Kalender Akademik"
-        description="Semester berganti otomatis pada tanggal mulainya. Ubah tanggal mulai bila kalender kampus berbeda."
-      />
+    <Page>
+      <PageHeader title="Kalender Akademik" description="Semester berganti otomatis pada tanggal mulainya." />
       <Panel>
         <PanelToolbar>
           <div className="w-48">
@@ -179,10 +182,15 @@ export default function AcademicCalendarPage() {
                         <Td>
                           <span className="flex h-9 items-center gap-2">
                             <span
-                              className={cn("size-2 rounded-full", period.current ? "bg-success-500" : done ? "bg-neutral-200" : "bg-neutral-400")}
+                              className={cn(
+                                "size-2 rounded-full",
+                                period.current ? "bg-success-500" : done ? "bg-neutral-200" : "bg-neutral-400",
+                              )}
                               aria-hidden="true"
                             />
-                            <span className={cn("font-medium", done ? "text-neutral-400" : "text-neutral-900")}>{TERM_LABELS[period.term]}</span>
+                            <span className={cn("font-medium", done ? "text-fg-subtle" : "text-fg")}>
+                              {TERM_LABELS[period.term]}
+                            </span>
                           </span>
                         </Td>
                         <Td>
@@ -203,7 +211,9 @@ export default function AcademicCalendarPage() {
                                 disabled={saving}
                               />
                             ) : (
-                              <span className={cn("w-44 px-2.5", done ? "text-neutral-400" : "text-neutral-900")}>{formatDate(period.start_date)}</span>
+                              <span className={cn("w-44 px-2.5", done ? "text-fg-subtle" : "text-fg")}>
+                                {formatDate(period.start_date)}
+                              </span>
                             )}
                             <span className="flex w-[4.25rem] items-center gap-1">
                               {editing ? (
@@ -214,9 +224,19 @@ export default function AcademicCalendarPage() {
                                     disabled={saving || Boolean(editError) || draft === saved?.[period.term]}
                                     aria-label="Simpan tanggal"
                                   >
-                                    {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
+                                    {saving ? (
+                                      <Loader2 className="animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Check aria-hidden="true" />
+                                    )}
                                   </Button>
-                                  <Button variant="ghost" size="icon-sm" onClick={cancelEdit} disabled={saving} aria-label="Batal">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    onClick={cancelEdit}
+                                    disabled={saving}
+                                    aria-label="Batal"
+                                  >
                                     <X aria-hidden="true" />
                                   </Button>
                                 </>
@@ -238,7 +258,7 @@ export default function AcademicCalendarPage() {
                           </div>
                         </Td>
                         <Td>
-                          <span className={cn("flex h-9 items-center", done ? "text-neutral-400" : "text-neutral-600")}>
+                          <span className={cn("flex h-9 items-center", done ? "text-fg-subtle" : "text-fg-secondary")}>
                             {end ? formatDate(dayBefore(end)) : "–"}
                           </span>
                         </Td>
@@ -253,7 +273,7 @@ export default function AcademicCalendarPage() {
                 </tbody>
               </Table>
               {editingTerm && editingIndex >= 0 ? (
-                <div className="flex min-h-11 flex-col justify-center gap-1 px-4 py-3 type-body-sm">
+                <div className="flex min-h-11 flex-col justify-center gap-1 px-4 py-3 type-caption">
                   {draft !== shown.periods[editingIndex].default_start_date && (
                     <button
                       type="button"
@@ -261,7 +281,8 @@ export default function AcademicCalendarPage() {
                       onClick={() => setDraft(shown.periods[editingIndex].default_start_date)}
                       disabled={saving}
                     >
-                      Kembalikan {TERM_LABELS[editingTerm]} ke {formatDate(shown.periods[editingIndex].default_start_date)}
+                      Kembalikan {TERM_LABELS[editingTerm]} ke{" "}
+                      {formatDate(shown.periods[editingIndex].default_start_date)}
                     </button>
                   )}
                   {editError && <p className="text-danger-600">{editError}</p>}
@@ -273,19 +294,16 @@ export default function AcademicCalendarPage() {
                     </p>
                   )}
                   {saveError && <p className="text-danger-600">{saveError}</p>}
-                  {draft === shown.periods[editingIndex].default_start_date && !editError && newTerm === nowTerm && !saveError && (
-                    <p className="text-neutral-500">Tekan Enter atau tombol centang untuk menyimpan, Escape untuk batal.</p>
-                  )}
                 </div>
               ) : (
-                <p className="flex min-h-11 items-center px-4 py-3 type-body-sm text-neutral-500">
-                  Tanggal selesai mengikuti: sehari sebelum semester berikutnya mulai.
+                <p className="flex min-h-11 items-center px-4 py-3 type-caption text-fg-muted">
+                  Tanggal selesai adalah sehari sebelum semester berikutnya dimulai.
                 </p>
               )}
             </>
           )
         )}
       </Panel>
-    </div>
+    </Page>
   )
 }

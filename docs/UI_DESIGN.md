@@ -76,7 +76,7 @@ Struktur navigasi prototype dipertahankan agar desain Figma tetap rujukan, tetap
 
 | Grup | Item | Route | MVP |
 |---|---|---|---|
-| Utama | Dashboard (+ panel ujian berlangsung dan terjadwal, D-49) | `/` | ✔ |
+| Utama | Beranda (+ panel Ujian mendatang, D-49) | `/` | ✔ |
 | | Mata Kuliah Saya | `/courses` | ✔ |
 | | Kelas Saya / Detail Kelas (+ panel Ujian kelas, D-49) | `/classes`, `/classes/:id` | ✔ |
 | Hasil Ujian | Penilaian | `/grading` | ✘ ditunda |
@@ -88,7 +88,7 @@ Grup "Hasil Ujian" **disembunyikan** pada MVP.
 
 ### 5.3 Detail Mata Kuliah (`/courses/:id`)
 
-Sidebar berubah menjadi konteks satu mata kuliah.
+Sidebar berubah menjadi konteks satu mata kuliah: tautan **Semua mata kuliah** (kembali), lalu grup tanpa judul (Ringkasan), **Bahan ajar** (Materi, Topik), **Soal** (Generasi Soal, Bank Soal, Paket Soal), dan Ujian (D-63). Tanpa kartu konteks mata kuliah; kode, nama, dan pengampu hanya ditampilkan di Ringkasan (D-64).
 
 | Label | Route relatif | MVP |
 |---|---|---|
@@ -106,7 +106,7 @@ Sidebar berubah menjadi konteks satu mata kuliah.
 
 | Item | Route | MVP |
 |---|---|---|
-| Dashboard | `/student` | ✔ (ujian berlangsung dan akan datang, M9) |
+| Beranda | `/student` | ✔ (statistik, ujian berlangsung dan mendatang, nilai terbaru; M9, D-64) |
 | Kelas Saya, Detail Kelas | `/student/classes`, `/student/classes/:id` | ✔ M9 (D-51) |
 | Ujian, Detail Ujian, Hasil | `/student/exams`, `/student/exams/:examId`, `/student/exams/:examId/result` | ✔ M9 |
 | Ruang ujian (tanpa sidebar/topbar) | `/student/exams/:examId/attempt` | ✔ M9 (D-50) |
@@ -114,7 +114,7 @@ Sidebar berubah menjadi konteks satu mata kuliah.
 
 ### 5.5 Navigasi Admin (`/admin`)
 
-Dashboard `/admin`, Dosen `/admin/lecturers`, Mahasiswa `/admin/students`, Mata Kuliah `/admin/courses`, Kelas `/admin/classes`, Detail Kelas `/admin/classes/:id`, Kalender Akademik `/admin/academic-calendar` (D-42), Profil `/admin/profile` — **semuanya MVP**.
+Beranda `/admin`; grup **Pengguna**: Dosen `/admin/lecturers`, Mahasiswa `/admin/students`; grup **Akademik**: Program Studi `/admin/study-programs`, Mata Kuliah `/admin/courses`, Penugasan Dosen `/admin/assignments`, Kelas `/admin/classes` (+ detail `/admin/classes/:id`), Kalender Akademik `/admin/academic-calendar` (D-42); grup **Akun**: Profil `/admin/profile` — **semuanya MVP** (pengelompokan D-63).
 
 ### 5.6 Pemetaan prototype → scope
 
@@ -137,63 +137,40 @@ Dashboard `/admin`, Dosen `/admin/lecturers`, Mahasiswa `/admin/students`, Mata 
 
 ### 6.1 Shell aplikasi
 
-Pola shell desktop:
+Satu `RoleShell` (`client/src/shared/RoleShell.tsx`) dipakai ketiga role; menu per role di `shared/navigation.ts` (§5).
 
-- Sidebar kiri selebar `w-56` atau sekitar 224 px.
-- Header atas setinggi `h-16` atau 64 px.
-- Konten utama memiliki scroll sendiri.
-- Latar aplikasi menggunakan `#F8FAFC`.
-- Sidebar, header, panel, dan tabel menggunakan permukaan putih.
-- Border utama menggunakan `#E2E8F0`.
+- Latar `bg-canvas`; sidebar, topbar, panel, dan tabel `bg-surface` dengan garis `border-line`.
+- Sidebar tampil mulai `lg`; di bawahnya menjadi drawer `w-72` (tombol menu di topbar, tutup dengan Esc/klik latar, animasi `animate-drawer-in` + latar `animate-fade-in`).
+- Item menu aktif: latar `primary-50`, teks tebal, dan bilah kiri biru; grup menu berjudul `type-overline`.
+- Topbar: chip periode berjalan (D-42) dan tautan profil. Identitas pengguna dan tombol **Keluar** di bawah sidebar; Keluar meminta konfirmasi "Keluar dari akun?" (D-64).
+- Login dan `/change-password` berdiri sendiri tanpa shell. Setelah token kedaluwarsa, login menampilkan "Sesi Anda berakhir. Silakan masuk kembali." dan mengembalikan pengguna ke halaman terakhir.
 
-Bagian umum:
+### 6.2 Pola halaman (D-63)
 
-- Logo dengan ikon `GraduationCap`.
-- Navigasi dengan ikon Lucide.
-- Search di header.
-- Tombol notifikasi.
-- Menu profil.
-- Identitas pengguna di bawah sidebar.
+Setiap halaman dibungkus `Page` (`shared/Layout.tsx`: lebar `max-w-7xl`, atau `narrow` = `max-w-3xl` untuk profil/form; padding responsif; jarak antarbagian 24 px; animasi masuk `animate-page-in`). Urutan isi:
 
-`RoleShell` dipakai oleh Mahasiswa dan Admin serta memiliki sidebar drawer untuk layar kecil. Shell Dosen dan `CourseLayout` masih merupakan implementasi tersendiri dan belum sepenuhnya memiliki pola responsif yang sama.
+1. `PageHeader`: **breadcrumb** (halaman detail; menggantikan tautan "Kembali"), judul `type-page-title`, baris **meta** (badge status + keterangan singkat), deskripsi satu kalimat bila perlu, dan aksi di kanan.
+2. Kartu statistik (opsional, dapat diklik bila ada halaman tujuannya).
+3. Konten dalam `Section` (panel berjudul `type-section-title` dengan deskripsi dan aksi di kepalanya) atau `Panel` tabel.
+4. State loading/empty/error di dalam panel yang sama.
 
-**Implementasi target (M1):** satu `RoleShell` (`client/src/shared/RoleShell.tsx`) dipakai ketiga role; menu per role diatur di `shared/navigation.ts` dan hanya memuat item MVP (§5). Sidebar `w-56` tampil mulai `lg`; di bawahnya sidebar menjadi drawer (tombol menu di header, tutup dengan Esc/klik latar). Header berisi tautan profil (nama, peran, avatar inisial); search dan notifikasi tidak ditampilkan (§5.6). Identitas pengguna dan tombol **Keluar** ada di bawah sidebar. `CourseLayout` (sidebar konteks mata kuliah) dibuat saat halaman mata kuliah dikerjakan.
+Tata letak stabil (D-64): header beserta tombolnya, bilah atas daftar, dan kerangka panel tetap ditampilkan saat loading, kosong, galat, maupun mode pilih; hanya isi panel yang berganti. Nilai yang belum dimuat ditampilkan "–" dan daftar memakai baris skeleton setinggi baris aslinya. Bilah yang muncul karena aksi pengguna (mis. "belum disimpan") melayang di atas konten, tidak mendorongnya.
 
-**Login (M1):** diportasi dari halaman login lama; teks panel kiri disesuaikan dengan scope MVP (tanpa ujian online/paket ujian/penilaian); "Ingat saya" dan "Lupa password?" dihapus karena tidak ada di scope. Setelah token kedaluwarsa, halaman login menampilkan "Sesi Anda berakhir. Silakan masuk kembali." dan setelah masuk pengguna dikembalikan ke halaman terakhir. Halaman `/change-password` berdiri sendiri (tanpa shell); profil tiap role memuat data akun (baca saja) dan form ganti password yang sama.
-
-### 6.2 Pola halaman
-
-Komposisi halaman yang diutamakan:
-
-1. Page header: judul, deskripsi singkat, dan aksi utama.
-2. Opsional: kartu statistik.
-3. Filter/search/tabs.
-4. Konten utama dalam panel, tabel, atau daftar kartu.
-5. Empty/loading/error state bila relevan.
-
-Padding halaman umumnya `p-6` (24 px), gap antarseksi sekitar 16–20 px, dan padding kartu `p-5` (20 px).
+Hierarki aksi di header: satu tombol primer (aksi utama halaman), maksimal dua tombol outline, sisanya di menu **Lainnya** (`ActionMenu`). Aksi hapus selalu di menu, dipisah garis, berwarna merah.
 
 ### 6.3 Tabel
 
-Pola tabel:
-
-- Container putih, `rounded-xl`, border slate 200, `overflow-hidden`.
-- Header tabel memakai `#F8FAFC`.
-- Header kolom berukuran 12 px dengan warna `#64748B`.
-- Row dipisahkan border ringan dan memiliki hover halus.
-- Area tabel boleh scroll horizontal pada viewport sempit.
-- Aksi row menggunakan ikon dengan label aksesibel atau tautan teks singkat.
+- Container `Panel` (`rounded-xl`, `border-line`, `overflow-x-auto`); header kolom `type-label-sm` di latar `surface-muted`; baris bergaris `line-subtle` dengan hover halus.
+- Kolom pertama berisi nama/judul utama (`type-label`, tautan ke detail) dan baris kedua `type-caption` untuk keterangan; kolom lain sesedikit mungkin.
+- **Pilih massal (D-63, D-64):** bilah atas daftar (`PanelToolbar`) selalu ada dan memuat tombol outline **Pilih** di kanan (`SelectionControls`; nonaktif bila tidak ada item yang dapat dipilih). Dalam mode pilih, kolom kotak centang muncul (`SelectAllCell`/`SelectCell`, kotak header mendukung status sebagian) dan tombol berganti di tempat menjadi "n dipilih", tombol merah **Hapus** (nonaktif selama belum ada pilihan), dan **Batal**; tombol lain di bilah yang sama disembunyikan selama mode pilih. Baris terpilih berlatar `primary-50`; item yang tidak boleh dihapus (sedang diproses, ujian sudah dikerjakan) tidak dapat dipilih.
+- **Aksi baris:** `RowActions` = tombol ghost **Ubah** (bila ada) + menu ⋯ berisi aksi lain; aksi hapus di bagian bawah menu, merah.
 
 ### 6.4 Form
 
-Pola form:
-
-- Label berada di atas input.
-- Required state diberi `*` merah.
-- Hint dan error berada di bawah field.
-- Error tidak hanya bergantung pada warna; sertakan pesan dan bila sesuai ikon.
-- Focus ring biru harus terlihat.
-- Modal/Drawer dipakai agar pengguna tetap berada dalam konteks daftar saat create/edit sederhana.
+- Label `type-label text-fg` di atas input (tinggi 44 px); wajib bertanda `*` merah; hint `type-caption` dan error (ikon + teks merah) di bawah field.
+- Form panjang dibagi `FormSection` (judul `type-item-title` + deskripsi singkat, garis pemisah antarbagian), misalnya ganti kata sandi: **Kata sandi saat ini** → **Kata sandi baru**; soal: Pengaturan → Soal → Jawaban → Pembahasan → Asal soal; ujian: Soal → Informasi ujian → Kelas peserta → Jadwal → Setelah ujian.
+- Isian kata sandi memiliki tombol tampilkan/sembunyikan.
+- Modal dipakai untuk create/edit sederhana agar pengguna tetap dalam konteks daftar; header dan footer modal tetap terlihat, isinya menggulir.
 
 ## 7. Design Foundations
 
@@ -203,38 +180,25 @@ Font utama: **Inter**, diimpor melalui Google Fonts dengan bobot 300, 400, 500, 
 
 Fallback: `sans-serif`.
 
-### 7.2 Warna inti
+### 7.2 Warna dan token semantik
 
-| Peran | Nilai utama | Penggunaan |
-|---|---:|---|
-| Primary blue | `#3B82F6` | Brand, ikon, indikator, navigasi aktif |
-| Primary action | `#2563EB` | Tombol utama dan link dengan kontras lebih kuat |
-| Page background | `#F8FAFC` | Latar halaman |
-| Surface | `#FFFFFF` | Card, tabel, header, sidebar |
-| Main text | `#0F172A` | Judul, isi penting, angka |
-| Secondary text | `#64748B` | Deskripsi dan metadata |
-| Tertiary text | `#94A3B8` | Placeholder dan ikon nonkritis |
-| Border | `#E2E8F0` | Divider, input, panel |
+Palet dasar (`neutral`, `primary`, `success`, `warning`, `danger`, `info`, skala 50–900) ada di `@theme` `client/src/styles/globals.css`. Komponen memakai **token semantik**, bukan angka palet abu-abu (D-63):
 
-Warna semantik:
+| Token (kelas Tailwind) | Nilai | Penggunaan |
+|---|---|---|
+| `text-fg` | neutral-900 | Judul, isi utama, angka |
+| `text-fg-secondary` | neutral-700 | Isi pendamping, label opsi |
+| `text-fg-muted` | neutral-500 | Deskripsi, metadata, header kolom |
+| `text-fg-subtle` | neutral-400 | Placeholder, "–", ikon nonkritis |
+| `bg-canvas` | neutral-50 | Latar aplikasi |
+| `bg-surface` | putih | Panel, tabel, modal, sidebar |
+| `bg-surface-muted` | neutral-50 | Header tabel, blok sekunder |
+| `bg-surface-hover` | neutral-100 | Hover baris/menu, badge netral |
+| `border-line` / `line-subtle` / `line-strong` | neutral-200 / 100 / 300 | Garis panel / pemisah baris / input |
 
-| Makna | Tint | Teks/ikon |
-|---|---:|---:|
-| Info | `#ECFEFF` | `#0E7490` |
-| Success | `#ECFDF5` | `#047857` / `#059669` |
-| Warning | `#FFFBEB` | `#B45309` / `#D97706` |
-| Danger | `#FEF2F2` | `#B91C1C` / `#DC2626` |
-| Purple/AI | `#F5F3FF` | `#6D28D9` / `#7C3AED` |
+Variabel shadcn (`--primary`, `--border`, `--ring`, dst.) dipetakan ke token di atas sehingga primitif `components/ui` ikut konsisten.
 
-Prinsip warna:
-
-- Biru dipakai untuk aksi dan navigasi aktif, bukan untuk semua elemen penting.
-- Pesan informasi menggunakan cyan agar tidak terlihat seperti tombol/link.
-- Success menandakan tersimpan, lulus, atau selesai.
-- Warning menandakan perlu perhatian atau menunggu tindakan.
-- Danger menandakan error, penghapusan, gagal, atau tidak lulus.
-- Jangan menyampaikan status hanya melalui warna; gunakan label atau ikon.
-- Target kontras teks minimum adalah WCAG AA 4.5:1.
+Warna status: **primary** (aksi, navigasi aktif, terpilih), **success** (siap, diterima, aktif), **warning** (perlu perhatian, menunggu tindakan), **danger** (gagal, hapus, tidak dapat dibatalkan), **info** (keterangan netral), **violet** (keluaran AI dan tipe esai). Status tidak pernah hanya disampaikan dengan warna; selalu ada label atau ikon. Kontras teks minimal WCAG AA 4.5:1.
 
 ### 7.3 Warna tipe soal
 
@@ -251,28 +215,24 @@ Pemetaan ini resmi sejak M6 (`QUESTION_TYPE_TONES` di `features/questions/questi
 
 ### 7.4 Tipografi semantik
 
-Kelas berada di `src/styles/theme.css`. Kelas `type-*` hanya mengatur ukuran, weight, line-height, letter-spacing, dan tabular number bila relevan. Warna harus ditentukan terpisah.
+Kelas `type-*` (`@utility` di `globals.css`) mengatur ukuran, ketebalan, dan tinggi baris; warna ditentukan terpisah dengan token §7.2. Nama kelas berdasarkan **peran**, bukan ukuran (D-63, menggantikan `type-headline-*`/`type-title-*`/`type-body-md` dst.).
 
-| Kelas | Ukuran / weight / line-height | Penggunaan |
+| Kelas | Ukuran / weight | Peran |
 |---|---|---|
-| `.type-display-lg` | 44 / 700 / 1.1 | Nilai akhir utama |
-| `.type-display-md` | 28 / 700 / 1.15 | Nilai kartu statistik |
-| `.type-display-sm` | 24 / 700 / 1.2 | Metrik kecil |
-| `.type-headline-lg` | 26 / 600 / 1.25 | Hero/login headline |
-| `.type-headline-md` | 22 / 600 / 1.3 | Judul halaman, satu per halaman |
-| `.type-headline-sm` | 17 / 600 / 1.35 | Judul bagian |
-| `.type-title-lg` | 15 / 600 / 1.4 | Judul card, modal, panel |
-| `.type-title-md` | 14 / 600 / 1.4 | Subjudul dalam card |
-| `.type-title-sm` | 12 / 600 / 1.4 | Label grup padat |
-| `.type-body-lg` | 16 / 500 / 1.6 | Teks soal/bacaan utama |
-| `.type-body-md` | 14 / 400 / 1.5 | Isi, tabel, deskripsi |
-| `.type-body-sm` | 12 / 400 / 1.4 | Metadata dan helper text |
-| `.type-label-lg` | 14 / 500 / 1.4 | Tombol besar/nama item |
-| `.type-label-md` | 12 / 500 / 1.4 | Label field/header/badge |
-| `.type-label-sm` | 11 / 600 / 1.3 | Kategori uppercase |
-| `.type-code` | 12 / monospace / 1.4 | Kode dan ID teknis |
+| `type-display` | 40 / 700 | Judul login |
+| `type-page-title` | 24 / 700 | Judul halaman (satu per halaman) |
+| `type-section-title` | 17 / 600 | Judul panel/bagian dan judul modal |
+| `type-item-title` | 15 / 600 | Judul kartu, judul bagian form, nomor soal |
+| `type-stat` | 28 / 700 | Angka statistik, nilai akhir |
+| `type-body-lg` | 16 / 400 | Teks soal |
+| `type-body` | 14 / 400 | Isi umum, sel tabel |
+| `type-label` | 14 / 500 | Label field, nama item, teks tombol |
+| `type-label-sm` | 12 / 500 | Badge, header kolom |
+| `type-caption` | 13 / 400 | Deskripsi, hint, metadata |
+| `type-overline` | 11 / 600 uppercase | Judul grup menu |
+| `type-code` | 12 / mono | Kode, nama kolom impor |
 
-Angka penting memakai `tabular-nums` agar kolom dan skor sejajar.
+Angka penting memakai `tabular-nums`.
 
 ### 7.5 Spacing dan radius
 
@@ -293,7 +253,11 @@ Radius:
 - 16 px — dialog utama bila butuh penekanan.
 - Full — badge, avatar, dot.
 
-### 7.6 Shadow
+### 7.6 Gerak (motion)
+
+Token di `globals.css`: `--ease-out-soft`, durasi `fast` 120 ms, `base` 200 ms, `slow` 280 ms. Animasi yang dipakai: `animate-page-in` (halaman masuk: naik 4 px + fade), `animate-rise-in` (toast), `animate-drawer-in` (drawer sidebar), `animate-fade-in` (latar drawer); modal dan menu memakai transisi skala + opasitas 150 ms; tombol, baris, dan tautan memakai transisi warna. Semua animasi dimatikan bila pengguna memilih `prefers-reduced-motion`. Tidak ada animasi dekoratif yang berulang selain indikator proses (spinner, titik berdenyut "Berlangsung").
+
+### 7.7 Shadow
 
 Shadow dipakai secara hemat:
 
@@ -301,7 +265,7 @@ Shadow dipakai secara hemat:
 - Shadow dipakai untuk elevasi sementara: dropdown, modal, toast, drawer.
 - Hover card interaktif boleh memakai `shadow-sm`.
 
-### 7.7 Ikon
+### 7.8 Ikon
 
 Gunakan **Lucide React**, bukan emoji.
 
@@ -316,79 +280,23 @@ Icon-only button wajib memiliki `aria-label` atau label aksesibel.
 
 ## 8. Komponen Reusable
 
-> Path `shared/ui.tsx` dan `shared/kit.tsx` di bagian ini merujuk **prototype**; komponen yang diperlukan diportasi ke `client/src/components/ui` dan `client/src/shared` (§15).
+Primitif shadcn/base-ui ada di `client/src/components/ui` (`Button`, `Input`, `Label`, `Checkbox`). Komponen ExamManager di `client/src/shared`:
 
-Ada dua lapisan komponen shared.
+| Komponen | Fungsi |
+|---|---|
+| `Layout.tsx`: `Page`, `Section`, `FormSection`, `DetailList` | Kerangka halaman, panel berjudul, bagian form, daftar label–nilai (2–4 kolom) |
+| `PageHeader.tsx` (+ `Breadcrumbs`) | Header halaman §6.2 |
+| `Table.tsx`: `Panel`, `PanelToolbar`, `Table`, `Th`, `Td`, `Tr` (`selected`) | Tabel §6.3 |
+| `selection.tsx`: `useSelection`, `SelectCheckbox`, `SelectAllCell`, `SelectCell`, `SelectionControls`, `BulkDeleteDialog`, `deleteEach` | Mode pilih dan hapus massal (§6.3, §9.5) |
+| `AttentionList` | Daftar **Perlu tindakan** di Beranda dan Ringkasan (ikon bernada, judul, keterangan, tautan; skeleton dan state kosong) |
+| `RowActions.tsx`: `RowActions`, `ActionMenu` | Aksi baris dan menu **Lainnya** |
+| `ConfirmDialog.tsx` (+ `DangerNotice`, `PhraseInput`) | Konfirmasi dua tingkat (§9.5) |
+| `FormField`, `SelectField`, `ComboboxField`, `TextArea` (`features/questions/QuestionFields.tsx`) | Isian form §6.4 |
+| `Modal` (`ModalBody`, `ModalFooter`) | Dialog |
+| `Badge`, `Alert`, `StatCard`, `DataState` (`LoadingRows`, `EmptyState`, `ErrorState`), `Toast`, `Pagination`, `MathText`, `PdfPreview`, `ScrollTopButton` | Umpan balik dan tampilan |
+| `ImportModal` | Impor CSV/JSON: kolom wajib/opsional sebagai chip kode, pratinjau, progres, ringkasan |
 
-### 8.1 Komponen baru: `shared/ui.tsx`
-
-Ini adalah arah design system yang sebaiknya dipakai untuk implementasi dan migrasi baru:
-
-- `Button`
-- `IconButton`
-- `Spinner`
-- `Badge`
-- `Chip`
-- `Alert`
-- `Input`
-- `Textarea`
-- `Checkbox`
-- `Radio`
-- `Switch`
-- `Segmented`
-- `Progress`
-- `Tooltip`
-- `Panel`
-- `PanelHeader`
-- `PanelBody`
-- `PanelFooter`
-- `AvatarGroup`
-- `Menu`
-- `MenuPanel`
-- `Stepper`
-
-`Button` mendukung:
-
-- Variant: primary, secondary, outline, ghost, danger, danger-outline, link.
-- Size: sm, md, lg.
-- Loading, disabled, full width.
-- Ikon kiri/kanan.
-- Focus-visible state.
-
-### 8.2 Komponen utilitas/pola: `shared/kit.tsx`
-
-Berisi komponen dan helper yang sudah banyak digunakan:
-
-- `cx`
-- `inputCls`
-- `btn`
-- `th`
-- `Avatar`
-- `PageHeader`
-- `StatCard`
-- `Pill`
-- `StatusPill`
-- `Modal`
-- `Drawer`
-- `ConfirmModal`
-- `Field`
-- `SearchBox`
-- `FilterSelect`
-- `SelectField`
-- `Pagination`
-- `Tabs`
-- `EmptyState`
-- `useToast`
-
-Beberapa komponen di `kit.tsx` tetap berguna sebagai pola komposisi, tetapi class-string lama seperti `btn.primary`, `btn.secondary`, `btn.danger`, dan `inputCls()` adalah target migrasi ke komponen baru di `ui.tsx`.
-
-### 8.3 Primitive UI lain
-
-Folder `src/app/components/ui/` berisi primitive Radix/shadcn. Jangan otomatis mengganti shared component ExamManager dengan primitive tersebut. Prioritaskan:
-
-1. Komponen ExamManager yang sudah ada.
-2. Pola visual yang sudah terdokumentasi.
-3. Primitive generik hanya jika kemampuan yang dibutuhkan belum tersedia.
+Jangan membuat ulang komponen yang sudah ada; tambahkan varian hanya bila dipakai.
 
 ## 9. Pola Interaksi dan Feedback
 
@@ -399,7 +307,8 @@ Folder `src/app/components/ui/` berisi primitive Radix/shadcn. Jangan otomatis m
 - Outline/secondary untuk aksi pendamping.
 - Ghost/link untuk aksi berprioritas rendah.
 - Danger hanya untuk tindakan destruktif.
-- Tindakan destruktif atau finalisasi penting memakai confirmation modal.
+- Tindakan destruktif atau finalisasi penting memakai confirmation modal (§9.5).
+- Label tombol berupa kata kerja + objek ("Hapus materi", "Simpan daftar soal"), bukan "OK"/"Ya".
 
 ### 9.2 Status
 
@@ -427,7 +336,7 @@ Halaman data harus mempertimbangkan:
 - Disabled.
 - Success feedback melalui toast/alert.
 
-Beberapa route demonstrasi menggunakan query parameter seperti `?state=loading`, `?state=error`, `?state=empty`, `?dialog=...`, atau `?modal=...` untuk memperlihatkan state tertentu.
+Empty state berisi ikon, judul, satu kalimat petunjuk, dan (bila ada) tombol aksi utama; tombol aksi utama di header boleh disembunyikan selama empty state agar tidak dobel.
 
 ### 9.4 Overlay
 
@@ -436,7 +345,24 @@ Beberapa route demonstrasi menggunakan query parameter seperti `?state=loading`,
 - Dropdown/menu untuk aksi ringkas.
 - Overlay ditutup melalui tombol close dan, jika aman, click backdrop/Escape.
 
+### 9.5 Penghapusan dan pilih massal (D-63)
+
+**Dua tingkat konfirmasi** (`ConfirmDialog`):
+
+1. **Biasa**: judul berbentuk pertanyaan ("Hapus soal?"), nama item, daftar dampak, tombol merah berlabel aksi.
+2. **Data penting**: daftar dampak ditampilkan dalam kotak merah "Tindakan ini tidak dapat dibatalkan" (`DangerNotice`) dan pengguna wajib mengetik **HAPUS** sebelum tombol aktif. Dipakai untuk menghapus mata kuliah, kelas, pengguna, materi, penugasan yang masih memiliki kelas, topik yang masih dipakai materi, dan setiap penghapusan massal ≥ 5 item.
+
+**Hapus massal tersedia di semua daftar CRUD**: Dosen, Mahasiswa, Departemen, Program Studi, Mata Kuliah, Penugasan Dosen, Kelas, peserta kelas (Keluarkan dari kelas), Materi, Topik, Bank Soal, riwayat Generasi Soal, Paket Soal, dan Ujian. `BulkDeleteDialog` menampilkan maksimal 5 nama + "dan n lainnya", progres "Menghapus x dari n…", lalu daftar item yang gagal beserta alasannya bila ada. Materi, topik, dan soal memakai endpoint massal yang sudah ada; entitas lain menghapus satu per satu lewat endpoint `DELETE` tunggal (`deleteEach`) sehingga aturan backend (409, akses) tetap berlaku per item.
+
+### 9.6 Bahasa antarmuka
+
+Bahasa Indonesia baku yang umum dipakai; kalimat pendek; penjelasan hanya bila mencegah kesalahan. Glosarium: kata sandi (bukan password), masuk/keluar (bukan login/logout), Beranda (bukan Dashboard), tinjau (bukan review), potongan teks (bukan chunk), unggah, impor, "Contoh: …" untuk placeholder, "admin" dengan huruf kecil di tengah kalimat. Status pemrosesan materi: Menunggu, Membaca isi, Membagi topik, Memotong teks, Siap, Gagal.
+
 ## 10. Alur inti per peran (MVP)
+
+> Bagian ini mencatat isi dan alur tiap halaman per milestone. Sejak D-63, tata letaknya mengikuti §6–§9: mode pilih memakai tombol **Pilih** di bilah atas daftar dan `SelectionControls` (D-64); ikon Ubah/Hapus per baris diganti `RowActions`; tombol Hapus di header detail pindah ke menu **Lainnya**; tautan "Kembali" diganti breadcrumb; istilah mengikuti glosarium §9.6 (mis. "chunk" → "potongan teks", "Belum direview" → "Belum ditinjau", "Dashboard" → "Beranda").
+
+**Beranda dan Ringkasan (D-64).** Admin `/admin`: kartu Dosen, Mahasiswa, Mata kuliah, Kelas aktif (dari n kelas), semuanya bertaut; **Perlu perhatian** (mata kuliah tanpa dosen, kelas aktif tanpa peserta, mahasiswa tanpa kelas aktif, pengguna belum mengganti kata sandi, akun nonaktif); kolom samping **Periode akademik** (periode sekarang, mulai, periode berikutnya; tautan Kalender) dan **Struktur akademik** (jumlah departemen dan program studi). Dosen `/`: kartu Mata kuliah, Kelas aktif (+ mahasiswa), Soal di bank soal (soal AI · paket soal), Ujian berlangsung (terjadwal · draf); **Perlu tindakan** (ujian dengan esai yang perlu dinilai, hasil generasi dengan soal belum ditinjau, materi gagal diproses, materi diproses, generasi berjalan; masing-masing bertaut) dan **Mata kuliah Anda** (dengan jumlah kelas aktif); panel Ujian mendatang. Ringkasan mata kuliah: meta kode, SKS, pengampu; enam kartu (Kelas aktif, Materi siap, Topik, Soal di bank soal, Paket soal, Ujian) bertaut ke menu masing-masing; **Perlu tindakan** untuk mata kuliah itu; **Komposisi bank soal** (bilah per tipe dan per tingkat kesulitan dengan persen); tabel **Kelas Anda**. Mahasiswa `/student`: kartu Ujian dapat dikerjakan, Ujian mendatang, Rata-rata nilai (dari n ujian bernilai), Kelas aktif; tabel ujian berlangsung dan mendatang; **Nilai terbaru** (5 ujian terakhir yang bernilai, bertaut ke hasil).
 
 ### 10.1 Dosen: materi hingga bank soal
 
@@ -488,8 +414,8 @@ Target perilaku:
 - Tabel besar dapat scroll horizontal.
 - Grid statistik turun dari beberapa kolom menjadi 1–2 kolom.
 - Header dan filter dapat wrap.
-- `RoleShell` menyediakan drawer sidebar pada ukuran kecil.
-- Shell Dosen dan Course saat ini belum sepenuhnya setara secara responsif; jangan menganggap mobile behavior sudah selesai.
+- `RoleShell` menyediakan drawer sidebar pada ukuran kecil untuk ketiga role, termasuk konteks mata kuliah.
+- Aksi header dan toolbar membungkus ke baris berikutnya; aksi sekunder berada di menu agar tidak berdesakan.
 
 Prinsip aksesibilitas:
 
@@ -508,26 +434,20 @@ Prinsip aksesibilitas:
 
 Prototype memiliki `/design-system` (foundations, components, patterns) dan `/screens` (peta layar). **Tidak diportasi ke produk.** Rujukan visual tetap §6–§9 dokumen ini dan prototype Figma. Jika tim membutuhkan galeri komponen internal, buat sebagai rute dev-only dan putuskan secara terpisah.
 
-## 13. Utang desain yang harus diselesaikan di target
+## 13. Utang desain
 
-1. **Satu shell.** Prototype memiliki `RoleShell` (admin/mahasiswa) dan shell dosen/course sendiri; target memakai satu `RoleShell` dengan varian per peran.
-2. **Satu sistem komponen.** Gunakan komponen typed (pola `shared/ui.tsx`), bukan class-string `btn.*` dari `kit.tsx`.
-3. **Token terpusat.** Hindari hex arbitrary; pakai token di `globals.css`.
-4. **Nama produk seragam** "ExamManager".
-5. **Responsif** untuk semua shell (drawer di layar kecil), bukan hanya admin/mahasiswa.
-6. **Satu pemetaan warna tipe soal** (§7.3).
-7. **Data waktu** mengikuti `academic_year`/`term` nyata, bukan data contoh.
+Butir lama (satu shell, satu sistem komponen, token terpusat, nama produk, responsif, warna tipe soal, data periode nyata) sudah diselesaikan sampai D-63. Yang tersisa: belum ada pemeriksaan visual otomatis, dan tabel lebar masih mengandalkan gulir horizontal di layar ponsel.
 
 ## 14. Aturan pengembangan UI
 
 1. **Hubungkan ke API sesuai milestone** (§4). Mock hanya sementara dan harus dihapus saat endpoint tersedia. Jangan menambah endpoint tanpa merujuk FEATURE_SCOPE.
 2. Bahasa antarmuka **Indonesia**.
-3. Gunakan Inter, `lucide-react`, dan palet ExamManager; kelas `type-*` untuk tipografi semantik.
+3. Gunakan Inter, `lucide-react`, token semantik §7.2, dan kelas `type-*` §7.4; jangan memakai `neutral-*` langsung untuk teks, latar, atau garis.
 4. Prioritaskan komponen yang sudah ada; jangan membuat ulang. Jangan memakai emoji sebagai ikon.
 5. Pertahankan route dan mental model tiga peran; halaman di luar scope tidak masuk navigasi (§5.6).
 6. Penilaian/keluaran AI tampil sebagai bantuan; dosen pengambil keputusan akhir.
 7. Setiap halaman data menangani **loading, empty, error, success**.
-8. Aksi destruktif (hapus) memakai modal konfirmasi; error API 409/422 ditampilkan sebagai pesan yang bisa dipahami.
+8. Aksi destruktif memakai konfirmasi dua tingkat §9.5; daftar CRUD baru wajib mendukung hapus massal; error API 409/422 ditampilkan sebagai pesan yang bisa dipahami.
 9. Role guard di frontend hanya kenyamanan; keamanan di backend.
 10. Teks dari materi/LLM ditampilkan sebagai teks, tanpa `dangerouslySetInnerHTML`.
 11. Jaga kontras, focus state, label form, nama aksesibel.
@@ -560,4 +480,4 @@ Pemetaan porting: `shared/ui.tsx` + `kit.tsx` → `components/ui` + `shared`; `c
 
 ## 16. Prompt konteks singkat
 
-> ExamManager: aplikasi web pembuatan soal ujian berbantuan LLM/RAG untuk Admin, Dosen, Mahasiswa. Frontend target: Vite + React 19 + TypeScript + React Router + Tailwind 4 + komponen shadcn/base-ui + axios, terhubung ke API FastAPI `/api/v1` (JWT). Scope MVP: auth, admin (user, mata kuliah, kelas), dosen (materi, topik, generasi soal + review, bank soal); penilaian, statistik, paket ujian, dan ujian mahasiswa ditunda. Visual: Inter, primary biru `#3B82F6`, background `#F8FAFC`, teks `#0F172A`, sekunder `#64748B`, border `#E2E8F0`; kelas `type-*`. UI berbahasa Indonesia; setiap halaman data punya state loading/empty/error/success; AI hanya bantuan, dosen memutuskan.
+> ExamManager: aplikasi web pembuatan soal ujian berbantuan LLM/RAG untuk Admin, Dosen, Mahasiswa. Frontend target: Vite + React 19 + TypeScript + React Router + Tailwind 4 + komponen shadcn/base-ui + axios, terhubung ke API FastAPI `/api/v1` (JWT). Scope MVP: auth, admin (user, mata kuliah, kelas), dosen (materi, topik, generasi soal + review, bank soal); penilaian, statistik, paket ujian, dan ujian mahasiswa ditunda. Visual: Inter, token semantik (`fg`, `canvas`, `surface`, `line`, status primary/success/warning/danger/info), kelas `type-*` berbasis peran, `Page`/`PageHeader` dengan breadcrumb, `Section`, `RowActions`, hapus massal + konfirmasi dua tingkat. UI berbahasa Indonesia; setiap halaman data punya state loading/empty/error/success; AI hanya bantuan, dosen memutuskan.

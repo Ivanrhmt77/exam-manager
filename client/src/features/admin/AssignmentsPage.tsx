@@ -6,7 +6,17 @@ import { matchesQuery, paginate } from "@/lib/pagination"
 import { useAsync } from "@/lib/useAsync"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
+import RowActions from "@/shared/RowActions"
+import {
+  BulkDeleteDialog,
+  SelectAllCell,
+  SelectCell,
+  SelectionControls,
+  deleteEach,
+  useSelection,
+} from "@/shared/selection"
 import Pagination from "@/shared/Pagination"
 import SearchInput from "@/shared/SearchInput"
 import SelectField from "@/shared/SelectField"
@@ -24,6 +34,7 @@ export default function AssignmentsPage() {
   const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const [removing, setRemoving] = useState<Assignment | null>(null)
+  const [bulk, setBulk] = useState<Assignment[] | null>(null)
 
   const courseOptions = useMemo(
     () => (courses.data ?? []).map((course) => ({ value: course.id, label: `${course.code} · ${course.name}` })),
@@ -39,12 +50,13 @@ export default function AssignmentsPage() {
     [assignments.data, query, courseId],
   )
   const view = paginate(filtered, page)
+  const selection = useSelection(filtered)
 
   return (
-    <div className="space-y-5 p-6">
+    <Page>
       <PageHeader
         title="Penugasan Dosen"
-        description="Hubungan dosen dan mata kuliah yang diampunya. Kelas hanya dapat dibuat untuk dosen yang sudah ditugaskan."
+        description="Dosen hanya dapat mengakses mata kuliah dan diberi kelas setelah ditugaskan."
         actions={
           <Button onClick={() => setFormOpen(true)} disabled={!courses.data}>
             <Plus aria-hidden="true" />
@@ -75,6 +87,9 @@ export default function AssignmentsPage() {
               }}
             />
           </div>
+          <div className="ml-auto">
+            <SelectionControls selection={selection} onDelete={() => setBulk(selection.selected)} />
+          </div>
         </PanelToolbar>
         {assignments.loading && !assignments.data ? (
           <LoadingRows />
@@ -84,34 +99,40 @@ export default function AssignmentsPage() {
           <EmptyState
             icon={UserX}
             title={assignments.data?.length ? "Tidak ada hasil" : "Belum ada penugasan"}
-            description={
-              assignments.data?.length ? "Ubah kata kunci atau filter." : "Tugaskan dosen ke mata kuliah sebelum membuat kelas."
-            }
+            description={assignments.data?.length ? "Ubah kata kunci atau filter." : undefined}
           />
         ) : (
           <>
             <Table>
               <thead>
                 <tr>
+                  <SelectAllCell selection={selection} label="Pilih semua penugasan" />
                   <Th>Dosen</Th>
                   <Th>Mata kuliah</Th>
                   <Th>Kelas</Th>
-                  <Th className="text-right">Aksi</Th>
+                  <Th>
+                    <span className="sr-only">Aksi</span>
+                  </Th>
                 </tr>
               </thead>
               <tbody>
                 {view.items.map((item) => (
-                  <Tr key={item.id}>
+                  <Tr key={item.id} selected={selection.isSelected(item.id)}>
+                    <SelectCell
+                      selection={selection}
+                      item={item}
+                      label={`Pilih penugasan ${item.user.name} di ${item.course.name}`}
+                    />
                     <Td>
-                      <p className="font-medium text-neutral-900">{item.user.name}</p>
-                      <p className="type-body-sm text-neutral-500">
+                      <p className="font-medium text-fg">{item.user.name}</p>
+                      <p className="type-caption text-fg-muted">
                         NIP {item.user.nip ?? "-"}
                         {!item.user.is_active && " · Nonaktif"}
                       </p>
                     </Td>
                     <Td>
-                      <p className="text-neutral-900">{item.course.name}</p>
-                      <p className="type-code text-neutral-500">{item.course.code}</p>
+                      <p className="text-fg">{item.course.name}</p>
+                      <p className="type-code text-fg-muted">{item.course.code}</p>
                     </Td>
                     <Td className="tabular-nums">
                       {item.class_count > 0 ? (
@@ -119,27 +140,29 @@ export default function AssignmentsPage() {
                           {item.class_count} kelas
                         </Link>
                       ) : (
-                        <span className="text-neutral-400">Belum ada</span>
+                        <span className="text-fg-subtle">Belum ada</span>
                       )}
                     </Td>
                     <Td>
-                      <div className="flex justify-end">
-                        <Button
-                          variant="ghost-danger"
-                          size="icon-sm"
-                          onClick={() => setRemoving(item)}
-                          aria-label={`Lepas ${item.user.name} dari ${item.course.name}`}
-                          title="Lepas penugasan"
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
+                      <RowActions
+                        name={`${item.user.name} di ${item.course.name}`}
+                        actions={[
+                          { label: "Lepas penugasan", icon: Trash2, danger: true, onSelect: () => setRemoving(item) },
+                        ]}
+                      />
                     </Td>
                   </Tr>
                 ))}
               </tbody>
             </Table>
-            <Pagination page={view.page} pages={view.pages} start={view.start} shown={view.items.length} total={filtered.length} onChange={setPage} />
+            <Pagination
+              page={view.page}
+              pages={view.pages}
+              start={view.start}
+              shown={view.items.length}
+              total={filtered.length}
+              onChange={setPage}
+            />
           </>
         )}
       </Panel>
@@ -158,12 +181,14 @@ export default function AssignmentsPage() {
       {removing && (
         <ConfirmDialog
           open
-          title="Lepas dosen dari mata kuliah?"
-          description={
+          title={`Lepas ${removing.user.name} dari ${removing.course.name}?`}
+          description="Dosen tidak lagi dapat mengakses mata kuliah ini. Materi dan soal yang sudah dibuatnya tetap tersimpan."
+          consequences={
             removing.class_count > 0
-              ? `${removing.user.name} tidak lagi mengampu ${removing.course.name}. ${removing.class_count} kelasnya ikut terhapus beserta daftar pesertanya. Materi dan soal dosen tidak terhapus.`
-              : `${removing.user.name} tidak lagi mengampu ${removing.course.name} dan tidak dapat mengakses mata kuliah ini. Materi dan soal dosen tidak terhapus.`
+              ? [`${removing.class_count} kelas dosen ini ikut terhapus beserta daftar pesertanya.`]
+              : undefined
           }
+          requirePhrase={removing.class_count > 0}
           confirmLabel="Lepas penugasan"
           onConfirm={async () => {
             await adminApi.deleteAssignment(removing.id)
@@ -173,6 +198,30 @@ export default function AssignmentsPage() {
           onClose={() => setRemoving(null)}
         />
       )}
-    </div>
+      <BulkDeleteDialog
+        items={bulk}
+        noun="penugasan"
+        nameOf={(item) => `${item.user.name} · ${item.course.name}`}
+        consequences={[
+          "Dosen terpilih tidak lagi dapat mengakses mata kuliahnya.",
+          "Kelas dosen pada mata kuliah tersebut ikut terhapus beserta daftar pesertanya.",
+        ]}
+        requirePhrase={(bulk ?? []).some((item) => item.class_count > 0) || undefined}
+        run={(items, progress) =>
+          deleteEach(
+            items,
+            (item) => `${item.user.name} · ${item.course.name}`,
+            (item) => adminApi.deleteAssignment(item.id),
+            progress,
+          )
+        }
+        onClose={() => setBulk(null)}
+        onDone={(outcome) => {
+          if (outcome.deleted > 0) toast(`${outcome.deleted} penugasan dilepas.`)
+          selection.clear()
+          assignments.reload()
+        }}
+      />
+    </Page>
   )
 }

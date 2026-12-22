@@ -6,7 +6,17 @@ import { useAsync } from "@/lib/useAsync"
 import Badge from "@/shared/Badge"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
+import RowActions from "@/shared/RowActions"
+import {
+  BulkDeleteDialog,
+  SelectAllCell,
+  SelectCell,
+  SelectionControls,
+  deleteEach,
+  useSelection,
+} from "@/shared/selection"
 import Pagination from "@/shared/Pagination"
 import SearchInput from "@/shared/SearchInput"
 import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
@@ -25,31 +35,30 @@ export default function CoursesPage() {
   const [editing, setEditing] = useState<Course | null>(null)
   const [deleting, setDeleting] = useState<Course | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [bulk, setBulk] = useState<Course[] | null>(null)
 
   const filtered = useMemo(
-    () =>
-      (data ?? []).filter((course) => matchesQuery(query, course.code, course.name)),
+    () => (data ?? []).filter((course) => matchesQuery(query, course.code, course.name)),
     [data, query],
   )
   const view = paginate(filtered, page)
+  const selection = useSelection(filtered)
+  const openForm = (course: Course | null) => {
+    setEditing(course)
+    setFormOpen(true)
+  }
 
   return (
-    <div className="space-y-5 p-6">
+    <Page>
       <PageHeader
         title="Mata Kuliah"
-        description="Kelola data mata kuliah. Dosen pengampu diatur di halaman Penugasan Dosen."
         actions={
           <>
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <FileUp aria-hidden="true" />
-              Impor dari file
+              Impor
             </Button>
-            <Button
-              onClick={() => {
-                setEditing(null)
-                setFormOpen(true)
-              }}
-            >
+            <Button onClick={() => openForm(null)}>
               <Plus aria-hidden="true" />
               Tambah mata kuliah
             </Button>
@@ -66,6 +75,9 @@ export default function CoursesPage() {
             }}
             placeholder="Cari kode atau nama"
           />
+          <div className="ml-auto">
+            <SelectionControls selection={selection} onDelete={() => setBulk(selection.selected)} />
+          </div>
         </PanelToolbar>
         {loading && !data ? (
           <LoadingRows />
@@ -75,61 +87,61 @@ export default function CoursesPage() {
           <EmptyState
             icon={BookX}
             title={data?.length ? "Tidak ada hasil" : "Belum ada mata kuliah"}
-            description={data?.length ? "Ubah kata kunci pencarian." : "Tambahkan mata kuliah pertama."}
+            description={data?.length ? "Ubah kata kunci pencarian." : undefined}
           />
         ) : (
           <>
             <Table>
               <thead>
                 <tr>
+                  <SelectAllCell selection={selection} label="Pilih semua mata kuliah" />
                   <Th>Kode</Th>
                   <Th>Nama</Th>
                   <Th>SKS</Th>
                   <Th>Kategori</Th>
                   <Th>Sifat</Th>
-                  <Th className="text-right">Aksi</Th>
+                  <Th>
+                    <span className="sr-only">Aksi</span>
+                  </Th>
                 </tr>
               </thead>
               <tbody>
                 {view.items.map((course) => (
-                  <Tr key={course.id}>
-                    <Td className="type-code text-neutral-900">{course.code}</Td>
-                    <Td className="font-medium text-neutral-900">{course.name}</Td>
+                  <Tr key={course.id} selected={selection.isSelected(course.id)}>
+                    <SelectCell selection={selection} item={course} label={`Pilih ${course.name}`} />
+                    <Td className="type-code text-fg">{course.code}</Td>
+                    <Td className="font-medium text-fg">{course.name}</Td>
                     <Td className="tabular-nums">{course.credits}</Td>
                     <Td>
                       <Badge>{course.category}</Badge>
                     </Td>
                     <Td>{DELIVERY_LABELS[course.delivery_type]}</Td>
                     <Td>
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => {
-                            setEditing(course)
-                            setFormOpen(true)
-                          }}
-                          aria-label={`Ubah ${course.name}`}
-                          title="Ubah"
-                        >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost-danger"
-                          size="icon-sm"
-                          onClick={() => setDeleting(course)}
-                          aria-label={`Hapus ${course.name}`}
-                          title="Hapus"
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
+                      <RowActions
+                        name={course.name}
+                        primary={{ label: "Ubah", icon: Pencil, onClick: () => openForm(course) }}
+                        actions={[
+                          {
+                            label: "Hapus mata kuliah",
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () => setDeleting(course),
+                          },
+                        ]}
+                      />
                     </Td>
                   </Tr>
                 ))}
               </tbody>
             </Table>
-            <Pagination page={view.page} pages={view.pages} start={view.start} shown={view.items.length} total={filtered.length} onChange={setPage} />
+            <Pagination
+              page={view.page}
+              pages={view.pages}
+              start={view.start}
+              shown={view.items.length}
+              total={filtered.length}
+              onChange={setPage}
+            />
           </>
         )}
       </Panel>
@@ -155,9 +167,14 @@ export default function CoursesPage() {
       {deleting && (
         <ConfirmDialog
           open
-          title="Hapus mata kuliah?"
-          description={`${deleting.code} · ${deleting.name} beserta penugasan dosen, kelas, dan peserta kelasnya akan dihapus permanen.`}
-          confirmLabel="Hapus"
+          title={`Hapus mata kuliah ${deleting.name}?`}
+          description={`${deleting.code} · ${deleting.name}`}
+          consequences={[
+            "Penugasan dosen, kelas, dan peserta kelas mata kuliah ini ikut terhapus.",
+            "Mata kuliah yang sudah memiliki materi atau soal tidak dapat dihapus.",
+          ]}
+          requirePhrase
+          confirmLabel="Hapus mata kuliah"
           onConfirm={async () => {
             await adminApi.deleteCourse(deleting.id)
             toast(`Mata kuliah ${deleting.name} dihapus.`)
@@ -166,6 +183,30 @@ export default function CoursesPage() {
           onClose={() => setDeleting(null)}
         />
       )}
-    </div>
+      <BulkDeleteDialog
+        items={bulk}
+        noun="mata kuliah"
+        nameOf={(course) => `${course.code} · ${course.name}`}
+        consequences={[
+          "Penugasan dosen, kelas, dan peserta kelas mata kuliah terpilih ikut terhapus.",
+          "Mata kuliah yang masih memiliki data tidak dihapus dan akan dilaporkan.",
+        ]}
+        requirePhrase
+        run={(courses, progress) =>
+          deleteEach(
+            courses,
+            (course) => course.name,
+            (course) => adminApi.deleteCourse(course.id),
+            progress,
+          )
+        }
+        onClose={() => setBulk(null)}
+        onDone={(outcome) => {
+          if (outcome.deleted > 0) toast(`${outcome.deleted} mata kuliah dihapus.`)
+          selection.clear()
+          reload()
+        }}
+      />
+    </Page>
   )
 }

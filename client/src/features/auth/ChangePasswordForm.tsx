@@ -5,6 +5,7 @@ import { getApiErrorMessage } from "@/lib/api"
 import { useAuth, type User } from "@/lib/auth"
 import Alert from "@/shared/Alert"
 import FormField from "@/shared/FormField"
+import { FormSection } from "@/shared/Layout"
 import { MIN_PASSWORD_LENGTH, validateChangePassword, type FieldErrors } from "@/features/auth/validation"
 
 type Fields = "currentPassword" | "newPassword" | "confirmPassword"
@@ -36,50 +37,54 @@ export default function ChangePasswordForm({ onSuccess }: { onSuccess?: (user: U
       setSuccess(true)
       onSuccess?.(user)
     } catch (err) {
-      setError(getApiErrorMessage(err, "Gagal mengganti password. Coba lagi."))
+      setError(getApiErrorMessage(err, "Gagal mengganti kata sandi. Coba lagi."))
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
       {error && <Alert variant="error">{error}</Alert>}
-      {success && <Alert variant="success">Password berhasil diganti.</Alert>}
-      <FormField
-        id="current-password"
-        type="password"
-        label="Password saat ini"
-        autoComplete="current-password"
-        required
-        value={values.currentPassword}
-        onChange={update("currentPassword")}
-        disabled={submitting}
-        error={fieldErrors.currentPassword}
-      />
-      <FormField
-        id="new-password"
-        type="password"
-        label="Password baru"
-        autoComplete="new-password"
-        required
-        hint={`Minimal ${MIN_PASSWORD_LENGTH} karakter.`}
-        value={values.newPassword}
-        onChange={update("newPassword")}
-        disabled={submitting}
-        error={fieldErrors.newPassword}
-      />
-      <FormField
-        id="confirm-password"
-        type="password"
-        label="Konfirmasi password baru"
-        autoComplete="new-password"
-        required
-        value={values.confirmPassword}
-        onChange={update("confirmPassword")}
-        disabled={submitting}
-        error={fieldErrors.confirmPassword}
-      />
+      {success && <Alert variant="success">Kata sandi berhasil diganti.</Alert>}
+      <FormSection title="Kata sandi saat ini" description="Untuk memastikan perubahan ini dilakukan oleh Anda.">
+        <FormField
+          id="current-password"
+          type="password"
+          label="Kata sandi saat ini"
+          autoComplete="current-password"
+          required
+          value={values.currentPassword}
+          onChange={update("currentPassword")}
+          disabled={submitting}
+          error={fieldErrors.currentPassword}
+        />
+      </FormSection>
+      <FormSection title="Kata sandi baru">
+        <FormField
+          id="new-password"
+          type="password"
+          label="Kata sandi baru"
+          autoComplete="new-password"
+          required
+          hint={`Minimal ${MIN_PASSWORD_LENGTH} karakter dan berbeda dari kata sandi saat ini.`}
+          value={values.newPassword}
+          onChange={update("newPassword")}
+          disabled={submitting}
+          error={fieldErrors.newPassword}
+        />
+        <FormField
+          id="confirm-password"
+          type="password"
+          label="Ulangi kata sandi baru"
+          autoComplete="new-password"
+          required
+          value={values.confirmPassword}
+          onChange={update("confirmPassword")}
+          disabled={submitting}
+          error={fieldErrors.confirmPassword}
+        />
+      </FormSection>
       <Button type="submit" size="lg" disabled={submitting} className="h-11 w-full sm:w-auto sm:self-end sm:px-5">
         {submitting ? (
           <>
@@ -87,7 +92,7 @@ export default function ChangePasswordForm({ onSuccess }: { onSuccess?: (user: U
             Menyimpan…
           </>
         ) : (
-          "Simpan password"
+          "Simpan kata sandi baru"
         )}
       </Button>
     </form>

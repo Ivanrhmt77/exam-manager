@@ -1,14 +1,16 @@
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { Check, CheckCheck, FileSearch, ListX, Loader2, Pencil, Trash2, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
-import BackLink from "@/shared/BackLink"
 import Badge from "@/shared/Badge"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { DetailList, Page } from "@/shared/Layout"
+import PageHeader from "@/shared/PageHeader"
+import { ActionMenu } from "@/shared/RowActions"
 import ScrollTopButton from "@/shared/ScrollTopButton"
 import { Panel } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
@@ -35,15 +37,6 @@ import {
 } from "@/features/questions/questions"
 import MathText from "@/shared/MathText"
 
-function Info({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="type-label-md text-neutral-500">{label}</dt>
-      <dd className="type-body-md mt-1 break-words text-neutral-900">{children}</dd>
-    </div>
-  )
-}
-
 type CandidateCardProps = {
   candidate: Candidate
   generation: GenerationDetail
@@ -59,13 +52,13 @@ function CandidateCard({ candidate, generation, courseId, busy, onEdit, onAccept
   const source = candidate.source_chunk
   return (
     <Panel className={candidate.review_status === "rejected" ? "opacity-70" : undefined}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 px-5 py-3">
-        <h2 className="type-label-lg text-neutral-900">Soal {candidate.position}</h2>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+        <h2 className="type-item-title text-fg">Soal {candidate.position}</h2>
         <Badge tone={REVIEW_STATUS_TONES[candidate.review_status]}>
           {REVIEW_STATUS_LABELS[candidate.review_status]}
         </Badge>
         {candidate.is_edited && <Badge tone="primary">Diedit</Badge>}
-        {candidate.topic && <span className="type-body-sm text-neutral-500">Topik: {candidate.topic.name}</span>}
+        {candidate.topic && <span className="type-caption text-fg-muted">Topik: {candidate.topic.name}</span>}
         <div className="ml-auto flex flex-wrap gap-2">
           {pending ? (
             <>
@@ -92,7 +85,7 @@ function CandidateCard({ candidate, generation, courseId, busy, onEdit, onAccept
             candidate.question_id && (
               <Link
                 to={`/courses/${courseId}/bank/${candidate.question_id}`}
-                className="type-label-md text-primary-700 hover:underline"
+                className="type-label-sm text-primary-700 hover:underline"
               >
                 Lihat di bank soal
               </Link>
@@ -101,12 +94,18 @@ function CandidateCard({ candidate, generation, courseId, busy, onEdit, onAccept
         </div>
       </div>
       <div className="space-y-4 p-5">
-        <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={candidate.question_text} /></p>
+        <p className="type-body-lg whitespace-pre-line text-fg">
+          <MathText text={candidate.question_text} />
+        </p>
         <Answer question={{ ...candidate, question_type: generation.question_type }} />
-        {candidate.explanation && <Section title="Pembahasan"><MathText text={candidate.explanation} /></Section>}
+        {candidate.explanation && (
+          <Section title="Pembahasan">
+            <MathText text={candidate.explanation} />
+          </Section>
+        )}
         {pending && candidate.warnings.length > 0 && (
           <Alert variant="warning">
-            <p className="type-label-md">Periksa sebelum menerima:</p>
+            <p className="type-label">Periksa sebelum menerima:</p>
             <ul className="mt-1 list-disc pl-4">
               {candidate.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
@@ -115,12 +114,12 @@ function CandidateCard({ candidate, generation, courseId, busy, onEdit, onAccept
           </Alert>
         )}
         {(candidate.source_quote || source) && (
-          <details className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3">
-            <summary className="type-label-md flex cursor-pointer items-center gap-2 text-neutral-700">
+          <details className="rounded-lg border border-line bg-surface-muted px-4 py-3">
+            <summary className="flex cursor-pointer items-center gap-2 type-label text-fg-secondary">
               <FileSearch className="size-4" aria-hidden="true" />
               Sumber di materi
               {source?.material && (
-                <span className="type-body-sm text-neutral-500">
+                <span className="type-caption text-fg-muted">
                   · {source.material.name}
                   {source.page_number ? `, halaman ${source.page_number}` : ""}
                 </span>
@@ -133,9 +132,9 @@ function CandidateCard({ candidate, generation, courseId, busy, onEdit, onAccept
                 </Section>
               )}
               {source ? (
-                <Section title="Isi chunk sumber">{source.content}</Section>
+                <Section title="Isi potongan teks sumber">{source.content}</Section>
               ) : (
-                <p className="type-body-sm text-neutral-500">Chunk sumber sudah dihapus bersama materinya.</p>
+                <p className="type-caption text-fg-muted">Potongan teks sumber sudah terhapus bersama materinya.</p>
               )}
             </div>
           </details>
@@ -157,6 +156,7 @@ export default function GenerationReviewPage() {
   const [rejectingAll, setRejectingAll] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const listPath = `/courses/${course.id}/generations`
+  const crumbs = [{ label: "Generasi Soal", to: listPath }]
 
   usePolling(Boolean(data && isRunning(data.status)), reload)
 
@@ -195,22 +195,22 @@ export default function GenerationReviewPage() {
 
   if (loading && !data) {
     return (
-      <div className="space-y-5 p-6">
-        <BackLink to={listPath}>Generasi Soal</BackLink>
+      <Page>
+        <PageHeader breadcrumbs={crumbs} title="Hasil generasi" />
         <Panel>
           <LoadingRows rows={4} />
         </Panel>
-      </div>
+      </Page>
     )
   }
   if (error && !data) {
     return (
-      <div className="space-y-5 p-6">
-        <BackLink to={listPath}>Generasi Soal</BackLink>
+      <Page>
+        <PageHeader breadcrumbs={crumbs} title="Hasil generasi" />
         <Panel>
           <ErrorState error={error} onRetry={reload} />
         </Panel>
-      </div>
+      </Page>
     )
   }
   if (!data) return null
@@ -220,67 +220,64 @@ export default function GenerationReviewPage() {
   const running = isRunning(data.status)
 
   return (
-    <div className="space-y-5 p-6">
-      <BackLink to={listPath}>Generasi Soal</BackLink>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="type-headline-md text-neutral-900">Hasil generasi</h1>
+    <Page>
+      <PageHeader
+        breadcrumbs={crumbs}
+        title="Hasil generasi"
+        meta={
+          <>
             <GenerationStatusBadge generation={data} />
-          </div>
-          <p className="type-body-md mt-1 text-neutral-500">
-            {materialName(data)} · {topicNames(data)}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => setDeleting(true)}
-            disabled={running || busyId !== null}
-            title={running ? "Tunggu hingga generasi selesai" : undefined}
-          >
-            <Trash2 aria-hidden="true" />
-            Hapus riwayat
-          </Button>
-          {pending.length > 0 && (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => setRejectingAll(true)}
-                disabled={busyId !== null}
-                className="text-danger-700 hover:bg-danger-50 hover:text-danger-700"
-              >
-                <ListX aria-hidden="true" />
-                Tolak semua ({pending.length})
-              </Button>
-              <Button onClick={() => setAcceptingAll(true)} disabled={busyId !== null}>
-                <CheckCheck aria-hidden="true" />
-                Terima semua ({pending.length})
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
+            {pending.length > 0 && <Badge tone="warning">{pending.length} perlu ditinjau</Badge>}
+          </>
+        }
+        description={`${materialName(data)} · ${topicNames(data)}`}
+        actions={
+          <>
+            {pending.length > 0 && (
+              <>
+                <Button variant="outline" onClick={() => setRejectingAll(true)} disabled={busyId !== null}>
+                  <ListX aria-hidden="true" />
+                  Tolak semua
+                </Button>
+                <Button onClick={() => setAcceptingAll(true)} disabled={busyId !== null}>
+                  <CheckCheck aria-hidden="true" />
+                  Terima semua ({pending.length})
+                </Button>
+              </>
+            )}
+            <ActionMenu
+              label="Aksi lain untuk generasi ini"
+              actions={[
+                {
+                  label: "Hapus riwayat",
+                  icon: Trash2,
+                  danger: true,
+                  disabled: running || busyId !== null,
+                  onSelect: () => setDeleting(true),
+                },
+              ]}
+            />
+          </>
+        }
+      />
       <Panel className="p-5">
-        <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <Info label="Tipe soal">
-            <Badge tone={QUESTION_TYPE_TONES[data.question_type]}>{QUESTION_TYPE_LABELS[data.question_type]}</Badge>
-          </Info>
-          <Info label="Kesulitan">{DIFFICULTY_LABELS[data.difficulty]}</Info>
-          <Info label="Level Bloom">{data.bloom_level ? BLOOM_LABELS[data.bloom_level] : "Mengikuti kesulitan"}</Info>
-          <Info label="Jumlah">
-            {data.candidate_count} dari {data.question_count} diminta
-          </Info>
-          <Info label="Materi">{materialName(data)}</Info>
-          <Info label="Topik">{topicNames(data)}</Info>
-          <Info label="Dibuat">{formatDateTime(data.created_at)}</Info>
-        </dl>
+        <DetailList
+          columns={4}
+          items={[
+            {
+              label: "Tipe soal",
+              value: (
+                <Badge tone={QUESTION_TYPE_TONES[data.question_type]}>{QUESTION_TYPE_LABELS[data.question_type]}</Badge>
+              ),
+            },
+            { label: "Kesulitan", value: DIFFICULTY_LABELS[data.difficulty] },
+            { label: "Level Bloom", value: data.bloom_level ? BLOOM_LABELS[data.bloom_level] : "Mengikuti kesulitan" },
+            { label: "Jumlah", value: `${data.candidate_count} dari ${data.question_count} diminta` },
+            { label: "Dibuat", value: formatDateTime(data.created_at) },
+          ]}
+        />
       </Panel>
-      {running && (
-        <Alert variant="info">
-          AI sedang membuat soal. Soal yang sudah jadi muncul di bawah dan halaman diperbarui otomatis.
-        </Alert>
-      )}
+      {running && <Alert variant="info">AI sedang membuat soal. Soal yang sudah jadi langsung tampil di bawah.</Alert>}
       {data.error_message && (
         <Alert variant={data.status === "failed" ? "error" : "warning"}>{data.error_message}</Alert>
       )}
@@ -290,7 +287,7 @@ export default function GenerationReviewPage() {
               <EmptyState
                 icon={TriangleAlert}
                 title="Tidak ada soal"
-                description="Generasi ini tidak menghasilkan soal. Buat generasi baru dari halaman Generasi Soal."
+                description="Coba buat generasi baru dari halaman Generasi Soal."
               />
             </Panel>
           )
@@ -318,12 +315,11 @@ export default function GenerationReviewPage() {
       />
       <ConfirmDialog
         open={acceptingAll}
-        title={`Terima ${pending.length} soal`}
+        title={`Terima ${pending.length} soal?`}
         description={
           <>
-            Semua soal yang belum direview akan masuk ke bank soal.
-            {flagged > 0 && ` ${flagged} di antaranya memiliki peringatan yang sebaiknya diperiksa dahulu.`} Soal yang
-            sudah diterima tetap dapat diubah atau dihapus di bank soal.
+            Semua soal yang belum ditinjau masuk ke bank soal.
+            {flagged > 0 && ` ${flagged} di antaranya memiliki peringatan yang sebaiknya diperiksa terlebih dahulu.`}
           </>
         }
         confirmLabel="Terima semua"
@@ -333,21 +329,26 @@ export default function GenerationReviewPage() {
       />
       <ConfirmDialog
         open={rejectingAll}
-        title={`Tolak ${pending.length} soal`}
-        description="Semua soal yang belum direview akan ditolak dan tidak masuk ke bank soal. Soal yang sudah diterima tidak berubah. Tindakan ini tidak dapat dibatalkan."
+        title={`Tolak ${pending.length} soal?`}
+        description="Semua soal yang belum ditinjau ditolak dan tidak masuk ke bank soal. Soal yang sudah diterima tidak berubah."
+        consequences={["Soal yang ditolak tidak dapat diterima kembali."]}
         confirmLabel="Tolak semua"
         onConfirm={rejectAll}
         onClose={() => setRejectingAll(false)}
       />
       <ConfirmDialog
         open={deleting}
-        title="Hapus riwayat generasi"
-        description="Riwayat generasi ini beserta soal yang belum diterima atau ditolak akan dihapus permanen. Soal yang sudah diterima tetap ada di bank soal. Data ini juga tidak lagi ikut dalam ekspor evaluasi. Tindakan ini tidak dapat dibatalkan."
-        confirmLabel="Hapus"
+        title="Hapus riwayat generasi?"
+        description={`${materialName(data)} · ${formatDateTime(data.created_at)}`}
+        consequences={[
+          "Soal yang belum diterima atau sudah ditolak ikut terhapus.",
+          "Soal yang sudah diterima tetap ada di bank soal.",
+        ]}
+        confirmLabel="Hapus riwayat"
         onConfirm={remove}
         onClose={() => setDeleting(false)}
       />
       <ScrollTopButton />
-    </div>
+    </Page>
   )
 }

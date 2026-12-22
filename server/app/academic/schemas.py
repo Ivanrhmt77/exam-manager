@@ -214,6 +214,13 @@ class AdminSummary(BaseModel):
     courses: int
     classes: int
     active_classes: int
+    departments: int
+    study_programs: int
+    inactive_users: int
+    password_not_changed: int
+    courses_without_lecturer: int
+    active_classes_without_students: int
+    students_without_active_class: int
 
 
 class YearStartsSet(BaseModel):

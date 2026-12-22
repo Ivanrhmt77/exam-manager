@@ -45,9 +45,9 @@ const POLL_INTERVAL_MS = 3000
 
 export const STATUS_LABELS: Record<MaterialStatus, string> = {
   pending: "Menunggu",
-  extracting: "Ekstraksi",
-  segmenting: "Pembagian topik",
-  chunking: "Chunking",
+  extracting: "Membaca isi",
+  segmenting: "Membagi topik",
+  chunking: "Memotong teks",
   ready: "Siap",
   failed: "Gagal",
 }

@@ -51,7 +51,14 @@ const YEAR_OPTIONS = Array.from({ length: 6 }, (_, index) => {
 })
 const DAY_OPTIONS = DAYS.map((day) => ({ value: day, label: day }))
 
-export default function ClassFormModal({ open, classItem, courses, classes = [], onClose, onSaved }: ClassFormModalProps) {
+export default function ClassFormModal({
+  open,
+  classItem,
+  courses,
+  classes = [],
+  onClose,
+  onSaved,
+}: ClassFormModalProps) {
   const [values, setValues] = useState<ClassFormValues>(EMPTY)
   const [errors, setErrors] = useState<Partial<Record<keyof ClassFormValues, string>>>({})
   const [error, setError] = useState<string | null>(null)
@@ -181,11 +188,7 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
       open={open}
       onClose={() => !saving && onClose()}
       title={creating ? "Tambah kelas" : "Ubah kelas"}
-      description={
-        classItem
-          ? classItem.name
-          : "Huruf kelas diberikan otomatis per dosen, mata kuliah, dan periode. Pilihan dosen hanya berisi dosen yang ditugaskan ke mata kuliah tersebut."
-      }
+      description={classItem ? classItem.name : "Huruf kelas diberikan otomatis."}
       size="lg"
     >
       <form onSubmit={submit} noValidate>
@@ -219,9 +222,9 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
               />
             </>
           ) : (
-            <div className="rounded-lg bg-neutral-50 px-4 py-3 type-body-sm text-neutral-600">
-              {classItem.course.code} · {classItem.course.name} — {classItem.lecturer.name}. Mata kuliah, dosen, dan huruf kelas
-              tidak dapat diubah.
+            <div className="rounded-lg bg-surface-muted px-4 py-3 type-caption text-fg-secondary">
+              {classItem.course.code} · {classItem.course.name} — {classItem.lecturer.name}. Mata kuliah, dosen, dan
+              huruf kelas tidak dapat diubah.
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -247,11 +250,11 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
               disabled={saving}
             />
           </div>
-          <p className="-mt-2 type-body-sm text-neutral-500">
+          <p className="-mt-2 type-caption text-fg-muted">
             Status kelas mengikuti periode akademik: Aktif bila periodenya sama dengan periode sekarang.
           </p>
           {predictedLetter && (
-            <div className="rounded-lg bg-primary-50 px-4 py-3 type-body-sm text-primary-700">
+            <div className="rounded-lg bg-primary-50 px-4 py-3 type-caption text-primary-700">
               Kelas ini akan menjadi <span className="font-semibold">Kelas {predictedLetter}</span>
               {assignedIds.has(values.lecturer_id) ? "." : "; dosen akan ditugaskan sebagai pengampu mata kuliah ini."}
             </div>
@@ -266,7 +269,14 @@ export default function ClassFormModal({ open, classItem, courses, classes = [],
               onChange={set("schedule_day")}
               disabled={saving}
             />
-            <FormField id="class-start" type="time" label="Mulai" value={values.schedule_start_time} onChange={set("schedule_start_time")} disabled={saving} />
+            <FormField
+              id="class-start"
+              type="time"
+              label="Mulai"
+              value={values.schedule_start_time}
+              onChange={set("schedule_start_time")}
+              disabled={saving}
+            />
             <FormField
               id="class-end"
               type="time"

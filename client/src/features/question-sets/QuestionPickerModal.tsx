@@ -38,7 +38,14 @@ type PickerFilters = { q: string; topic_id: string; question_type: string; diffi
 
 const EMPTY_FILTERS: PickerFilters = { q: "", topic_id: "", question_type: "", difficulty: "", page: 1 }
 
-export default function QuestionPickerModal({ open, courseId, topics, added, onClose, onAdd }: QuestionPickerModalProps) {
+export default function QuestionPickerModal({
+  open,
+  courseId,
+  topics,
+  added,
+  onClose,
+  onAdd,
+}: QuestionPickerModalProps) {
   const [filters, setFilters] = useState<PickerFilters>(EMPTY_FILTERS)
   const [search, setSearch] = useState("")
   const [selected, setSelected] = useState<Map<string, Question>>(new Map())
@@ -99,13 +106,7 @@ export default function QuestionPickerModal({ open, courseId, topics, added, onC
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Tambah soal dari bank soal"
-      description="Paket soal merujuk soal di bank soal, jadi perubahan soal di bank langsung terlihat di paket."
-      size="lg"
-    >
+    <Modal open={open} onClose={onClose} title="Tambah soal dari bank soal" size="lg">
       <ModalBody className="gap-3">
         <div className="flex flex-wrap gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="Cari teks soal" />
@@ -140,7 +141,7 @@ export default function QuestionPickerModal({ open, courseId, topics, added, onC
             />
           </div>
         </div>
-        <div className="rounded-lg border border-neutral-200">
+        <div className="rounded-lg border border-line">
           {loading && !data ? (
             <LoadingRows rows={4} />
           ) : error ? (
@@ -152,18 +153,18 @@ export default function QuestionPickerModal({ open, courseId, topics, added, onC
               <EmptyState
                 icon={FileQuestion}
                 title="Bank soal masih kosong"
-                description="Tambahkan soal di halaman Bank Soal atau terima soal hasil generasi AI."
+                description="Tambahkan soal di Bank Soal atau terima soal dari Generasi Soal."
               />
             )
           ) : (
             <>
-              <ul className="divide-y divide-neutral-100">
+              <ul className="divide-y divide-line-subtle">
                 {items.map((question) => {
                   const inExam = added.has(question.id)
                   return (
                     <li key={question.id}>
                       <label
-                        className={`flex items-start gap-3 px-4 py-3 ${inExam ? "opacity-60" : "cursor-pointer hover:bg-neutral-50"}`}
+                        className={`flex items-start gap-3 px-4 py-3 ${inExam ? "opacity-60" : "cursor-pointer hover:bg-surface-muted"}`}
                       >
                         <input
                           type="checkbox"
@@ -175,12 +176,12 @@ export default function QuestionPickerModal({ open, courseId, topics, added, onC
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <QuestionBadges question={question} />
-                            {inExam && <span className="type-body-sm text-neutral-500">sudah di paket</span>}
+                            {inExam && <span className="type-caption text-fg-muted">sudah di paket</span>}
                           </span>
-                          <span className="mt-1.5 line-clamp-2 type-body-md whitespace-pre-line text-neutral-900">
+                          <span className="mt-1.5 line-clamp-2 type-body whitespace-pre-line text-fg">
                             <MathText text={question.question_text} />
                           </span>
-                          <span className="mt-1 block type-body-sm text-neutral-500">
+                          <span className="mt-1 block type-caption text-fg-muted">
                             Topik: {topicLabel(question)?.name ?? "-"}
                           </span>
                         </span>
@@ -189,7 +190,7 @@ export default function QuestionPickerModal({ open, courseId, topics, added, onC
                   )
                 })}
               </ul>
-              <div className="border-t border-neutral-200">
+              <div className="border-t border-line">
                 <Pagination
                   page={filters.page}
                   pages={pageCount(total, PAGE_SIZE)}

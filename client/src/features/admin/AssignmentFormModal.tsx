@@ -17,7 +17,13 @@ type AssignmentFormModalProps = {
   onSaved: (assignment: Assignment) => void
 }
 
-export default function AssignmentFormModal({ open, courses, assignments, onClose, onSaved }: AssignmentFormModalProps) {
+export default function AssignmentFormModal({
+  open,
+  courses,
+  assignments,
+  onClose,
+  onSaved,
+}: AssignmentFormModalProps) {
   const lecturers = useAsync(() => (open ? adminApi.users("lecturer") : Promise.resolve([])), [open])
   const [courseId, setCourseId] = useState("")
   const [lecturerId, setLecturerId] = useState("")
@@ -69,12 +75,7 @@ export default function AssignmentFormModal({ open, courses, assignments, onClos
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={() => !saving && onClose()}
-      title="Tugaskan dosen"
-      description="Dosen yang ditugaskan dapat mengakses mata kuliah ini dan dapat dipilih saat membuat kelasnya."
-    >
+    <Modal open={open} onClose={() => !saving && onClose()} title="Tugaskan dosen">
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}

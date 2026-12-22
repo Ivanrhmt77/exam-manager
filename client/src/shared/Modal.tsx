@@ -25,19 +25,19 @@ export default function Modal({ open, onClose, title, description, size = "md", 
         <Dialog.Viewport className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:items-center sm:p-6">
           <Dialog.Popup
             className={cn(
-              "relative flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl sm:max-h-[calc(100dvh-3rem)] border border-neutral-200 bg-white shadow-xl transition-all duration-150 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+              "relative flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl border border-line bg-surface shadow-xl transition-all duration-150 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 sm:max-h-[calc(100dvh-3rem)]",
               size === "lg" ? "max-w-2xl" : "max-w-lg",
             )}
           >
-            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-200 px-6 py-4">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 py-4">
               <div className="min-w-0">
-                <Dialog.Title className="type-title-lg text-neutral-900">{title}</Dialog.Title>
+                <Dialog.Title className="type-section-title text-fg">{title}</Dialog.Title>
                 {description && (
-                  <Dialog.Description className="mt-1 type-body-sm text-neutral-500">{description}</Dialog.Description>
+                  <Dialog.Description className="mt-1 type-caption text-fg-muted">{description}</Dialog.Description>
                 )}
               </div>
               <Dialog.Close
-                className="-mr-2 rounded-md p-1.5 text-neutral-400 outline-none hover:bg-neutral-100 hover:text-neutral-700 focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="-mr-2 rounded-md p-1.5 text-fg-subtle outline-none hover:bg-surface-hover hover:text-fg-secondary focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label="Tutup"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -59,7 +59,7 @@ export function ModalBody({ children, className }: { children: ReactNode; classN
 
 export function ModalFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-neutral-200 bg-neutral-50 px-6 py-3">
+    <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-line bg-surface-muted px-6 py-3">
       {children}
     </div>
   )

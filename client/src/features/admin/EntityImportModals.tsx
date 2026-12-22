@@ -24,7 +24,14 @@ import {
 } from "@/features/admin/importers"
 import { useState } from "react"
 import Badge from "@/shared/Badge"
-import { DELIVERY_LABELS, TERM_LABELS, formatAcademicYear, type Course, type DeliveryType, type Term } from "@/shared/academic"
+import {
+  DELIVERY_LABELS,
+  TERM_LABELS,
+  formatAcademicYear,
+  type Course,
+  type DeliveryType,
+  type Term,
+} from "@/shared/academic"
 
 type ModalBaseProps = {
   open: boolean
@@ -42,12 +49,16 @@ export function UserImportModal({ role, ...props }: ModalBaseProps & { role: Man
     { header: number, value: (row) => row.number, className: "px-3 tabular-nums" },
     { header: UNIT_LABEL[role], value: (row) => row.unit, className: "max-w-48 truncate px-3" },
   ]
-  const unitColumn = role === "lecturer" ? "departemen (kode atau nama)" : "prodi (mis. S.Tr. Teknik Informatika)"
+  const unitColumn = role === "lecturer" ? "departemen" : "prodi"
   return (
     <ImportModal<UserImportRow>
       {...props}
       title={`Impor ${NOUNS[role]}`}
-      description={`Unggah file CSV atau JSON berisi kolom nama, email, ${number.toLowerCase()}, dan ${unitColumn}. Password awal setiap akun sama dengan ${number}.`}
+      required={["nama", "email", number.toLowerCase(), unitColumn]}
+      notes={[
+        role === "lecturer" ? "Departemen diisi kode atau nama." : "Prodi diisi seperti S.Tr. Teknik Informatika.",
+        `Kata sandi awal setiap akun sama dengan ${number}.`,
+      ]}
       noun={NOUNS[role]}
       templateName={`template-impor-${NOUNS[role]}.csv`}
       templateCsv={USER_TEMPLATES[role]}
@@ -86,7 +97,8 @@ export function CourseImportModal(props: ModalBaseProps) {
     <ImportModal<CourseImportRow>
       {...props}
       title="Impor mata kuliah"
-      description="Unggah file CSV atau JSON berisi kolom kode, nama, sks, kategori, dan jenis (deskripsi opsional). Dosen pengampu ditugaskan di halaman Penugasan Dosen."
+      required={["kode", "nama", "sks", "kategori", "jenis"]}
+      optional={["deskripsi"]}
       noun="mata kuliah"
       templateName="template-impor-mata-kuliah.csv"
       templateCsv={COURSE_TEMPLATE}
@@ -96,7 +108,13 @@ export function CourseImportModal(props: ModalBaseProps) {
         const parsed = parseImportFile(COURSE_FIELDS, fileName, text)
         if (parsed.error) return parsed
         const existing = await adminApi.courses()
-        return { rows: previewCourseRows(parsed.rows, existing.map((course) => course.code)), error: null }
+        return {
+          rows: previewCourseRows(
+            parsed.rows,
+            existing.map((course) => course.code),
+          ),
+          error: null,
+        }
       }}
       submit={adminApi.importCourses}
     />
@@ -143,7 +161,12 @@ export function ClassImportModal(props: ModalBaseProps) {
     <ImportModal<ClassImportRow>
       {...props}
       title="Impor kelas"
-      description="Unggah file CSV atau JSON berisi kolom kode_mk dan nip (tahun, semester, hari, jam_mulai, jam_selesai, dan ruang opsional). Tahun dan semester kosong berarti periode sekarang. Dosen yang belum ditugaskan ke mata kuliahnya akan ditugaskan otomatis. Huruf kelas diberikan otomatis sesuai urutan baris."
+      required={["kode_mk", "nip"]}
+      optional={["tahun", "semester", "hari", "jam_mulai", "jam_selesai", "ruang"]}
+      notes={[
+        "Tahun dan semester kosong berarti periode sekarang.",
+        "Dosen yang belum ditugaskan ke mata kuliahnya akan ditugaskan otomatis.",
+      ]}
       noun="kelas"
       templateName="template-impor-kelas.csv"
       templateCsv={CLASS_TEMPLATE}

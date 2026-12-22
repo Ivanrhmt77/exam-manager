@@ -6,7 +6,10 @@ import { pageCount } from "@/lib/pagination"
 import { useAsync } from "@/lib/useAsync"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
+import RowActions from "@/shared/RowActions"
+import { SelectCheckbox } from "@/shared/selection"
 import Pagination from "@/shared/Pagination"
 import SearchInput from "@/shared/SearchInput"
 import SelectField from "@/shared/SelectField"
@@ -48,10 +51,11 @@ export default function QuestionBankPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Question | null>(null)
   const [deleting, setDeleting] = useState<string[] | null>(null)
-  const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selecting, setSelecting] = useState(false)
   const items = data?.items ?? []
   const pageSelected = items.length > 0 && items.every((question) => selected.has(question.id))
+  const pagePartly = !pageSelected && items.some((question) => selected.has(question.id))
   const total = data?.total ?? 0
   const pages = pageCount(total, PAGE_SIZE)
   const filtered = hasActiveFilters(filters)
@@ -111,8 +115,8 @@ export default function QuestionBankPage() {
     })
 
   const stopSelecting = () => {
-    setSelecting(false)
     setSelected(new Set())
+    setSelecting(false)
   }
 
   const remove = async () => {
@@ -130,54 +134,16 @@ export default function QuestionBankPage() {
   }
 
   return (
-    <div className="space-y-5 p-6">
+    <Page>
       <PageHeader
         title="Bank Soal"
-        description={`${course.code} · ${course.name}`}
         actions={
-          <>
-            {total > 0 && !selecting && (
-              <Button variant="outline" onClick={() => setSelecting(true)}>
-                <ListChecks aria-hidden="true" />
-                Pilih
-              </Button>
-            )}
-            <Button onClick={openCreate}>
-              <Plus aria-hidden="true" />
-              Tambah soal
-            </Button>
-          </>
+          <Button onClick={openCreate}>
+            <Plus aria-hidden="true" />
+            Tambah soal
+          </Button>
         }
       />
-      {selecting && (
-        <Panel className="flex min-h-14 flex-wrap items-center gap-3 px-5 py-2.5">
-          <label className="flex cursor-pointer items-center gap-3 type-label-lg text-neutral-700">
-            <input
-              type="checkbox"
-              className="size-4 accent-primary-600"
-              checked={pageSelected}
-              disabled={items.length === 0}
-              onChange={togglePage}
-            />
-            Pilih semua di halaman ini
-          </label>
-          <span className="type-body-sm text-neutral-500">{selected.size} dipilih</span>
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setDeleting([...selected])}
-              disabled={selected.size === 0}
-              className="text-danger-700 hover:bg-danger-50 hover:text-danger-700"
-            >
-              <Trash2 aria-hidden="true" />
-              Hapus terpilih ({selected.size})
-            </Button>
-            <Button variant="outline" onClick={stopSelecting}>
-              Batal
-            </Button>
-          </div>
-        </Panel>
-      )}
       <Panel>
         <PanelToolbar>
           <SearchInput value={search} onChange={setSearch} placeholder="Cari teks soal" />
@@ -238,6 +204,42 @@ export default function QuestionBankPage() {
             </Button>
           )}
         </PanelToolbar>
+        <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-line-subtle bg-surface-muted px-5 py-2">
+          {selecting && (
+            <SelectCheckbox
+              label="Pilih semua soal di halaman ini"
+              checked={pageSelected}
+              indeterminate={pagePartly}
+              onChange={togglePage}
+            />
+          )}
+          <span className="type-label text-fg-secondary tabular-nums">{data ? `${total} soal` : "Memuat…"}</span>
+          <div className="ml-auto">
+            {selecting ? (
+              <div className="flex animate-fade-in items-center gap-2">
+                <span className="type-label whitespace-nowrap text-fg-secondary tabular-nums">
+                  {selected.size} dipilih
+                </span>
+                <Button
+                  onClick={() => setDeleting([...selected])}
+                  disabled={selected.size === 0}
+                  className="bg-danger-600 text-white hover:bg-danger-700"
+                >
+                  <Trash2 aria-hidden="true" />
+                  Hapus
+                </Button>
+                <Button variant="outline" onClick={stopSelecting}>
+                  Batal
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" onClick={() => setSelecting(true)} disabled={items.length === 0}>
+                <ListChecks aria-hidden="true" />
+                Pilih
+              </Button>
+            )}
+          </div>
+        </div>
         {loading && !data ? (
           <LoadingRows />
         ) : error ? (
@@ -247,7 +249,7 @@ export default function QuestionBankPage() {
             <EmptyState
               icon={FilterX}
               title="Tidak ada soal yang cocok"
-              description="Ubah kata kunci atau filter untuk melihat soal lain."
+              description="Ubah kata kunci atau filter."
               action={
                 <Button variant="outline" onClick={clearFilters}>
                   Hapus filter
@@ -258,7 +260,7 @@ export default function QuestionBankPage() {
             <EmptyState
               icon={FileQuestion}
               title="Bank soal masih kosong"
-              description="Tambahkan soal secara manual. Soal hasil generasi AI yang Anda terima juga masuk ke sini."
+              description="Tambahkan soal secara manual atau terima soal dari Generasi Soal."
               action={
                 <Button onClick={openCreate}>
                   <Plus aria-hidden="true" />
@@ -269,27 +271,30 @@ export default function QuestionBankPage() {
           )
         ) : (
           <>
-            <ul className="divide-y divide-neutral-100">
+            <ul className="divide-y divide-line-subtle">
               {items.map((question) => (
-                <li key={question.id} className="flex items-start gap-3 px-5 py-4 transition-colors hover:bg-neutral-50">
+                <li
+                  key={question.id}
+                  className={`flex items-start gap-3 px-5 py-4 transition-colors ${selected.has(question.id) ? "bg-primary-50/60" : "hover:bg-surface-muted"}`}
+                >
                   {selecting && (
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 shrink-0 accent-primary-600"
-                      checked={selected.has(question.id)}
-                      onChange={() => toggle(question.id)}
-                      aria-label="Pilih soal"
-                    />
+                    <span className="pt-0.5">
+                      <SelectCheckbox
+                        label="Pilih soal"
+                        checked={selected.has(question.id)}
+                        onChange={() => toggle(question.id)}
+                      />
+                    </span>
                   )}
                   <div className="min-w-0 flex-1">
                     <QuestionBadges question={question} />
                     <Link
                       to={`/courses/${course.id}/bank/${question.id}`}
-                      className="mt-2 line-clamp-2 type-body-md whitespace-pre-line text-neutral-900 hover:text-primary-700 hover:underline"
+                      className="mt-2 line-clamp-2 type-label whitespace-pre-line text-fg hover:text-primary-700 hover:underline"
                     >
                       <MathText text={question.question_text} />
                     </Link>
-                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 type-body-sm text-neutral-500">
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 type-caption text-fg-muted">
                       <span className="inline-flex items-center gap-1.5">
                         Topik: <SourceName label={topicLabel(question)} />
                       </span>
@@ -298,20 +303,17 @@ export default function QuestionBankPage() {
                       </span>
                     </div>
                   </div>
-                  {!selecting && (
-                  <div className="flex shrink-0 gap-1">
-                    <Button variant="ghost" size="icon-sm" onClick={() => openEdit(question)} aria-label="Ubah soal" title="Ubah">
-                      <Pencil aria-hidden="true" />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" onClick={() => setDeleting([question.id])} aria-label="Hapus soal" title="Hapus">
-                      <Trash2 className="text-danger-600" aria-hidden="true" />
-                    </Button>
-                  </div>
-                  )}
+                  <RowActions
+                    name="soal"
+                    primary={{ label: "Ubah", icon: Pencil, onClick: () => openEdit(question) }}
+                    actions={[
+                      { label: "Hapus soal", icon: Trash2, danger: true, onSelect: () => setDeleting([question.id]) },
+                    ]}
+                  />
                 </li>
               ))}
             </ul>
-            <div className="border-t border-neutral-200">
+            <div className="border-t border-line">
               <Pagination
                 page={filters.page}
                 pages={pages}
@@ -335,12 +337,17 @@ export default function QuestionBankPage() {
       />
       <ConfirmDialog
         open={deleting !== null}
-        title={deleting && deleting.length > 1 ? `Hapus ${deleting.length} soal` : "Hapus soal"}
-        description={`${deleting && deleting.length > 1 ? `${deleting.length} soal terpilih` : "Soal ini"} akan dihapus permanen dari bank soal dan dikeluarkan dari paket soal yang memuatnya. Ujian yang sudah dibuat tetap menyimpan salinannya. Tindakan ini tidak dapat dibatalkan.`}
+        title={deleting && deleting.length > 1 ? `Hapus ${deleting.length} soal?` : "Hapus soal ini?"}
+        description="Ujian yang sudah dibuat tetap menyimpan salinan soalnya."
+        consequences={[
+          `${deleting && deleting.length > 1 ? `${deleting.length} soal terpilih` : "Soal ini"} dihapus permanen dari bank soal.`,
+          "Soal dikeluarkan dari paket soal yang memuatnya.",
+        ]}
+        requirePhrase={(deleting?.length ?? 0) >= 5}
         confirmLabel="Hapus"
         onConfirm={remove}
         onClose={() => setDeleting(null)}
       />
-    </div>
+    </Page>
   )
 }

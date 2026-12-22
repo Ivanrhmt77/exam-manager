@@ -18,7 +18,7 @@ export default function Alert({ variant, children }: AlertProps) {
   const { icon: Icon, className } = VARIANTS[variant]
   return (
     <div
-      className={cn("flex items-start gap-2 rounded-lg border p-3 type-body-sm", className)}
+      className={cn("flex items-start gap-2 rounded-lg border p-3 type-caption", className)}
       role={variant === "error" ? "alert" : "status"}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

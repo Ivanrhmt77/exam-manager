@@ -47,27 +47,20 @@ api.interceptors.response.use(
   (response) => response,
   (error: AxiosError<{ detail?: unknown }>) => {
     const hadToken = Boolean(error.config?.headers?.Authorization)
-    const kind = classifyAuthError(
-      error.response?.status,
-      error.response?.data?.detail,
-      error.config?.url,
-      hadToken,
-    )
+    const kind = classifyAuthError(error.response?.status, error.response?.data?.detail, error.config?.url, hadToken)
     if (kind && authErrorHandler) authErrorHandler(kind)
     return Promise.reject(error)
   },
 )
 
 const DETAIL_MESSAGES: Record<string, string> = {
-  "Incorrect email or password": "Email atau password salah.",
-  "Current password is incorrect": "Password saat ini salah.",
-  "New password must differ from the current password":
-    "Password baru harus berbeda dari password saat ini.",
+  "Incorrect email or password": "Email atau kata sandi salah.",
+  "Current password is incorrect": "Kata sandi saat ini salah.",
+  "New password must differ from the current password": "Kata sandi baru harus berbeda dari kata sandi saat ini.",
   "Not authenticated": "Sesi Anda berakhir. Silakan masuk kembali.",
   "Invalid token": "Sesi Anda berakhir. Silakan masuk kembali.",
-  PASSWORD_CHANGE_REQUIRED: "Anda harus mengganti password terlebih dahulu.",
-  "You don't have permission to access this resource":
-    "Anda tidak memiliki akses ke halaman ini.",
+  PASSWORD_CHANGE_REQUIRED: "Anda harus mengganti kata sandi terlebih dahulu.",
+  "You don't have permission to access this resource": "Anda tidak memiliki akses ke halaman ini.",
   "Email already registered": "Email sudah terdaftar.",
   "NIP already registered": "NIP sudah terdaftar.",
   "NRP already registered": "NRP sudah terdaftar.",
@@ -84,15 +77,15 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "user_id must belong to an existing lecturer": "Dosen tidak ditemukan.",
   "Lecturer is already assigned to this course": "Dosen sudah ditugaskan pada mata kuliah ini.",
   "Assignment not found": "Penugasan dosen tidak ditemukan.",
-  "Lecturer is not assigned to this course": "Dosen belum ditugaskan ke mata kuliah ini. Tugaskan di halaman Penugasan Dosen.",
+  "Lecturer is not assigned to this course":
+    "Dosen belum ditugaskan ke mata kuliah ini. Tugaskan di halaman Penugasan Dosen.",
   "Department not found": "Departemen tidak ditemukan.",
   "Study program not found": "Program studi tidak ditemukan.",
   "Department code or name already registered": "Kode atau nama departemen sudah terdaftar.",
   "Study program already registered": "Program studi dengan jenjang dan nama ini sudah terdaftar.",
   "Department still has study programs or lecturers":
     "Departemen masih memiliki program studi atau dosen. Pindahkan atau hapus terlebih dahulu.",
-  "Study program still has students":
-    "Program studi masih dipakai mahasiswa. Pindahkan mahasiswanya terlebih dahulu.",
+  "Study program still has students": "Program studi masih dipakai mahasiswa. Pindahkan mahasiswanya terlebih dahulu.",
   "study_program_id must reference an existing study program": "Program studi tidak ditemukan.",
   "department_id must reference an existing department": "Departemen tidak ditemukan.",
   "course_id must reference an existing course": "Mata kuliah tidak ditemukan.",
@@ -131,7 +124,8 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "topic_id must reference one of your topics in this course": "Topik tidak ditemukan pada mata kuliah ini.",
   "material_id must reference one of your materials in this course": "Materi tidak ditemukan pada mata kuliah ini.",
   "Exam not found": "Ujian tidak ditemukan.",
-  "Exam already has attempts": "Ujian sudah dikerjakan mahasiswa sehingga tidak dapat diubah, diambil ulang, dibatalkan terbitnya, atau dihapus.",
+  "Exam already has attempts":
+    "Ujian sudah dikerjakan mahasiswa sehingga tidak dapat diubah, diambil ulang, dibatalkan terbitnya, atau dihapus.",
   "Exam must be scheduled before publishing": "Isi jadwal ujian sebelum menerbitkan.",
   "Exam schedule has already ended": "Jadwal ujian sudah lewat. Ubah jadwal sebelum menerbitkan.",
   "Attempt not found": "Pengerjaan tidak ditemukan.",
@@ -153,8 +147,7 @@ const DETAIL_MESSAGES: Record<string, string> = {
     "Soal tidak ditemukan di bank soal mata kuliah ini. Muat ulang halaman.",
   "class_ids must reference your classes of this course in the exam period":
     "Kelas harus kelas Anda untuk mata kuliah ini pada periode ujian.",
-  "class_ids must reference active classes":
-    "Hanya kelas aktif pada periode berjalan yang dapat dipilih.",
+  "class_ids must reference active classes": "Hanya kelas aktif pada periode berjalan yang dapat dipilih.",
   "Not enough questions in the bank for the distribution":
     "Soal di bank soal tidak cukup untuk distribusi ini. Kurangi jumlah atau ubah filter.",
   "PDF conversion failed": "Gagal membuat PDF. Coba lagi atau unduh DOCX.",

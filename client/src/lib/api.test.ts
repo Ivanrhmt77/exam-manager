@@ -26,8 +26,8 @@ describe("classifyAuthError", () => {
 
 describe("getApiErrorMessage", () => {
   it("translates known backend messages", () => {
-    expect(getApiErrorMessage(apiError(401, "Incorrect email or password"))).toBe("Email atau password salah.")
-    expect(getApiErrorMessage(apiError(400, "Current password is incorrect"))).toBe("Password saat ini salah.")
+    expect(getApiErrorMessage(apiError(401, "Incorrect email or password"))).toBe("Email atau kata sandi salah.")
+    expect(getApiErrorMessage(apiError(400, "Current password is incorrect"))).toBe("Kata sandi saat ini salah.")
     expect(getApiErrorMessage(apiError(409, "Email already registered"))).toBe("Email sudah terdaftar.")
   })
 

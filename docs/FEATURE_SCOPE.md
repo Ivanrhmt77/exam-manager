@@ -66,7 +66,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | MAT-1 | Unggah materi PDF/DOCX/PPTX/TXT ke satu mata kuliah | Batas ukuran awal 20 MB (asumsi A-09) |
 | MAT-2 | Daftar materi dengan status pemrosesan (polling) | |
 | MAT-3 | Detail materi: topik dan chunk | |
-| MAT-4 | Edit judul/deskripsi; hapus materi satu per satu atau massal (mode Pilih, D-41), dengan konfirmasi dampak | Soal tetap ada dengan tanda "materi dihapus" (D-31); ditolak (409) selama ada generasi berjalan |
+| MAT-4 | Edit judul/deskripsi; hapus materi satu per satu atau massal (mode Pilih, D-41, D-63, D-64), dengan konfirmasi dampak | Soal tetap ada dengan tanda "materi dihapus" (D-31); ditolak (409) selama ada generasi berjalan |
 | MAT-5 | Proses ulang materi yang gagal atau ingin disegmentasi ulang | |
 | MAT-6 | Pratinjau file asli per halaman di detail materi (semua format) dan unduh file asli | D-36; DOCX/PPTX/TXT dikonversi ke PDF dengan LibreOffice |
 | PROC-1 | Ekstraksi teks terstruktur (title/teks + halaman); tabel PDF disusun ulang per baris | `pdfminer.six`, `pypdf`, python-docx, python-pptx. Gambar berupa shape/SmartArt/chart di PPTX/DOCX tidak terbaca (D-29) |
@@ -82,7 +82,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 |---|---|---|
 | TOP-1 | Daftar topik milik dosen per mata kuliah (kartu) + materi yang memuatnya + jumlah materi/chunk/soal | Dihitung lewat query; jumlah soal per topik efektif (M6) |
 | TOP-2 | Koreksi topik: ubah nama, hapus topik | Persyaratan PROJECT_CONTEXT 4.6; topik hanya dibuat dari materi, tanpa tambah topik manual (D-39); hapus topik ikut menghapus bagian materi dan chunk-nya (D-38) |
-| TOP-4 | Hapus topik massal (mode Pilih lalu hapus) dan hapus semua topik tanpa materi | D-38, D-39 |
+| TOP-4 | Hapus topik massal (Pilih lalu hapus) dan hapus semua topik tanpa materi | D-38, D-39, D-63 |
 
 ### 1.5 Generasi soal otomatis — M7
 
@@ -157,8 +157,8 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | ID | Fitur | Milestone induk |
 |---|---|---|
 | PRO-1 | Halaman profil (semua role): data akun + ganti password | M1 |
-| DASH-1 | Dashboard admin: jumlah dosen, mahasiswa, mata kuliah, kelas | M2 |
-| DASH-2 | Dashboard dosen: kartu ringkasan (mata kuliah, materi, soal, soal AI) + daftar mata kuliah | M5/M7 |
+| DASH-1 | Beranda admin: jumlah dosen, mahasiswa, mata kuliah, kelas; periode akademik; daftar Perlu perhatian (mata kuliah tanpa dosen, kelas aktif tanpa peserta, mahasiswa tanpa kelas aktif, belum ganti kata sandi, akun nonaktif) | M2, D-64 |
+| DASH-2 | Beranda dosen dan Ringkasan mata kuliah: statistik (kelas, materi, topik, bank soal, soal AI, paket soal, ujian per status), daftar Perlu tindakan (esai perlu dinilai, generasi belum ditinjau, materi gagal/diproses), komposisi bank soal, daftar mata kuliah/kelas | M5/M7, D-64 |
 | DASH-3 | Dashboard mahasiswa: sapaan + ringkasan akun | M1 |
 | ADM-7 | Admin reset password pengguna (kembali ke NIP/NRP + `must_change_password`) | M2 |
 | ADM-8 | Tambah peserta kelas massal (tempel daftar NRP) | M2 |
@@ -169,9 +169,10 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | GEN-7 | "Simpan semua" pada layar review | M7 (tombol "Terima semua" dan "Tolak semua", D-43, D-44) |
 | TOP-3 | Gabung dua topik (materi topik asal menjadi bagian topik tujuan; nama hasil: nama tujuan, nama asal, atau nama baru); topik mencatat topik yang digabung ke dalamnya dan dapat **dipisahkan** kembali | M5, D-39, D-40 |
 | COM-1 | Pagination, loading/empty/error state, toast, konfirmasi hapus | tiap milestone |
+| COM-2 | **Hapus massal di semua daftar CRUD** (dosen, mahasiswa, departemen, program studi, mata kuliah, penugasan dosen, kelas, peserta kelas, materi, topik, bank soal, riwayat generasi, paket soal, ujian) lewat tombol **Pilih** (mode pilih dengan kotak centang, D-64) + konfirmasi; data penting dan penghapusan ≥ 5 item wajib mengetik HAPUS | D-63; tanpa endpoint baru (hapus satu per satu lewat endpoint yang ada, kecuali materi/topik/soal yang sudah punya endpoint massal) |
 | OPS-1 | Seed data demo (`python -m app.seed`) | sudah ada |
 | EVAL-1 | Ekspor data evaluasi (CSV): waktu respons, penerimaan, edit, mode segmentasi | M11 |
-| DASH-4 | Dashboard mahasiswa: ujian yang sedang berlangsung dan akan datang | M9 (D-46) |
+| DASH-4 | Beranda mahasiswa: ujian yang dapat dikerjakan dan akan datang, rata-rata nilai, kelas aktif, nilai terbaru | M9 (D-46), D-64 |
 | GRD-8 | Ekspor rekap nilai ujian (CSV, dibuat di browser dari daftar peserta) | M10 (D-46) |
 
 ## 3. Ditunda (setelah Core, bila waktu ada)

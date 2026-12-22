@@ -7,7 +7,17 @@ import { useAsync } from "@/lib/useAsync"
 import Badge from "@/shared/Badge"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
+import RowActions from "@/shared/RowActions"
+import {
+  BulkDeleteDialog,
+  SelectAllCell,
+  SelectCell,
+  SelectionControls,
+  deleteEach,
+  useSelection,
+} from "@/shared/selection"
 import Pagination from "@/shared/Pagination"
 import SearchInput from "@/shared/SearchInput"
 import SelectField from "@/shared/SelectField"
@@ -25,9 +35,9 @@ const STATUS_OPTIONS = [
   { value: "inactive", label: "Nonaktif" },
 ]
 
-const COPY: Record<ManagedRole, { title: string; description: string; noun: string; idLabel: string }> = {
-  lecturer: { title: "Dosen", description: "Kelola akun dosen.", noun: "dosen", idLabel: "NIP" },
-  student: { title: "Mahasiswa", description: "Kelola akun mahasiswa.", noun: "mahasiswa", idLabel: "NRP" },
+const COPY: Record<ManagedRole, { title: string; noun: string; idLabel: string }> = {
+  lecturer: { title: "Dosen", noun: "dosen", idLabel: "NIP" },
+  student: { title: "Mahasiswa", noun: "mahasiswa", idLabel: "NRP" },
 }
 
 function identifierOf(user: User, role: ManagedRole) {
@@ -37,7 +47,11 @@ function identifierOf(user: User, role: ManagedRole) {
 function unitOf(user: User, role: ManagedRole) {
   return role === "lecturer"
     ? user.department && { id: user.department.id, label: user.department.code, title: user.department.name }
-    : user.study_program && { id: user.study_program.id, label: user.study_program.label, title: user.study_program.department.name }
+    : user.study_program && {
+        id: user.study_program.id,
+        label: user.study_program.label,
+        title: user.study_program.department.name,
+      }
 }
 
 export default function UsersPage({ role }: { role: ManagedRole }) {
@@ -52,6 +66,7 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
   const [editing, setEditing] = useState<User | null>(null)
   const [action, setAction] = useState<Action | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [bulk, setBulk] = useState<User[] | null>(null)
 
   const filtered = useMemo(
     () =>
@@ -68,9 +83,12 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
       const value = unitOf(user, role)
       if (value) options.set(value.id, value.label)
     }
-    return Array.from(options, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "id"))
+    return Array.from(options, ([value, label]) => ({ value, label })).sort((a, b) =>
+      a.label.localeCompare(b.label, "id"),
+    )
   }, [data, role])
   const view = paginate(filtered, page)
+  const selection = useSelection(filtered)
 
   const openForm = (user: User | null) => {
     setEditing(user)
@@ -85,7 +103,7 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
       toast(user.is_active ? `Akun ${user.name} dinonaktifkan.` : `Akun ${user.name} diaktifkan.`)
     } else if (kind === "reset") {
       await adminApi.resetPassword(user.id)
-      toast(`Password ${user.name} direset ke ${copy.idLabel}.`)
+      toast(`Kata sandi ${user.name} diatur ulang ke ${copy.idLabel}.`)
     } else {
       await adminApi.deleteUser(user.id)
       toast(`Akun ${user.name} dihapus.`)
@@ -93,39 +111,47 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
     reload()
   }
 
-  const confirmCopy = action && {
-    toggle: {
-      title: action.user.is_active ? "Nonaktifkan akun?" : "Aktifkan akun?",
-      description: action.user.is_active
-        ? `${action.user.name} tidak dapat login dan sesi yang sedang berjalan langsung berakhir. Data tetap tersimpan.`
-        : `${action.user.name} dapat login kembali.`,
-      label: action.user.is_active ? "Nonaktifkan" : "Aktifkan",
-      tone: action.user.is_active ? ("danger" as const) : ("primary" as const),
-    },
-    reset: {
-      title: "Reset password?",
-      description: `Password ${action.user.name} dikembalikan ke ${copy.idLabel} (${identifierOf(action.user, role)}) dan wajib diganti saat login berikutnya.`,
-      label: "Reset password",
-      tone: "primary" as const,
-    },
-    delete: {
-      title: `Hapus ${copy.noun}?`,
-      description: `Akun ${action.user.name} dan keikutsertaannya di mata kuliah/kelas akan dihapus permanen. Bila akun masih memiliki data, hapus akan ditolak; nonaktifkan saja.`,
-      label: "Hapus",
-      tone: "danger" as const,
-    },
-  }[action.kind]
+  const confirmCopy =
+    action &&
+    {
+      toggle: {
+        title: action.user.is_active ? `Nonaktifkan akun ${action.user.name}?` : `Aktifkan akun ${action.user.name}?`,
+        description: action.user.is_active
+          ? "Pengguna tidak dapat masuk dan sesi yang sedang berjalan langsung berakhir. Datanya tetap tersimpan."
+          : "Pengguna dapat masuk kembali.",
+        consequences: undefined,
+        label: action.user.is_active ? "Nonaktifkan" : "Aktifkan",
+        tone: action.user.is_active ? ("danger" as const) : ("primary" as const),
+      },
+      reset: {
+        title: `Atur ulang kata sandi ${action.user.name}?`,
+        description: `Kata sandi dikembalikan ke ${copy.idLabel} (${identifierOf(action.user, role)}) dan wajib diganti saat pengguna masuk berikutnya.`,
+        consequences: undefined,
+        label: "Atur ulang kata sandi",
+        tone: "primary" as const,
+      },
+      delete: {
+        title: `Hapus akun ${action.user.name}?`,
+        description:
+          "Akun yang masih memiliki data (materi, soal, atau hasil ujian) tidak dapat dihapus. Nonaktifkan akun tersebut sebagai gantinya.",
+        consequences: [
+          `Akun ${copy.noun} ini dihapus permanen.`,
+          "Keikutsertaannya di mata kuliah dan kelas ikut dihapus.",
+        ],
+        label: "Hapus",
+        tone: "danger" as const,
+      },
+    }[action.kind]
 
   return (
-    <div className="space-y-5 p-6">
+    <Page>
       <PageHeader
         title={copy.title}
-        description={copy.description}
         actions={
           <>
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <FileUp aria-hidden="true" />
-              Impor dari file
+              Impor
             </Button>
             <Button onClick={() => openForm(null)}>
               <Plus aria-hidden="true" />
@@ -170,6 +196,9 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
               }}
             />
           </div>
+          <div className="ml-auto">
+            <SelectionControls selection={selection} onDelete={() => setBulk(selection.selected)} />
+          </div>
         </PanelToolbar>
         {loading && !data ? (
           <LoadingRows />
@@ -179,67 +208,77 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
           <EmptyState
             icon={UserX}
             title={data?.length ? "Tidak ada hasil" : `Belum ada ${copy.noun}`}
-            description={data?.length ? "Ubah kata kunci atau filter pencarian." : `Tambahkan akun ${copy.noun} pertama.`}
+            description={data?.length ? "Ubah kata kunci atau filter." : undefined}
+            action={
+              data?.length ? undefined : (
+                <Button onClick={() => openForm(null)}>
+                  <Plus aria-hidden="true" />
+                  Tambah {copy.noun}
+                </Button>
+              )
+            }
           />
         ) : (
           <>
             <Table>
               <thead>
                 <tr>
+                  <SelectAllCell selection={selection} label={`Pilih semua ${copy.noun}`} />
                   <Th>Nama</Th>
                   <Th>{copy.idLabel}</Th>
                   <Th>Email</Th>
                   <Th>{UNIT_LABEL[role]}</Th>
                   <Th>Status</Th>
-                  <Th className="text-right">Aksi</Th>
+                  <Th className="text-right">
+                    <span className="sr-only">Aksi</span>
+                  </Th>
                 </tr>
               </thead>
               <tbody>
                 {view.items.map((user) => (
-                  <Tr key={user.id}>
-                    <Td className="font-medium text-neutral-900">{user.name}</Td>
+                  <Tr key={user.id} selected={selection.isSelected(user.id)}>
+                    <SelectCell selection={selection} item={user} label={`Pilih ${user.name}`} />
+                    <Td className="font-medium text-fg">{user.name}</Td>
                     <Td className="tabular-nums">{identifierOf(user, role)}</Td>
                     <Td>{user.email}</Td>
                     <Td>
                       {unitOf(user, role) ? (
                         <span title={unitOf(user, role)!.title}>{unitOf(user, role)!.label}</span>
                       ) : (
-                        <span className="text-neutral-400">Belum diisi</span>
+                        <span className="text-fg-subtle">Belum diisi</span>
                       )}
                     </Td>
                     <Td>
                       <div className="flex flex-wrap gap-1.5">
-                        <Badge tone={user.is_active ? "success" : "neutral"}>{user.is_active ? "Aktif" : "Nonaktif"}</Badge>
-                        {user.must_change_password && <Badge tone="warning">Belum ganti password</Badge>}
+                        <Badge tone={user.is_active ? "success" : "neutral"}>
+                          {user.is_active ? "Aktif" : "Nonaktif"}
+                        </Badge>
+                        {user.must_change_password && <Badge tone="warning">Kata sandi awal</Badge>}
                       </div>
                     </Td>
                     <Td>
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon-sm" onClick={() => openForm(user)} aria-label={`Ubah ${user.name}`} title="Ubah">
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button variant="ghost" size="icon-sm" onClick={() => setAction({ kind: "reset", user })} aria-label={`Reset password ${user.name}`} title="Reset password">
-                          <KeyRound aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => setAction({ kind: "toggle", user })}
-                          aria-label={`${user.is_active ? "Nonaktifkan" : "Aktifkan"} ${user.name}`}
-                          title={user.is_active ? "Nonaktifkan" : "Aktifkan"}
-                        >
-                          <Power aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost-danger"
-                          size="icon-sm"
-                          onClick={() => setAction({ kind: "delete", user })}
-                          aria-label={`Hapus ${user.name}`}
-                          title="Hapus"
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
+                      <RowActions
+                        name={user.name}
+                        primary={{ label: "Ubah", icon: Pencil, onClick: () => openForm(user) }}
+                        actions={[
+                          {
+                            label: "Atur ulang kata sandi",
+                            icon: KeyRound,
+                            onSelect: () => setAction({ kind: "reset", user }),
+                          },
+                          {
+                            label: user.is_active ? "Nonaktifkan akun" : "Aktifkan akun",
+                            icon: Power,
+                            onSelect: () => setAction({ kind: "toggle", user }),
+                          },
+                          {
+                            label: "Hapus akun",
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () => setAction({ kind: "delete", user }),
+                          },
+                        ]}
+                      />
                     </Td>
                   </Tr>
                 ))}
@@ -284,10 +323,36 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
           description={confirmCopy.description}
           confirmLabel={confirmCopy.label}
           tone={confirmCopy.tone}
+          consequences={confirmCopy.consequences}
+          requirePhrase={action?.kind === "delete"}
           onConfirm={runAction}
           onClose={() => setAction(null)}
         />
       )}
-    </div>
+      <BulkDeleteDialog
+        items={bulk}
+        noun={`akun ${copy.noun}`}
+        nameOf={(user) => user.name}
+        consequences={[
+          "Akun terpilih dihapus permanen beserta keikutsertaannya di mata kuliah dan kelas.",
+          "Akun yang masih memiliki data tidak dihapus dan akan dilaporkan.",
+        ]}
+        requirePhrase
+        run={(users, progress) =>
+          deleteEach(
+            users,
+            (user) => user.name,
+            (user) => adminApi.deleteUser(user.id),
+            progress,
+          )
+        }
+        onClose={() => setBulk(null)}
+        onDone={(outcome) => {
+          if (outcome.deleted > 0) toast(`${outcome.deleted} akun ${copy.noun} dihapus.`)
+          selection.clear()
+          reload()
+        }}
+      />
+    </Page>
   )
 }

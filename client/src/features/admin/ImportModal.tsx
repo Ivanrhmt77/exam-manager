@@ -9,17 +9,30 @@ import Badge from "@/shared/Badge"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import Pagination from "@/shared/Pagination"
 import { Table, Td, Th, Tr } from "@/shared/Table"
-import { IMPORT_BATCH_SIZE, chunk, type ImportResult, type ImportSkipped, type ParseResult } from "@/features/admin/importFile"
+import {
+  IMPORT_BATCH_SIZE,
+  chunk,
+  type ImportResult,
+  type ImportSkipped,
+  type ParseResult,
+} from "@/features/admin/importFile"
 import type { Previewed } from "@/features/admin/importers"
 
-export type ImportColumn<R> = { header: string; value: (row: R) => string; render?: (row: R) => ReactNode; className?: string }
+export type ImportColumn<R> = {
+  header: string
+  value: (row: R) => string
+  render?: (row: R) => ReactNode
+  className?: string
+}
 
 type ImportModalProps<R extends { line: number }> = {
   open: boolean
   onClose: () => void
   onImported: (created: number) => void
   title: string
-  description: string
+  required: string[]
+  optional?: string[]
+  notes?: string[]
   noun: string
   templateName: string
   templateCsv: string
@@ -47,7 +60,9 @@ export default function ImportModal<R extends { line: number }>({
   onClose,
   onImported,
   title,
-  description,
+  required,
+  optional,
+  notes,
   noun,
   templateName,
   templateCsv,
@@ -120,7 +135,9 @@ export default function ImportModal<R extends { line: number }>({
       valid.map(({ reason: _reason, ...row }) => row as unknown as R),
       IMPORT_BATCH_SIZE,
     )
-    const skipped: ImportSkipped[] = rows.filter((row) => row.reason).map((row) => ({ line: row.line, reason: row.reason! }))
+    const skipped: ImportSkipped[] = rows
+      .filter((row) => row.reason)
+      .map((row) => ({ line: row.line, reason: row.reason! }))
     let created = 0
     setProgress({ done: 0, total: valid.length })
     for (const batch of batches) {
@@ -141,13 +158,7 @@ export default function ImportModal<R extends { line: number }>({
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={() => !importing && onClose()}
-      title={title}
-      description={description}
-      size="lg"
-    >
+    <Modal open={open} onClose={() => !importing && onClose()} title={title} size="lg">
       <ModalBody>
         {report ? (
           <>
@@ -157,7 +168,7 @@ export default function ImportModal<R extends { line: number }>({
               {report.skipped.length > 0 ? `, ${report.skipped.length} baris dilewati.` : "."}
             </Alert>
             {report.skipped.length > 0 && (
-              <div className="overflow-hidden rounded-xl border border-neutral-200">
+              <div className="overflow-hidden rounded-xl border border-line">
                 <Table>
                   <thead>
                     <tr>
@@ -189,14 +200,45 @@ export default function ImportModal<R extends { line: number }>({
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-4">
-              <input ref={inputRef} type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" onChange={pickFile} />
+            <div className="space-y-2 rounded-lg bg-surface-muted p-3">
+              <p className="type-caption text-fg-muted">
+                Kolom wajib:{" "}
+                {required.map((column) => (
+                  <code key={column} className="mr-1 rounded bg-surface px-1.5 py-0.5 type-code text-fg">
+                    {column}
+                  </code>
+                ))}
+              </p>
+              {optional && optional.length > 0 && (
+                <p className="type-caption text-fg-muted">
+                  Kolom opsional:{" "}
+                  {optional.map((column) => (
+                    <code key={column} className="mr-1 rounded bg-surface px-1.5 py-0.5 type-code text-fg-secondary">
+                      {column}
+                    </code>
+                  ))}
+                </p>
+              )}
+              {notes?.map((note) => (
+                <p key={note} className="type-caption text-fg-muted">
+                  {note}
+                </p>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface-muted p-4">
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".csv,.json,text/csv,application/json"
+                className="sr-only"
+                onChange={pickFile}
+              />
               <Button variant="outline" onClick={() => inputRef.current?.click()} disabled={reading || importing}>
                 {reading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileUp aria-hidden="true" />}
                 Pilih file
               </Button>
-              <span className="min-w-0 flex-1 truncate type-body-md text-neutral-600">
-                {fileName || "Belum ada file dipilih (.csv atau .json, maks. 2 MB)"}
+              <span className="min-w-0 flex-1 truncate type-body text-fg-secondary">
+                {fileName || "Belum ada file (.csv atau .json, maks. 2 MB)"}
               </span>
             </div>
             {error && <Alert variant="error">{error}</Alert>}
@@ -208,7 +250,11 @@ export default function ImportModal<R extends { line: number }>({
                     {invalid > 0 && <Badge tone="danger">{invalid} bermasalah</Badge>}
                   </div>
                   {invalid > 0 && (
-                    <div className="flex rounded-lg border border-neutral-200 p-0.5" role="group" aria-label="Filter pratinjau">
+                    <div
+                      className="flex rounded-lg border border-line p-0.5"
+                      role="group"
+                      aria-label="Filter pratinjau"
+                    >
                       {[
                         { value: false, label: `Semua (${rows.length})` },
                         { value: true, label: `Bermasalah (${invalid})` },
@@ -222,8 +268,8 @@ export default function ImportModal<R extends { line: number }>({
                             setPage(1)
                           }}
                           className={cn(
-                            "rounded-md px-2.5 py-1 type-label-md text-neutral-600 transition-colors",
-                            onlyInvalid === option.value && "bg-neutral-100 text-neutral-900",
+                            "rounded-md px-2.5 py-1 type-label-sm text-fg-secondary transition-colors",
+                            onlyInvalid === option.value && "bg-surface-hover text-fg",
                           )}
                         >
                           {option.label}
@@ -232,7 +278,7 @@ export default function ImportModal<R extends { line: number }>({
                     </div>
                   )}
                 </div>
-                <div className="overflow-hidden rounded-xl border border-neutral-200">
+                <div className="overflow-hidden rounded-xl border border-line">
                   <Table>
                     <thead>
                       <tr>
@@ -248,7 +294,7 @@ export default function ImportModal<R extends { line: number }>({
                     <tbody>
                       {preview.items.map((row) => (
                         <Tr key={row.line}>
-                          <Td className="px-3 text-neutral-400 tabular-nums">{row.line}</Td>
+                          <Td className="px-3 text-fg-subtle tabular-nums">{row.line}</Td>
                           <Td className="px-3">
                             {row.reason ? (
                               <Badge tone="danger">{reasonLabels[row.reason] ?? row.reason}</Badge>
@@ -257,7 +303,11 @@ export default function ImportModal<R extends { line: number }>({
                             )}
                           </Td>
                           {columns.map((column) => (
-                            <Td key={column.header} className={column.className ?? "max-w-56 truncate px-3"} title={column.value(row)}>
+                            <Td
+                              key={column.header}
+                              className={column.className ?? "max-w-56 truncate px-3"}
+                              title={column.value(row)}
+                            >
                               {column.render?.(row) ?? (column.value(row) || "-")}
                             </Td>
                           ))}
@@ -279,16 +329,19 @@ export default function ImportModal<R extends { line: number }>({
                 {importing && progress && (
                   <div className="flex flex-col gap-1.5">
                     <div
-                      className="h-2 overflow-hidden rounded-full bg-neutral-100"
+                      className="h-2 overflow-hidden rounded-full bg-surface-hover"
                       role="progressbar"
                       aria-valuemin={0}
                       aria-valuemax={progress.total}
                       aria-valuenow={progress.done}
                       aria-label="Progres impor"
                     >
-                      <div className="h-full bg-primary-600 transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+                      <div
+                        className="h-full bg-primary-600 transition-all"
+                        style={{ width: `${(progress.done / progress.total) * 100}%` }}
+                      />
                     </div>
-                    <p className="type-body-sm text-neutral-500 tabular-nums">
+                    <p className="type-caption text-fg-muted tabular-nums">
                       Mengimpor {progress.done} / {progress.total}…
                     </p>
                   </div>

@@ -2,6 +2,7 @@ import { ClipboardList } from "lucide-react"
 import { useAsync } from "@/lib/useAsync"
 import { useNow } from "@/lib/useNow"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
 import { Panel } from "@/shared/Table"
 import { studentApi } from "@/features/student/api"
@@ -13,8 +14,8 @@ export default function StudentExamsPage() {
   const { data, error, loading, reload } = useAsync(() => studentApi.exams(), [])
 
   return (
-    <div className="space-y-5 p-6">
-      <PageHeader title="Ujian" description="Ujian online dari kelas yang Anda ikuti." />
+    <Page>
+      <PageHeader title="Ujian" />
       <Panel>
         {loading && !data ? (
           <LoadingRows />
@@ -24,12 +25,12 @@ export default function StudentExamsPage() {
           <EmptyState
             icon={ClipboardList}
             title="Belum ada ujian"
-            description="Ujian tampil di sini setelah diterbitkan dosen untuk kelas Anda."
+            description="Ujian dari dosen untuk kelas Anda akan tampil di sini."
           />
         ) : (
           <StudentExamTable exams={sortByPhase(data, now)} now={now} />
         )}
       </Panel>
-    </div>
+    </Page>
   )
 }

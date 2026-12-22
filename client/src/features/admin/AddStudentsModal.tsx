@@ -74,7 +74,7 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
   return (
     <Modal open={open} onClose={() => !saving && onClose()} title="Tambah peserta" size="lg">
       <ModalBody>
-        <div className="inline-flex self-start rounded-lg bg-neutral-100 p-1" role="tablist">
+        <div className="inline-flex self-start rounded-lg bg-surface-hover p-1" role="tablist">
           {(
             [
               ["pick", "Pilih mahasiswa"],
@@ -88,8 +88,8 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
               aria-selected={mode === value}
               onClick={() => setMode(value)}
               className={cn(
-                "rounded-md px-3 py-1.5 type-label-md transition-colors",
-                mode === value ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-500 hover:text-neutral-800",
+                "rounded-md px-3 py-1.5 type-label-sm transition-colors",
+                mode === value ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg",
               )}
             >
               {label}
@@ -100,32 +100,30 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
         {mode === "pick" ? (
           <div className="flex flex-col gap-3">
             <SearchInput value={query} onChange={setQuery} placeholder="Cari nama, NRP, atau program studi" />
-            <div className="max-h-72 overflow-y-auto rounded-xl border border-neutral-200">
+            <div className="max-h-72 overflow-y-auto rounded-xl border border-line">
               {students.loading && !students.data ? (
-                <p className="px-4 py-6 text-center type-body-md text-neutral-500">Memuat mahasiswa…</p>
+                <p className="px-4 py-6 text-center type-body text-fg-muted">Memuat mahasiswa…</p>
               ) : students.error ? (
-                <p className="px-4 py-6 text-center type-body-md text-danger-600">{getApiErrorMessage(students.error)}</p>
+                <p className="px-4 py-6 text-center type-body text-danger-600">{getApiErrorMessage(students.error)}</p>
               ) : candidates.length === 0 ? (
-                <p className="px-4 py-6 text-center type-body-md text-neutral-500">
+                <p className="px-4 py-6 text-center type-body text-fg-muted">
                   {query ? "Tidak ada mahasiswa yang cocok." : "Semua mahasiswa sudah terdaftar di kelas ini."}
                 </p>
               ) : (
-                <ul className="divide-y divide-neutral-100">
+                <ul className="divide-y divide-line-subtle">
                   {candidates.map((user) => (
                     <li key={user.id}>
-                      <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-neutral-50">
+                      <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-surface-muted">
                         <input
                           type="checkbox"
                           className="size-4 accent-primary-600"
                           checked={picked.has(user.nrp!)}
                           onChange={() => toggle(user.nrp!)}
                         />
-                        <span className="w-28 type-body-md text-neutral-500 tabular-nums">{user.nrp}</span>
-                        <span className="flex-1 type-body-md text-neutral-900">{user.name}</span>
-                        <span className="type-body-sm text-neutral-500">
-                          {user.study_program?.label ?? "Tanpa prodi"}
-                        </span>
-                        {!user.is_active && <span className="type-body-sm text-neutral-400">Nonaktif</span>}
+                        <span className="w-28 type-body text-fg-muted tabular-nums">{user.nrp}</span>
+                        <span className="flex-1 type-body text-fg">{user.name}</span>
+                        <span className="type-caption text-fg-muted">{user.study_program?.label ?? "Tanpa prodi"}</span>
+                        {!user.is_active && <span className="type-caption text-fg-subtle">Nonaktif</span>}
                       </label>
                     </li>
                   ))}
@@ -135,7 +133,7 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="nrp-list" className="type-label-md text-neutral-700">
+            <Label htmlFor="nrp-list" className="type-label text-fg">
               Daftar NRP
             </Label>
             <textarea
@@ -146,10 +144,7 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
               placeholder={"3123600001\n3123600002\n3123600003"}
               className="w-full rounded-md border border-input px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
-            <p className="type-body-sm text-neutral-500">
-              Pisahkan dengan baris baru, spasi, koma, atau titik koma. NRP yang tidak ditemukan atau sudah terdaftar akan
-              dilaporkan setelah disimpan.
-            </p>
+            <p className="type-caption text-fg-muted">Pisahkan dengan baris baru, spasi, atau koma.</p>
           </div>
         )}
       </ModalBody>

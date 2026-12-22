@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
-import BackLink from "@/shared/BackLink"
 import { ErrorState, LoadingRows } from "@/shared/DataState"
 import FormField from "@/shared/FormField"
+import { Page } from "@/shared/Layout"
+import { type Crumb } from "@/shared/PageHeader"
 import PageHeader from "@/shared/PageHeader"
 import { Panel } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
@@ -34,7 +35,7 @@ function AiSuggestion({ answer }: { answer: AnsweredQuestion }) {
   if (!ai) return null
   if (aiPending(answer))
     return (
-      <p className="inline-flex items-center gap-2 type-body-md text-neutral-600">
+      <p className="inline-flex items-center gap-2 type-body text-fg-secondary">
         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         Sedang dinilai AI…
       </p>
@@ -48,12 +49,12 @@ function AiSuggestion({ answer }: { answer: AnsweredQuestion }) {
   ].filter(Boolean)
   return (
     <div className="space-y-1 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3">
-      <p className="inline-flex items-center gap-2 type-label-lg text-violet-800">
+      <p className="inline-flex items-center gap-2 type-label text-violet-800">
         <Sparkles className="size-4" aria-hidden="true" />
         Usulan AI: {formatPoints(ai.suggested_score)} / {formatPoints(answer.question.points)}
-        {details.length > 0 && <span className="type-body-sm text-violet-700">· {details.join(" · ")}</span>}
+        {details.length > 0 && <span className="type-caption text-violet-700">· {details.join(" · ")}</span>}
       </p>
-      {ai.reason && <p className="type-body-md whitespace-pre-line text-neutral-800">{ai.reason}</p>}
+      {ai.reason && <p className="type-body whitespace-pre-line text-fg">{ai.reason}</p>}
     </div>
   )
 }
@@ -97,7 +98,7 @@ function GradeForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3 border-t border-neutral-100 pt-4">
+    <form onSubmit={submit} noValidate className="space-y-3 border-t border-line-subtle pt-4">
       {error && <Alert variant="error">{error}</Alert>}
       <div className={essay ? "grid gap-3 sm:grid-cols-[10rem_1fr]" : "max-w-40"}>
         <FormField
@@ -146,7 +147,10 @@ export default function AttemptReviewPage() {
   const [onlyPending, setOnlyPending] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [busy, setBusy] = useState<"accept" | "retry" | null>(null)
-  const back = <BackLink to={`/courses/${course.id}/exams/${examId}`}>Detail ujian</BackLink>
+  const crumbs: Crumb[] = [
+    { label: "Ujian", to: `/courses/${course.id}/exams` },
+    { label: "Detail ujian", to: `/courses/${course.id}/exams/${examId}` },
+  ]
 
   useEffect(() => {
     if (data) setReview(data)
@@ -161,10 +165,10 @@ export default function AttemptReviewPage() {
 
   if (!review)
     return (
-      <div className="space-y-5 p-6">
-        {back}
+      <Page>
+        <PageHeader breadcrumbs={crumbs} title="Jawaban mahasiswa" />
         <Panel>{error && !loading ? <ErrorState error={error} onRetry={reload} /> : <LoadingRows rows={4} />}</Panel>
-      </div>
+      </Page>
     )
 
   const waiting = review.answers.filter((answer) => WAITING.includes(answer.status))
@@ -198,32 +202,71 @@ export default function AttemptReviewPage() {
   }
 
   return (
-    <div className="space-y-5 p-6">
-      {back}
+    <Page>
       <PageHeader
+        breadcrumbs={crumbs}
         title={review.student.name}
-        description={`${review.student.nrp ?? "-"} · Mulai ${wibTime(review.started_at)} · ${
-          review.submitted_at ? `Dikumpulkan ${wibTime(review.submitted_at)}` : `Batas ${wibTime(review.deadline_at)}`
-        }`}
+        actions={
+          review.submitted_at && (suggestions > 0 || failed > 0) ? (
+            <>
+          {failed > 0 && (
+            <Button variant="outline" onClick={() => run("retry")} disabled={busy !== null}>
+              {busy === "retry" ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <RotateCcw aria-hidden="true" />
+              )}
+              Nilai ulang dengan AI ({failed})
+            </Button>
+          )}
+          {suggestions > 0 && (
+            <Button onClick={() => run("accept")} disabled={busy !== null}>
+              {busy === "accept" ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles aria-hidden="true" />
+              )}
+              Terima semua usulan AI ({suggestions})
+            </Button>
+          )}
+            </>
+          ) : undefined
+        }
+        meta={
+          <span className="type-caption text-fg-muted">
+            NRP {review.student.nrp ?? "-"} · Mulai {wibTime(review.started_at)} ·{" "}
+            {review.submitted_at
+              ? `Dikumpulkan ${wibTime(review.submitted_at)}`
+              : `Batas ${wibTime(review.deadline_at)}`}
+          </span>
+        }
       />
-      <Panel className="flex flex-wrap items-center gap-8 p-5">
+      <Panel className="flex flex-wrap items-end gap-x-10 gap-y-4 p-5">
         <div>
-          <p className="type-label-md text-neutral-500">Nilai</p>
-          <p className="type-headline-md text-neutral-900 tabular-nums">
+          <p className="type-caption text-fg-muted">Nilai akhir</p>
+          <p className="type-stat text-fg tabular-nums">
             {review.score === null ? "–" : formatGrade(toGrade(review.score, review.total_points))}
           </p>
         </div>
         <div>
-          <p className="type-label-md text-neutral-500">Skor</p>
-          <p className="type-title-lg text-neutral-900 tabular-nums">
+          <p className="type-caption text-fg-muted">Skor</p>
+          <p className="type-item-title text-fg tabular-nums">
             {review.score === null ? "–" : formatPoints(review.score)} / {formatPoints(review.total_points)}
           </p>
         </div>
         <div>
-          <p className="type-label-md text-neutral-500">Keluar layar ujian</p>
-          <p className="type-title-lg text-neutral-900 tabular-nums">{review.violation_count} kali</p>
+          <p className="type-caption text-fg-muted">Keluar layar ujian</p>
+          <p
+            className={
+              review.violation_count > 0
+                ? "type-item-title text-warning-700 tabular-nums"
+                : "type-item-title text-fg tabular-nums"
+            }
+          >
+            {review.violation_count} kali
+          </p>
         </div>
-        <label className="ml-auto flex items-center gap-2 type-body-md text-neutral-700">
+        <label className="ml-auto flex items-center gap-2 type-body text-fg-secondary">
           <input
             type="checkbox"
             className="size-4 accent-primary-600"
@@ -233,24 +276,8 @@ export default function AttemptReviewPage() {
           Hanya perlu ditinjau ({waiting.length})
         </label>
       </Panel>
-      {review.submitted_at && (suggestions > 0 || failed > 0) && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {failed > 0 && (
-            <Button variant="outline" onClick={() => run("retry")} disabled={busy !== null}>
-              {busy === "retry" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
-              Nilai ulang dengan AI ({failed})
-            </Button>
-          )}
-          {suggestions > 0 && (
-            <Button onClick={() => run("accept")} disabled={busy !== null}>
-              {busy === "accept" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
-              Terima semua usulan AI ({suggestions})
-            </Button>
-          )}
-        </div>
-      )}
       {!review.submitted_at && (
-        <Alert variant="warning">Mahasiswa masih mengerjakan. Nilai dapat diisi atau diubah setelah dikumpulkan.</Alert>
+        <Alert variant="warning">Mahasiswa masih mengerjakan. Nilai dapat diisi setelah jawaban dikumpulkan.</Alert>
       )}
       <div className="space-y-4">
         {shown.map((answer) => {
@@ -287,10 +314,10 @@ export default function AttemptReviewPage() {
         })}
         {shown.length === 0 && (
           <Panel className="p-5">
-            <p className="type-body-md text-neutral-600">Tidak ada jawaban yang perlu ditinjau.</p>
+            <p className="type-body text-fg-secondary">Semua jawaban sudah dinilai.</p>
           </Panel>
         )}
       </div>
-    </div>
+    </Page>
   )
 }

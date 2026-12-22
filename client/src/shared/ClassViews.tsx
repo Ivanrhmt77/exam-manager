@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { CalendarDays, GraduationCap, MapPin, UserRound, Users } from "lucide-react"
 import Badge from "@/shared/Badge"
+import { SelectAllCell, SelectCell, type useSelection } from "@/shared/selection"
 import { Table, Td, Th, Tr } from "@/shared/Table"
 import {
   CLASS_STATUS_LABELS,
@@ -19,12 +20,12 @@ export function ClassStatusBadge({ status }: { status: ClassItem["status"] }) {
 function InfoItem({ icon: Icon, label, children }: { icon: typeof Users; label: string; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100">
-        <Icon className="size-4 text-neutral-500" aria-hidden="true" />
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-hover">
+        <Icon className="size-4 text-fg-muted" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="type-label-md text-neutral-500">{label}</p>
-        <p className="type-body-md text-neutral-900">{children}</p>
+        <p className="type-caption text-fg-muted">{label}</p>
+        <p className="type-label text-fg">{children}</p>
       </div>
     </div>
   )
@@ -32,7 +33,7 @@ function InfoItem({ icon: Icon, label, children }: { icon: typeof Users; label: 
 
 export function ClassInfo({ item }: { item: ClassItem }) {
   return (
-    <div className="grid gap-5 rounded-xl border border-neutral-200 bg-white p-5 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-5 rounded-xl border border-line bg-surface p-5 sm:grid-cols-2 xl:grid-cols-5">
       <InfoItem icon={GraduationCap} label="Program studi">
         {programLabels(item) || "-"}
       </InfoItem>
@@ -55,33 +56,42 @@ export function ClassInfo({ item }: { item: ClassItem }) {
 
 type StudentsTableProps = {
   students: ClassStudent[]
+  selection?: ReturnType<typeof useSelection<ClassStudent>>
   renderAction?: (student: ClassStudent) => ReactNode
 }
 
-export function ClassStudentsTable({ students, renderAction }: StudentsTableProps) {
+export function ClassStudentsTable({ students, selection, renderAction }: StudentsTableProps) {
   return (
     <Table>
       <thead>
         <tr>
+          {selection && <SelectAllCell selection={selection} label="Pilih semua peserta" />}
           <Th className="w-12">No</Th>
           <Th>NRP</Th>
           <Th>Nama</Th>
           <Th>Program studi</Th>
           <Th>Email</Th>
           <Th>Status akun</Th>
-          {renderAction && <Th className="text-right">Aksi</Th>}
+          {renderAction && (
+            <Th>
+              <span className="sr-only">Aksi</span>
+            </Th>
+          )}
         </tr>
       </thead>
       <tbody>
         {students.map((entry, index) => (
-          <Tr key={entry.id}>
-            <Td className="text-neutral-400 tabular-nums">{index + 1}</Td>
+          <Tr key={entry.id} selected={selection?.isSelected(entry.id)}>
+            {selection && <SelectCell selection={selection} item={entry} label={`Pilih ${entry.user.name}`} />}
+            <Td className="text-fg-subtle tabular-nums">{index + 1}</Td>
             <Td className="tabular-nums">{entry.user.nrp ?? "-"}</Td>
-            <Td className="font-medium text-neutral-900">{entry.user.name}</Td>
+            <Td className="font-medium text-fg">{entry.user.name}</Td>
             <Td>{entry.user.study_program?.label ?? "-"}</Td>
             <Td>{entry.user.email}</Td>
             <Td>
-              <Badge tone={entry.user.is_active ? "success" : "neutral"}>{entry.user.is_active ? "Aktif" : "Nonaktif"}</Badge>
+              <Badge tone={entry.user.is_active ? "success" : "neutral"}>
+                {entry.user.is_active ? "Aktif" : "Nonaktif"}
+              </Badge>
             </Td>
             {renderAction && <Td className="text-right">{renderAction(entry)}</Td>}
           </Tr>

@@ -162,7 +162,7 @@ export function useCurrentUser() {
 
 function FullPageSpinner() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-50" role="status">
+    <div className="flex min-h-screen items-center justify-center bg-surface-muted" role="status">
       <Loader2 className="size-6 animate-spin text-primary-600" aria-hidden="true" />
       <span className="sr-only">Memuat…</span>
     </div>

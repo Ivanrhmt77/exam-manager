@@ -47,20 +47,22 @@ export default function MaterialTopics({
 
   return (
     <Panel>
-      <div className="border-b border-neutral-100 px-5 py-4">
-        <h2 className="type-title-md text-neutral-900">Topik</h2>
-        <p className="mt-0.5 type-body-sm text-neutral-500">
-          Topik yang dibahas materi ini, berurutan sesuai isi materi. Topik dengan nama sama di materi lain dianggap satu topik.
-        </p>
+      <div className="border-b border-line-subtle px-5 py-4">
+        <h2 className="type-section-title text-fg">Topik</h2>
+        <p className="mt-0.5 type-caption text-fg-muted">Berurutan sesuai isi materi.</p>
       </div>
       {error ? (
         <ErrorState error={error} onRetry={onRetry} />
       ) : loading && !parts ? (
         <LoadingRows rows={3} />
       ) : !parts || parts.length === 0 ? (
-        <EmptyState icon={Tags} title="Belum ada topik" description="Materi ini belum memiliki topik. Gunakan Atur ulang topik." />
+        <EmptyState
+          icon={Tags}
+          title="Belum ada topik"
+          description="Gunakan Lainnya → Atur ulang topik untuk membuat topik materi ini."
+        />
       ) : (
-        <ul className="divide-y divide-neutral-100">
+        <ul className="divide-y divide-line-subtle">
           {parts.map((part) => {
             const open = expanded.has(part.id)
             const topic = topics.find((item) => item.id === part.topic.id)
@@ -75,24 +77,28 @@ export default function MaterialTopics({
                     className="flex min-w-0 flex-1 items-start gap-3 text-left"
                   >
                     {open ? (
-                      <ChevronDown className="mt-1 size-4 shrink-0 text-neutral-500" aria-hidden="true" />
+                      <ChevronDown className="mt-1 size-4 shrink-0 text-fg-muted" aria-hidden="true" />
                     ) : (
-                      <ChevronRight className="mt-1 size-4 shrink-0 text-neutral-500" aria-hidden="true" />
+                      <ChevronRight className="mt-1 size-4 shrink-0 text-fg-muted" aria-hidden="true" />
                     )}
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="type-label-lg text-neutral-900">
+                        <span className="type-label text-fg">
                           {part.position}. {part.topic.name}
                         </span>
-                        {topic && topic.merged.length > 0 && <Badge tone="primary">Gabungan {topic.merged.length + 1} segmen</Badge>}
+                        {topic && topic.merged.length > 0 && (
+                          <Badge tone="primary">Gabungan {topic.merged.length + 1} topik</Badge>
+                        )}
                       </span>
-                      <span className="block type-body-sm text-neutral-500">
-                        {[pageRange(part.start_page, part.end_page), `${part.chunks.length} chunk`].filter(Boolean).join(" · ")}
+                      <span className="block type-caption text-fg-muted">
+                        {[pageRange(part.start_page, part.end_page), `${part.chunks.length} potongan teks`]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </span>
                   </button>
                   {others > 0 && (
-                    <Link to={`/courses/${courseId}/topics`} className="type-body-sm text-primary-700 hover:underline">
+                    <Link to={`/courses/${courseId}/topics`} className="type-caption text-primary-700 hover:underline">
                       Juga di {others} materi lain
                     </Link>
                   )}
@@ -107,7 +113,7 @@ export default function MaterialTopics({
                   )}
                 </div>
                 {open && (
-                  <div className="border-t border-neutral-100 bg-neutral-50/60 px-5 py-3">
+                  <div className="border-t border-line-subtle bg-surface-muted/60 px-5 py-3">
                     <ChunkList chunks={part.chunks} />
                   </div>
                 )}

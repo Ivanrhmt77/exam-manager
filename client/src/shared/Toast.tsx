@@ -31,24 +31,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div className="pointer-events-none fixed right-4 bottom-4 z-60 flex w-full max-w-sm flex-col gap-2" aria-live="polite">
+      <div
+        className="pointer-events-none fixed right-4 bottom-4 z-60 flex w-full max-w-sm flex-col gap-2"
+        aria-live="polite"
+      >
         {items.map((item) => {
           const Icon = item.tone === "success" ? CheckCircle2 : AlertCircle
           return (
             <div
               key={item.id}
               role="status"
-              className="pointer-events-auto flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg"
+              className="pointer-events-auto flex animate-rise-in items-start gap-3 rounded-xl border border-line bg-surface p-3 shadow-lg"
             >
               <Icon
-                className={cn("mt-0.5 size-4 shrink-0", item.tone === "success" ? "text-success-600" : "text-danger-600")}
+                className={cn(
+                  "mt-0.5 size-4 shrink-0",
+                  item.tone === "success" ? "text-success-600" : "text-danger-600",
+                )}
                 aria-hidden="true"
               />
-              <p className="flex-1 type-body-md text-neutral-800">{item.message}</p>
+              <p className="flex-1 type-body text-fg">{item.message}</p>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                className="rounded p-0.5 text-neutral-400 hover:text-neutral-700"
+                className="rounded p-0.5 text-fg-subtle hover:text-fg-secondary"
                 aria-label="Tutup notifikasi"
               >
                 <X className="size-4" aria-hidden="true" />

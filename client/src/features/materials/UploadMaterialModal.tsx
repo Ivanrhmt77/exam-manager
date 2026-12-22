@@ -82,16 +82,18 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
       open={open}
       onClose={() => !uploading && onClose()}
       title="Unggah materi"
-      description={`PDF, DOCX, PPTX, atau TXT, maksimal ${MAX_UPLOAD_MB} MB. Materi diproses otomatis menjadi topik dan potongan teks setelah diunggah.`}
+      description={`PDF, DOCX, PPTX, atau TXT, maksimal ${MAX_UPLOAD_MB} MB.`}
       size="lg"
     >
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
           <div className="flex flex-col gap-2">
-            <Label htmlFor="material-file" className="type-label-md text-neutral-700">
+            <Label htmlFor="material-file" className="type-label text-fg">
               File materi
-              <span className="text-danger-600" aria-hidden="true">*</span>
+              <span className="text-danger-600" aria-hidden="true">
+                *
+              </span>
             </Label>
             <input
               id="material-file"
@@ -101,28 +103,27 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
               disabled={uploading}
               aria-invalid={Boolean(fileError)}
               aria-describedby={fileError ? "material-file-error" : undefined}
-              className="w-full rounded-md border border-input px-3 py-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-primary-50 file:px-3 file:py-1 file:type-label-md file:text-primary-700 disabled:opacity-50"
+              className="w-full rounded-md border border-input px-3 py-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-primary-50 file:px-3 file:py-1 file:type-label-sm file:text-primary-700 disabled:opacity-50"
             />
             {fileError ? (
-              <p id="material-file-error" className="flex items-center gap-1.5 type-body-sm text-danger-600">
+              <p id="material-file-error" className="flex items-center gap-1.5 type-caption text-danger-600">
                 <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                 {fileError}
               </p>
             ) : (
-              file && <p className="type-body-sm text-neutral-500">{formatFileSize(file.size)}</p>
+              file && <p className="type-caption text-fg-muted">{formatFileSize(file.size)}</p>
             )}
           </div>
           <FormField
             id="material-title"
             label="Judul"
-            hint="Terisi otomatis dari nama file dan dapat diubah."
             maxLength={255}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             disabled={uploading}
           />
           <div className="flex flex-col gap-2">
-            <Label htmlFor="material-description" className="type-label-md text-neutral-700">
+            <Label htmlFor="material-description" className="type-label text-fg">
               Deskripsi
             </Label>
             <textarea
@@ -148,10 +149,10 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
           />
           {uploading && (
             <div className="flex flex-col gap-1.5" role="status">
-              <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
+              <div className="h-2 overflow-hidden rounded-full bg-surface-hover">
                 <div className="h-full bg-primary-600 transition-all" style={{ width: `${progress}%` }} />
               </div>
-              <p className="type-body-sm text-neutral-500">Mengunggah… {progress}%</p>
+              <p className="type-caption text-fg-muted">Mengunggah… {progress}%</p>
             </div>
           )}
         </ModalBody>

@@ -58,8 +58,10 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
     setError(null)
   }, [open, course])
 
-  const set = (field: keyof CourseFormValues) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setValues((current) => ({ ...current, [field]: event.target.value }))
+  const set =
+    (field: keyof CourseFormValues) =>
+    (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      setValues((current) => ({ ...current, [field]: event.target.value }))
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -87,14 +89,35 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
   }
 
   return (
-    <Modal open={open} onClose={() => !saving && onClose()} title={course ? "Ubah mata kuliah" : "Tambah mata kuliah"} size="lg">
+    <Modal
+      open={open}
+      onClose={() => !saving && onClose()}
+      title={course ? "Ubah mata kuliah" : "Tambah mata kuliah"}
+      size="lg"
+    >
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
           <div className="grid gap-4 sm:grid-cols-3">
-            <FormField id="course-code" label="Kode" required value={values.code} onChange={set("code")} error={errors.code} disabled={saving} />
+            <FormField
+              id="course-code"
+              label="Kode"
+              required
+              value={values.code}
+              onChange={set("code")}
+              error={errors.code}
+              disabled={saving}
+            />
             <div className="sm:col-span-2">
-              <FormField id="course-name" label="Nama mata kuliah" required value={values.name} onChange={set("name")} error={errors.name} disabled={saving} />
+              <FormField
+                id="course-name"
+                label="Nama mata kuliah"
+                required
+                value={values.name}
+                onChange={set("name")}
+                error={errors.name}
+                disabled={saving}
+              />
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -134,7 +157,7 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="course-description" className="type-label-md text-neutral-700">
+            <Label htmlFor="course-description" className="type-label text-fg">
               Deskripsi
             </Label>
             <textarea

@@ -6,7 +6,12 @@ import Alert from "@/shared/Alert"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import { materialsApi } from "@/features/materials/api"
 import TopicModeFields, { type TopicMode } from "@/features/materials/TopicModeFields"
-import { currentTopicNames, validateTopicNames, type Material, type MaterialTopic } from "@/features/materials/materials"
+import {
+  currentTopicNames,
+  validateTopicNames,
+  type Material,
+  type MaterialTopic,
+} from "@/features/materials/materials"
 
 type ReorganizeTopicsModalProps = {
   open: boolean
@@ -17,7 +22,14 @@ type ReorganizeTopicsModalProps = {
   onDone: () => void
 }
 
-export default function ReorganizeTopicsModal({ open, material, parts, questionCount, onClose, onDone }: ReorganizeTopicsModalProps) {
+export default function ReorganizeTopicsModal({
+  open,
+  material,
+  parts,
+  questionCount,
+  onClose,
+  onDone,
+}: ReorganizeTopicsModalProps) {
   const [mode, setMode] = useState<TopicMode>("manual")
   const [names, setNames] = useState<string[]>([""])
   const [nameErrors, setNameErrors] = useState<(string | null)[]>([])
@@ -61,28 +73,27 @@ export default function ReorganizeTopicsModal({ open, material, parts, questionC
       open={open}
       onClose={() => !saving && onClose()}
       title="Atur ulang topik"
-      description="Ubah daftar topik untuk mengubah pembagian topik materi ini. Untuk mengganti nama atau menggabungkan topik, gunakan halaman Topik."
+      description={material.title}
       size="lg"
     >
       {confirming ? (
         <>
           <ModalBody>
             {error && <Alert variant="error">{error}</Alert>}
-            <div className="type-body-md text-neutral-600">
+            <div className="type-body text-fg-secondary">
               <p>
                 Materi <strong>{material.title}</strong> akan diproses ulang
-                {mode === "manual" ? ` dengan ${names.length} topik dari daftar Anda` : " dengan pembagian topik otomatis"}.
+                {mode === "manual"
+                  ? ` dengan ${names.length} topik dari daftar Anda`
+                  : " dengan pembagian topik otomatis"}
+                .
               </p>
               <ul className="mt-3 list-disc space-y-1 pl-5">
-                <li>Topik dan potongan teks (chunk) materi ini dibuat ulang untuk seluruh materi.</li>
-                <li>Riwayat pemakaian chunk materi ini kembali ke 0.</li>
-                <li>Topik lama yang tidak lagi ada di materi mana pun tetap tersimpan dan dapat dihapus di halaman Topik.</li>
-                {questionCount > 0 && (
-                  <li>
-                    {questionCount} soal di bank soal pada topik materi ini tetap ada; soal pada topik yang tidak lagi ada di
-                    materi mana pun diberi tanda.
-                  </li>
-                )}
+                <li>Topik dan potongan teks materi ini dibuat ulang.</li>
+                <li>
+                  Topik lama yang tidak lagi dipakai materi mana pun tetap tersimpan; hapus di halaman Topik bila perlu.
+                </li>
+                {questionCount > 0 && <li>{questionCount} soal di bank soal pada topik materi ini tetap ada.</li>}
                 <li>Materi lain tidak berubah.</li>
               </ul>
             </div>

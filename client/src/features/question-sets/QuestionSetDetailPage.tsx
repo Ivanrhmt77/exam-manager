@@ -6,12 +6,13 @@ import { Input } from "@/components/ui/input"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
-import BackLink from "@/shared/BackLink"
 import Badge from "@/shared/Badge"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
+import { ActionMenu } from "@/shared/RowActions"
 import SelectField from "@/shared/SelectField"
 import { Panel, PanelToolbar } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
@@ -85,12 +86,10 @@ export default function QuestionSetDetailPage() {
 
   if (!questionSet) {
     return (
-      <div className="space-y-5 p-6">
-        <BackLink to={listPath}>Paket Soal</BackLink>
-        <Panel>
-          {error && !loading ? <ErrorState error={error} onRetry={reload} /> : <LoadingRows rows={4} />}
-        </Panel>
-      </div>
+      <Page>
+        <PageHeader breadcrumbs={[{ label: "Paket Soal", to: listPath }]} title="Paket soal" />
+        <Panel>{error && !loading ? <ErrorState error={error} onRetry={reload} /> : <LoadingRows rows={4} />}</Panel>
+      </Page>
     )
   }
 
@@ -151,20 +150,20 @@ export default function QuestionSetDetailPage() {
   const canUse = !dirty && questionSet.items.length > 0
 
   return (
-    <div className="space-y-5 p-6">
-      <BackLink to={listPath}>Paket Soal</BackLink>
+    <Page className="pb-24 lg:pb-24">
       <PageHeader
+        breadcrumbs={[{ label: "Paket Soal", to: listPath }]}
         title={questionSet.title}
-        description={
-          questionSet.description ??
-          `Dipakai ${questionSet.exam_count} ujian. Info ujian (tanggal, kelas, sifat) diisi saat paket dipakai.`
-        }
+        meta={<span className="type-caption text-fg-muted">Dipakai {questionSet.exam_count} ujian</span>}
+        description={questionSet.description}
         actions={
           <>
             <Button
               onClick={() => setDialog("exam")}
               disabled={!canUse}
-              title={dirty ? "Simpan daftar soal terlebih dahulu" : !canUse ? "Tambahkan soal terlebih dahulu" : undefined}
+              title={
+                dirty ? "Simpan daftar soal terlebih dahulu" : !canUse ? "Tambahkan soal terlebih dahulu" : undefined
+              }
             >
               <ClipboardList aria-hidden="true" />
               Pakai untuk ujian
@@ -173,22 +172,19 @@ export default function QuestionSetDetailPage() {
               <Pencil aria-hidden="true" />
               Ubah
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => setDialog("delete")}
-              className="text-danger-700 hover:bg-danger-50 hover:text-danger-700"
-            >
-              <Trash2 aria-hidden="true" />
-              Hapus
-            </Button>
+            <ActionMenu
+              label="Aksi lain untuk paket soal"
+              triggerLabel="Lainnya"
+              actions={[{ label: "Hapus paket", icon: Trash2, danger: true, onSelect: () => setDialog("delete") }]}
+            />
           </>
         }
       />
       <Panel>
         <PanelToolbar>
           <div>
-            <p className="type-title-md text-neutral-900">Daftar soal</p>
-            <p className="type-body-sm text-neutral-500 tabular-nums">
+            <h2 className="type-section-title text-fg">Daftar soal</h2>
+            <p className="type-caption text-fg-muted tabular-nums">
               {items.length} soal · total bobot {formatPoints(total)}
             </p>
           </div>
@@ -214,20 +210,6 @@ export default function QuestionSetDetailPage() {
             </Button>
           </div>
         </PanelToolbar>
-        {dirty && (
-          <div className="flex flex-wrap items-center gap-3 border-b border-warning-200 bg-warning-50 px-4 py-2.5">
-            <span className="type-label-md text-warning-700">Perubahan daftar soal belum disimpan.</span>
-            <div className="ml-auto flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setItems(baseline)} disabled={saving}>
-                Batalkan
-              </Button>
-              <Button size="sm" onClick={save} disabled={saving || invalid || tooMany}>
-                {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
-                Simpan
-              </Button>
-            </div>
-          </div>
-        )}
         {(saveError || tooMany) && (
           <div className="px-4 pt-3">
             <Alert variant="error">{saveError ?? `Paket soal maksimal ${MAX_QUESTIONS} soal.`}</Alert>
@@ -237,27 +219,31 @@ export default function QuestionSetDetailPage() {
           <EmptyState
             icon={Layers}
             title="Belum ada soal"
-            description="Pilih soal dari bank soal satu per satu, atau susun otomatis berdasarkan distribusi topik, tipe soal, dan tingkat kesulitan."
+            description="Tambahkan soal dari bank soal atau susun otomatis berdasarkan topik, tipe, dan tingkat kesulitan."
           />
         ) : (
-          <ol className="divide-y divide-neutral-100">
+          <ol className="divide-y divide-line-subtle">
             {items.map((item, index) => {
               const problem = pointsError(item.points)
               const saved = questionSet.items.some((other) => other.question_id === item.question_id)
               return (
                 <li key={item.question_id} className="flex items-start gap-3 px-4 py-3">
-                  <span className="w-7 shrink-0 pt-0.5 type-label-lg text-neutral-500 tabular-nums">{index + 1}.</span>
+                  <span className="w-7 shrink-0 pt-0.5 type-label text-fg-muted tabular-nums">{index + 1}.</span>
                   <div className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone={QUESTION_TYPE_TONES[item.question_type]}>{QUESTION_TYPE_LABELS[item.question_type]}</Badge>
+                      <Badge tone={QUESTION_TYPE_TONES[item.question_type]}>
+                        {QUESTION_TYPE_LABELS[item.question_type]}
+                      </Badge>
                       <Badge>{DIFFICULTY_LABELS[item.difficulty]}</Badge>
                       {!saved && <Badge tone="primary">baru</Badge>}
                     </span>
-                    <p className="mt-1.5 line-clamp-3 type-body-md whitespace-pre-line text-neutral-900"><MathText text={item.question_text} /></p>
-                    <p className="mt-1 type-body-sm text-neutral-500">Topik: {item.topic_name ?? "-"}</p>
+                    <p className="mt-1.5 line-clamp-3 type-body whitespace-pre-line text-fg">
+                      <MathText text={item.question_text} />
+                    </p>
+                    <p className="mt-1 type-caption text-fg-muted">Topik: {item.topic_name ?? "-"}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <label className="flex items-center gap-2 type-body-sm text-neutral-600">
+                    <label className="flex items-center gap-2 type-caption text-fg-secondary">
                       Bobot
                       <Input
                         inputMode="decimal"
@@ -269,7 +255,9 @@ export default function QuestionSetDetailPage() {
                         disabled={saving}
                       />
                     </label>
-                    <span className={problem ? "type-body-sm text-danger-600" : "type-body-sm text-neutral-500 tabular-nums"}>
+                    <span
+                      className={problem ? "type-caption text-danger-600" : "type-caption text-fg-muted tabular-nums"}
+                    >
                       {problem ?? formatPercent(parsePoints(item.points), total)}
                     </span>
                   </div>
@@ -297,7 +285,9 @@ export default function QuestionSetDetailPage() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      onClick={() => setItems((current) => current.filter((other) => other.question_id !== item.question_id))}
+                      onClick={() =>
+                        setItems((current) => current.filter((other) => other.question_id !== item.question_id))
+                      }
                       disabled={saving}
                       aria-label={`Keluarkan soal ${index + 1}`}
                       title="Keluarkan dari paket"
@@ -311,6 +301,23 @@ export default function QuestionSetDetailPage() {
           </ol>
         )}
       </Panel>
+      {dirty && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4 lg:pl-60">
+          <div
+            role="status"
+            className="pointer-events-auto flex animate-rise-in flex-wrap items-center gap-3 rounded-xl border border-warning-200 bg-surface px-4 py-3 shadow-lg"
+          >
+            <span className="type-label text-warning-800">Perubahan daftar soal belum disimpan.</span>
+            <Button variant="outline" onClick={() => setItems(baseline)} disabled={saving}>
+              Batalkan perubahan
+            </Button>
+            <Button onClick={save} disabled={saving || invalid || tooMany}>
+              {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
+              Simpan daftar soal
+            </Button>
+          </div>
+        </div>
+      )}
       <QuestionSetFormModal
         open={dialog === "edit"}
         courseId={course.id}
@@ -349,15 +356,19 @@ export default function QuestionSetDetailPage() {
       />
       <ConfirmDialog
         open={dialog === "delete"}
-        title="Hapus paket soal"
-        description={`Paket "${questionSet.title}" akan dihapus permanen. Soal di bank soal tidak ikut terhapus, dan ujian yang sudah dibuat dari paket ini tetap ada beserta salinan soalnya. Tindakan ini tidak dapat dibatalkan.`}
-        confirmLabel="Hapus"
+        title="Hapus paket soal?"
+        description={questionSet.title}
+        consequences={[
+          "Soal di bank soal tidak ikut terhapus.",
+          "Ujian yang sudah dibuat dari paket ini tetap ada beserta salinan soalnya.",
+        ]}
+        confirmLabel="Hapus paket"
         onConfirm={remove}
         onClose={() => setDialog(null)}
       />
       <Modal open={blocker.state === "blocked"} onClose={() => blocker.reset?.()} title="Tinggalkan halaman?">
         <ModalBody>
-          <p className="type-body-md text-neutral-600">Perubahan daftar soal belum disimpan dan akan hilang.</p>
+          <p className="type-body text-fg-secondary">Perubahan daftar soal belum disimpan dan akan hilang.</p>
         </ModalBody>
         <ModalFooter>
           <Button variant="outline" onClick={() => blocker.reset?.()}>
@@ -368,6 +379,6 @@ export default function QuestionSetDetailPage() {
           </Button>
         </ModalFooter>
       </Modal>
-    </div>
+    </Page>
   )
 }

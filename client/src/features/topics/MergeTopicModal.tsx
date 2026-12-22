@@ -29,7 +29,10 @@ export default function MergeTopicModal({ source, topics, onClose, onMerged }: M
   const options = topics.filter((topic) => topic.id !== source?.id)
   const target = options.find((topic) => topic.id === targetId)
   const targetOptions = useMemo(
-    () => topics.filter((topic) => topic.id !== source?.id).map((topic) => ({ value: topic.id, label: topic.name, description: `${topic.material_count} materi` })),
+    () =>
+      topics
+        .filter((topic) => topic.id !== source?.id)
+        .map((topic) => ({ value: topic.id, label: topic.name, description: `${topic.material_count} materi` })),
     [topics, source],
   )
 
@@ -81,8 +84,8 @@ export default function MergeTopicModal({ source, topics, onClose, onMerged }: M
       description={
         source && (
           <>
-            Topik <strong>{source.name}</strong> ({source.material_count} materi) disatukan dengan topik tujuan. Materi dan
-            chunk-nya ikut menjadi bagian topik hasil gabungan. Topik asal tetap tercatat dan dapat dipisahkan kembali.
+            <strong>{source.name}</strong> ({source.material_count} materi) disatukan dengan topik tujuan. Gabungan
+            dapat dipisahkan kembali.
           </>
         )
       }
@@ -106,13 +109,13 @@ export default function MergeTopicModal({ source, topics, onClose, onMerged }: M
             disabled={saving}
           />
           <fieldset className="flex flex-col gap-2" disabled={saving}>
-            <legend className="mb-2 type-label-md text-neutral-700">Nama topik hasil gabungan</legend>
+            <legend className="mb-2 type-label text-fg">Nama topik hasil gabungan</legend>
             {nameOptions.map((option) => (
               <label
                 key={option.value}
                 className={cn(
                   "flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors",
-                  choice === option.value ? "border-primary-500 bg-primary-50" : "border-neutral-200 hover:bg-neutral-50",
+                  choice === option.value ? "border-primary-500 bg-primary-50" : "border-line hover:bg-surface-muted",
                 )}
               >
                 <input
@@ -126,7 +129,7 @@ export default function MergeTopicModal({ source, topics, onClose, onMerged }: M
                   }}
                   className="accent-primary-600"
                 />
-                <span className="type-body-md text-neutral-900">{option.label}</span>
+                <span className="type-body text-fg">{option.label}</span>
               </label>
             ))}
             {choice === "new" && (

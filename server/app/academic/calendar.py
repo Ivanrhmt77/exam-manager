@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.academic.models import AcademicPeriodStart, Class, Course, Term
+from app.academic.models import AcademicPeriodStart, Class, ClassStudent, Course, Department, StudyProgram, Term, UserCourse
 from app.academic.period import TERMS, Schedule, current_period, default_start, period_index, shift, today
 from app.academic.schemas import AcademicYearCalendar, AdminSummary, CurrentPeriodOut, YearStartsSet
 from app.database import get_db
@@ -21,13 +21,33 @@ def admin_summary(db: Session = Depends(get_db)):
         return db.scalar(query) or 0
 
     academic_year, term = current_period(db)
+    active = (Class.academic_year == academic_year) & (Class.term == term)
+    non_admin = User.role.in_([UserRole.LECTURER, UserRole.STUDENT])
+    enrolled = select(ClassStudent.user_id).join(Class, ClassStudent.class_id == Class.id).where(active)
     return {
         "lecturers": count(select(func.count(User.id)).where(User.role == UserRole.LECTURER)),
         "students": count(select(func.count(User.id)).where(User.role == UserRole.STUDENT)),
         "courses": count(select(func.count(Course.id))),
         "classes": count(select(func.count(Class.id))),
-        "active_classes": count(
-            select(func.count(Class.id)).where(Class.academic_year == academic_year, Class.term == term)
+        "active_classes": count(select(func.count(Class.id)).where(active)),
+        "departments": count(select(func.count(Department.id))),
+        "study_programs": count(select(func.count(StudyProgram.id))),
+        "inactive_users": count(select(func.count(User.id)).where(non_admin, User.is_active.is_(False))),
+        "password_not_changed": count(
+            select(func.count(User.id)).where(non_admin, User.is_active.is_(True), User.must_change_password.is_(True))
+        ),
+        "courses_without_lecturer": count(
+            select(func.count(Course.id)).where(~select(UserCourse.id).where(UserCourse.course_id == Course.id).exists())
+        ),
+        "active_classes_without_students": count(
+            select(func.count(Class.id)).where(
+                active, ~select(ClassStudent.id).where(ClassStudent.class_id == Class.id).exists()
+            )
+        ),
+        "students_without_active_class": count(
+            select(func.count(User.id)).where(
+                User.role == UserRole.STUDENT, User.is_active.is_(True), User.id.not_in(enrolled)
+            )
         ),
     }
 

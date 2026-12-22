@@ -17,7 +17,13 @@ type QuestionSetFormModalProps = {
   onSaved: (questionSet: QuestionSet) => void
 }
 
-export default function QuestionSetFormModal({ open, courseId, questionSet, onClose, onSaved }: QuestionSetFormModalProps) {
+export default function QuestionSetFormModal({
+  open,
+  courseId,
+  questionSet,
+  onClose,
+  onSaved,
+}: QuestionSetFormModalProps) {
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [titleError, setTitleError] = useState<string | undefined>()
@@ -42,7 +48,11 @@ export default function QuestionSetFormModal({ open, courseId, questionSet, onCl
     setError(null)
     try {
       const input = { title: title.trim(), description: description.trim() || null }
-      onSaved(questionSet ? await questionSetsApi.update(questionSet.id, input) : await questionSetsApi.create(courseId, input))
+      onSaved(
+        questionSet
+          ? await questionSetsApi.update(questionSet.id, input)
+          : await questionSetsApi.create(courseId, input),
+      )
     } catch (err) {
       setError(getApiErrorMessage(err))
     } finally {
@@ -51,12 +61,7 @@ export default function QuestionSetFormModal({ open, courseId, questionSet, onCl
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={() => !saving && onClose()}
-      title={questionSet ? "Ubah paket soal" : "Buat paket soal"}
-      description="Paket soal adalah kumpulan soal dari bank soal yang dapat dipakai berulang untuk beberapa ujian."
-    >
+    <Modal open={open} onClose={() => !saving && onClose()} title={questionSet ? "Ubah paket soal" : "Buat paket soal"}>
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
@@ -71,7 +76,7 @@ export default function QuestionSetFormModal({ open, courseId, questionSet, onCl
               setTitleError(undefined)
             }}
             error={titleError}
-            placeholder="Mis. Paket UTS Basis Data A"
+            placeholder="Contoh: Paket UTS Basis Data A"
             disabled={saving}
           />
           <TextArea
@@ -79,7 +84,7 @@ export default function QuestionSetFormModal({ open, courseId, questionSet, onCl
             label="Deskripsi"
             value={description}
             onChange={setDescription}
-            hint="Opsional, mis. cakupan bab atau catatan pemakaian."
+            hint="Opsional, misalnya cakupan bab."
             disabled={saving}
           />
         </ModalBody>

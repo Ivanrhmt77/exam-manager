@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 const TONES = {
-  neutral: "bg-neutral-100 text-neutral-600",
+  neutral: "bg-surface-hover text-fg-secondary",
   primary: "bg-primary-50 text-primary-700",
   success: "bg-success-50 text-success-700",
   warning: "bg-warning-50 text-warning-700",
@@ -12,7 +12,9 @@ const TONES = {
 
 export default function Badge({ tone = "neutral", children }: { tone?: keyof typeof TONES; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 type-label-md whitespace-nowrap", TONES[tone])}>
+    <span
+      className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 type-label-sm whitespace-nowrap", TONES[tone])}
+    >
       {children}
     </span>
   )

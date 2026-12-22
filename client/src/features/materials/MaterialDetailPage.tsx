@@ -1,13 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { Download, ListRestart, Loader2, Pencil, RotateCw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
-import BackLink from "@/shared/BackLink"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { ErrorState, LoadingRows } from "@/shared/DataState"
+import { DetailList, Page } from "@/shared/Layout"
+import { ActionMenu } from "@/shared/RowActions"
 import PageHeader from "@/shared/PageHeader"
 import { Panel } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
@@ -31,31 +32,22 @@ import {
   type Material,
 } from "@/features/materials/materials"
 
-function Info({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="type-label-md text-neutral-500">{label}</dt>
-      <dd className="mt-1 type-body-md break-words text-neutral-900">{children}</dd>
-    </div>
-  )
-}
-
 function StatusMessage({ material, justProcessed }: { material: Material; justProcessed: boolean }) {
   if (material.status === "failed") {
     return (
       <Alert variant="error">
-        <p className="type-label-md">Pemrosesan gagal</p>
+        <p className="type-label">Pemrosesan gagal</p>
         <p className="mt-0.5">{material.error_message ?? "Terjadi kesalahan saat memproses materi."}</p>
       </Alert>
     )
   }
   if (isProcessing(material.status)) {
-    return <Alert variant="info">Materi sedang diproses. Halaman ini diperbarui otomatis.</Alert>
+    return <Alert variant="info">Materi sedang diproses. Halaman ini akan diperbarui otomatis.</Alert>
   }
   if (material.warning) {
     return (
       <Alert variant="warning">
-        <p className="type-label-md">Materi siap dengan peringatan</p>
+        <p className="type-label">Materi siap dengan peringatan</p>
         <p className="mt-0.5">{material.warning}</p>
       </Alert>
     )
@@ -84,10 +76,7 @@ export default function MaterialDetailPage() {
     if (processing) setWatchedId(materialId)
   }, [processing, materialId])
   const structure = useAsync(
-    () =>
-      ready
-        ? Promise.all([materialsApi.topics(materialId), topicsApi.list(course.id)])
-        : Promise.resolve(null),
+    () => (ready ? Promise.all([materialsApi.topics(materialId), topicsApi.list(course.id)]) : Promise.resolve(null)),
     [materialId, course.id, ready, material?.processed_at],
   )
   const [parts, topics] = structure.data ?? [null, null]
@@ -135,8 +124,7 @@ export default function MaterialDetailPage() {
   }
 
   return (
-    <div className="space-y-5 p-6">
-      <BackLink to={`/courses/${course.id}/materials`}>Kembali ke daftar materi</BackLink>
+    <Page>
       {error ? (
         <Panel>
           <ErrorState error={error} onRetry={reload} />
@@ -149,59 +137,81 @@ export default function MaterialDetailPage() {
         material && (
           <>
             <PageHeader
+              breadcrumbs={[{ label: "Materi", to: `/courses/${course.id}/materials` }]}
               title={material.title}
-              description={`${course.code} · ${course.name}`}
+              meta={<MaterialStatusBadge status={material.status} />}
               actions={
                 <>
                   <Button variant="outline" onClick={download} disabled={downloading}>
-                    {downloading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+                    {downloading ? (
+                      <Loader2 className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Download aria-hidden="true" />
+                    )}
                     Unduh
                   </Button>
                   <Button variant="outline" onClick={() => setEditing(material)}>
                     <Pencil aria-hidden="true" />
                     Ubah
                   </Button>
-                  <Button variant="outline" onClick={() => setReorganizing(true)} disabled={processing || (ready && !parts)}>
-                    <ListRestart aria-hidden="true" />
-                    Atur ulang topik
-                  </Button>
-                  <Button variant="outline" onClick={reprocess} disabled={processing || reprocessing}>
-                    {reprocessing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RotateCw aria-hidden="true" />}
-                    Proses ulang
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setDeleteOpen(true)}
-                    disabled={processing}
-                    className="text-danger-700 hover:bg-danger-50 hover:text-danger-700"
-                  >
-                    <Trash2 aria-hidden="true" />
-                    Hapus
-                  </Button>
+                  <ActionMenu
+                    label="Aksi lain untuk materi"
+                    triggerLabel="Lainnya"
+                    actions={[
+                      {
+                        label: "Atur ulang topik",
+                        icon: ListRestart,
+                        disabled: processing || (ready && !parts),
+                        onSelect: () => setReorganizing(true),
+                      },
+                      {
+                        label: reprocessing ? "Memproses ulang…" : "Proses ulang",
+                        icon: RotateCw,
+                        disabled: processing || reprocessing,
+                        onSelect: reprocess,
+                      },
+                      {
+                        label: "Hapus materi",
+                        icon: Trash2,
+                        danger: true,
+                        disabled: processing,
+                        onSelect: () => setDeleteOpen(true),
+                      },
+                    ]}
+                  />
                 </>
               }
             />
             <StatusMessage material={material} justProcessed={watchedId === material.id} />
             <Panel className="p-5">
-              <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                <Info label="Status">
-                  <MaterialStatusBadge status={material.status} />
-                </Info>
-                <Info label="Nama file">{material.original_filename}</Info>
-                <Info label="Format dan ukuran">
-                  <span className="uppercase">{material.file_type}</span> · {formatFileSize(material.file_size_bytes)}
-                </Info>
-                <Info label="Diunggah">{formatDateTime(material.created_at)}</Info>
-                <Info label="Pembagian topik">
-                  {material.segmentation_mode
-                    ? SEGMENTATION_MODE_LABELS[material.segmentation_mode]
-                    : material.manual_topics
-                      ? "Manual (daftar topik dosen)"
-                      : "Otomatis"}
-                </Info>
-                <Info label="Selesai diproses">{material.processed_at ? formatDateTime(material.processed_at) : "—"}</Info>
-                <Info label="Deskripsi">{material.description ?? "—"}</Info>
-              </dl>
+              <DetailList
+                items={[
+                  { label: "Nama file", value: material.original_filename },
+                  {
+                    label: "Format dan ukuran",
+                    value: (
+                      <>
+                        <span className="uppercase">{material.file_type}</span> ·{" "}
+                        {formatFileSize(material.file_size_bytes)}
+                      </>
+                    ),
+                  },
+                  {
+                    label: "Pembagian topik",
+                    value: material.segmentation_mode
+                      ? SEGMENTATION_MODE_LABELS[material.segmentation_mode]
+                      : material.manual_topics
+                        ? "Manual (daftar topik dosen)"
+                        : "Otomatis",
+                  },
+                  { label: "Diunggah", value: formatDateTime(material.created_at) },
+                  {
+                    label: "Selesai diproses",
+                    value: material.processed_at ? formatDateTime(material.processed_at) : "—",
+                  },
+                  ...(material.description ? [{ label: "Deskripsi", value: material.description, wide: true }] : []),
+                ]}
+              />
             </Panel>
             <MaterialTopics
               material={material}
@@ -218,7 +228,10 @@ export default function MaterialDetailPage() {
               open={reorganizing}
               material={material}
               parts={parts ?? []}
-              questionCount={partQuestionCount(topics ?? [], (parts ?? []).map((part) => part.topic.id))}
+              questionCount={partQuestionCount(
+                topics ?? [],
+                (parts ?? []).map((part) => part.topic.id),
+              )}
               onClose={() => setReorganizing(false)}
               onDone={() => {
                 setReorganizing(false)
@@ -240,20 +253,20 @@ export default function MaterialDetailPage() {
       />
       <ConfirmDialog
         open={deleteOpen}
-        title="Hapus materi"
-        description={
-          <>
-            Materi <strong>{material?.title}</strong>, file aslinya, serta chunk-nya akan dihapus permanen. Topiknya
-            tetap ada dan dapat dihapus di halaman Topik.
-            {Boolean(linkedQuestions.data) &&
-              ` ${linkedQuestions.data} soal di bank soal yang memakai materi ini tetap ada dan diberi tanda "materi dihapus".`}{" "}
-            Tindakan ini tidak dapat dibatalkan.
-          </>
-        }
-        confirmLabel="Hapus"
+        title={`Hapus materi ${material?.title ?? ""}?`}
+        description="Materi yang sedang dipakai generasi soal tidak dapat dihapus."
+        consequences={[
+          "File asli dan potongan teks materi ikut terhapus.",
+          "Topiknya tetap ada; hapus di halaman Topik bila tidak diperlukan.",
+          linkedQuestions.data
+            ? `${linkedQuestions.data} soal di bank soal yang berasal dari materi ini tetap ada dengan tanda "materi dihapus".`
+            : 'Soal di bank soal yang berasal dari materi ini tetap ada dengan tanda "materi dihapus".',
+        ]}
+        requirePhrase
+        confirmLabel="Hapus materi"
         onConfirm={remove}
         onClose={() => setDeleteOpen(false)}
       />
-    </div>
+    </Page>
   )
 }

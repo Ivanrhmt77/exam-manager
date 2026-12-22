@@ -21,7 +21,7 @@ export default function TopicMaterials({ courseId, topic }: { courseId: string; 
     })
 
   return (
-    <ul className="divide-y divide-neutral-100 border-t border-neutral-100 bg-neutral-50/60">
+    <ul className="divide-y divide-line-subtle border-t border-line-subtle bg-surface-muted/60">
       {topic.materials.map((material) => {
         const open = shown.has(material.material_id)
         const chunks = data?.find((item) => item.material_id === material.material_id)?.chunks ?? []
@@ -31,12 +31,14 @@ export default function TopicMaterials({ courseId, topic }: { courseId: string; 
               <div className="min-w-0 flex-1">
                 <Link
                   to={`/courses/${courseId}/materials/${material.material_id}`}
-                  className="type-label-lg text-neutral-900 hover:text-primary-700 hover:underline"
+                  className="type-label text-fg hover:text-primary-700 hover:underline"
                 >
                   {material.material_title}
                 </Link>
-                <p className="type-body-sm text-neutral-500">
-                  {[pageRange(material.start_page, material.end_page), `${material.chunk_count} chunk`].filter(Boolean).join(" · ")}
+                <p className="type-caption text-fg-muted">
+                  {[pageRange(material.start_page, material.end_page), `${material.chunk_count} potongan teks`]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => toggle(material.material_id)} aria-expanded={open}>

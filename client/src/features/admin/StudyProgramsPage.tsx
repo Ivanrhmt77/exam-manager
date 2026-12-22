@@ -4,8 +4,18 @@ import { Button } from "@/components/ui/button"
 import { useAsync } from "@/lib/useAsync"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
+import RowActions from "@/shared/RowActions"
 import SelectField from "@/shared/SelectField"
+import {
+  BulkDeleteDialog,
+  SelectAllCell,
+  SelectCell,
+  SelectionControls,
+  deleteEach,
+  useSelection,
+} from "@/shared/selection"
 import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
 import { LEVEL_LABELS, type Department, type StudyProgram } from "@/shared/academic"
@@ -14,17 +24,13 @@ import { DepartmentFormModal, StudyProgramFormModal } from "@/features/admin/Stu
 
 type Editing<T> = { open: boolean; item: T | null }
 type Removing = { kind: "department"; item: Department } | { kind: "program"; item: StudyProgram }
+type Bulk = { kind: "department"; items: Department[] } | { kind: "program"; items: StudyProgram[] }
 
-function RowActions({ label, onEdit, onDelete }: { label: string; onEdit: () => void; onDelete: () => void }) {
+function ActionsHeader() {
   return (
-    <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Ubah ${label}`} title="Ubah">
-        <Pencil aria-hidden="true" />
-      </Button>
-      <Button variant="ghost-danger" size="icon-sm" onClick={onDelete} aria-label={`Hapus ${label}`} title="Hapus">
-        <Trash2 aria-hidden="true" />
-      </Button>
-    </div>
+    <Th>
+      <span className="sr-only">Aksi</span>
+    </Th>
   )
 }
 
@@ -36,6 +42,7 @@ export default function StudyProgramsPage() {
   const [departmentForm, setDepartmentForm] = useState<Editing<Department>>({ open: false, item: null })
   const [programForm, setProgramForm] = useState<Editing<StudyProgram>>({ open: false, item: null })
   const [removing, setRemoving] = useState<Removing | null>(null)
+  const [bulk, setBulk] = useState<Bulk | null>(null)
 
   const reload = () => {
     departments.reload()
@@ -46,61 +53,76 @@ export default function StudyProgramsPage() {
     [programs.data, departmentFilter],
   )
   const departmentOptions = (departments.data ?? []).map((item) => ({ value: item.id, label: item.code }))
+  const departmentSelection = useSelection(departments.data ?? [])
+  const programSelection = useSelection(filteredPrograms)
 
   const removeCopy =
     removing &&
     (removing.kind === "department"
       ? {
-          title: "Hapus departemen?",
-          description: `${removing.item.code} · ${removing.item.name} akan dihapus. Departemen yang masih memiliki program studi atau dosen tidak dapat dihapus.`,
+          title: `Hapus departemen ${removing.item.code}?`,
+          description: `${removing.item.name}. Departemen yang masih memiliki program studi atau dosen tidak dapat dihapus.`,
         }
       : {
-          title: "Hapus program studi?",
-          description: `${removing.item.label} akan dihapus. Program studi yang masih dipakai mahasiswa tidak dapat dihapus.`,
+          title: `Hapus ${removing.item.label}?`,
+          description: "Program studi yang masih dipakai mahasiswa tidak dapat dihapus.",
         })
 
   return (
-    <div className="space-y-5 p-6">
-      <PageHeader
-        title="Program Studi"
-        description="Departemen dan program studi yang dipakai pada data dosen dan mahasiswa. Program studi kelas mengikuti pesertanya."
-      />
+    <Page>
+      <PageHeader title="Program Studi" description="Departemen dan program studi untuk data dosen dan mahasiswa." />
 
       <Panel>
         <PanelToolbar>
-          <h2 className="flex-1 type-title-sm text-neutral-900">Departemen</h2>
+          <h2 className="flex-1 type-section-title text-fg">Departemen</h2>
           <Button variant="outline" onClick={() => setDepartmentForm({ open: true, item: null })}>
             <Plus aria-hidden="true" />
             Tambah departemen
           </Button>
+          <div className="ml-auto">
+            <SelectionControls selection={departmentSelection} onDelete={() => setBulk({ kind: "department", items: departmentSelection.selected })} />
+          </div>
         </PanelToolbar>
         {departments.loading && !departments.data ? (
           <LoadingRows rows={2} />
         ) : departments.error ? (
           <ErrorState error={departments.error} onRetry={departments.reload} />
         ) : (departments.data ?? []).length === 0 ? (
-          <EmptyState icon={Building2} title="Belum ada departemen" description="Tambahkan departemen sebelum program studi." />
+          <EmptyState
+            icon={Building2}
+            title="Belum ada departemen"
+            description="Tambahkan departemen terlebih dahulu, lalu program studinya."
+          />
         ) : (
           <Table>
             <thead>
               <tr>
+                <SelectAllCell selection={departmentSelection} label="Pilih semua departemen" />
                 <Th>Kode</Th>
                 <Th>Nama</Th>
                 <Th>Program studi</Th>
-                <Th className="text-right">Aksi</Th>
+                <ActionsHeader />
               </tr>
             </thead>
             <tbody>
               {(departments.data ?? []).map((item) => (
-                <Tr key={item.id}>
-                  <Td className="type-code text-neutral-900">{item.code}</Td>
-                  <Td className="font-medium text-neutral-900">{item.name}</Td>
+                <Tr key={item.id} selected={departmentSelection.isSelected(item.id)}>
+                  <SelectCell selection={departmentSelection} item={item} label={`Pilih ${item.name}`} />
+                  <Td className="type-code text-fg">{item.code}</Td>
+                  <Td className="font-medium text-fg">{item.name}</Td>
                   <Td className="tabular-nums">{item.study_program_count}</Td>
                   <Td>
                     <RowActions
-                      label={item.name}
-                      onEdit={() => setDepartmentForm({ open: true, item })}
-                      onDelete={() => setRemoving({ kind: "department", item })}
+                      name={item.name}
+                      primary={{ label: "Ubah", icon: Pencil, onClick: () => setDepartmentForm({ open: true, item }) }}
+                      actions={[
+                        {
+                          label: "Hapus departemen",
+                          icon: Trash2,
+                          danger: true,
+                          onSelect: () => setRemoving({ kind: "department", item }),
+                        },
+                      ]}
                     />
                   </Td>
                 </Tr>
@@ -112,7 +134,7 @@ export default function StudyProgramsPage() {
 
       <Panel>
         <PanelToolbar>
-          <h2 className="flex-1 type-title-sm text-neutral-900">Program studi</h2>
+          <h2 className="flex-1 type-section-title text-fg">Program studi</h2>
           <div className="w-44">
             <SelectField
               id="program-department-filter"
@@ -131,6 +153,9 @@ export default function StudyProgramsPage() {
             <Plus aria-hidden="true" />
             Tambah program studi
           </Button>
+          <div className="ml-auto">
+            <SelectionControls selection={programSelection} onDelete={() => setBulk({ kind: "program", items: programSelection.selected })} />
+          </div>
         </PanelToolbar>
         {programs.loading && !programs.data ? (
           <LoadingRows rows={4} />
@@ -140,31 +165,40 @@ export default function StudyProgramsPage() {
           <EmptyState
             icon={GraduationCap}
             title={programs.data?.length ? "Tidak ada hasil" : "Belum ada program studi"}
-            description={programs.data?.length ? "Ubah filter departemen." : "Tambahkan program studi, mis. S.Tr. Teknik Informatika."}
+            description={programs.data?.length ? "Ubah filter departemen." : undefined}
           />
         ) : (
           <Table>
             <thead>
               <tr>
+                <SelectAllCell selection={programSelection} label="Pilih semua program studi" />
                 <Th>Jenjang</Th>
                 <Th>Program studi</Th>
                 <Th>Departemen</Th>
                 <Th>Mahasiswa</Th>
-                <Th className="text-right">Aksi</Th>
+                <ActionsHeader />
               </tr>
             </thead>
             <tbody>
               {filteredPrograms.map((item) => (
-                <Tr key={item.id}>
+                <Tr key={item.id} selected={programSelection.isSelected(item.id)}>
+                  <SelectCell selection={programSelection} item={item} label={`Pilih ${item.label}`} />
                   <Td>{LEVEL_LABELS[item.level]}</Td>
-                  <Td className="font-medium text-neutral-900">{item.name}</Td>
+                  <Td className="font-medium text-fg">{item.name}</Td>
                   <Td title={item.department.name}>{item.department.code}</Td>
                   <Td className="tabular-nums">{item.student_count}</Td>
                   <Td>
                     <RowActions
-                      label={item.label}
-                      onEdit={() => setProgramForm({ open: true, item })}
-                      onDelete={() => setRemoving({ kind: "program", item })}
+                      name={item.label}
+                      primary={{ label: "Ubah", icon: Pencil, onClick: () => setProgramForm({ open: true, item }) }}
+                      actions={[
+                        {
+                          label: "Hapus program studi",
+                          icon: Trash2,
+                          danger: true,
+                          onSelect: () => setRemoving({ kind: "program", item }),
+                        },
+                      ]}
                     />
                   </Td>
                 </Tr>
@@ -201,15 +235,47 @@ export default function StudyProgramsPage() {
           title={removeCopy.title}
           description={removeCopy.description}
           confirmLabel="Hapus"
+          consequences={["Data ini dihapus permanen."]}
           onConfirm={async () => {
             if (removing.kind === "department") await adminApi.deleteDepartment(removing.item.id)
             else await adminApi.deleteStudyProgram(removing.item.id)
-            toast(removing.kind === "department" ? `Departemen ${removing.item.code} dihapus.` : `${removing.item.label} dihapus.`)
+            toast(
+              removing.kind === "department"
+                ? `Departemen ${removing.item.code} dihapus.`
+                : `${removing.item.label} dihapus.`,
+            )
             reload()
           }}
           onClose={() => setRemoving(null)}
         />
       )}
-    </div>
+      <BulkDeleteDialog<Department | StudyProgram>
+        items={bulk?.items ?? null}
+        noun={bulk?.kind === "department" ? "departemen" : "program studi"}
+        nameOf={(item) => ("label" in item ? item.label : `${item.code} · ${item.name}`)}
+        consequences={[
+          "Data terpilih dihapus permanen.",
+          bulk?.kind === "department"
+            ? "Departemen yang masih memiliki program studi atau dosen tidak dihapus dan akan dilaporkan."
+            : "Program studi yang masih dipakai mahasiswa tidak dihapus dan akan dilaporkan.",
+        ]}
+        run={(items, progress) =>
+          deleteEach(
+            items,
+            (item) => ("label" in item ? item.label : item.code),
+            (item) => ("label" in item ? adminApi.deleteStudyProgram(item.id) : adminApi.deleteDepartment(item.id)),
+            progress,
+          )
+        }
+        onClose={() => setBulk(null)}
+        onDone={(outcome) => {
+          if (outcome.deleted > 0)
+            toast(`${outcome.deleted} ${bulk?.kind === "department" ? "departemen" : "program studi"} dihapus.`)
+          departmentSelection.clear()
+          programSelection.clear()
+          reload()
+        }}
+      />
+    </Page>
   )
 }

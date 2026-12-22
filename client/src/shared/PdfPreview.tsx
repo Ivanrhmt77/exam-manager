@@ -9,10 +9,7 @@ import { PanelToolbar } from "@/shared/Table"
 type LoadState = "loading" | "ready" | "unavailable" | "error"
 
 async function loadPdf(data: ArrayBuffer) {
-  const [pdfjs, worker] = await Promise.all([
-    import("pdfjs-dist"),
-    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
-  ])
+  const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")])
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
   return pdfjs.getDocument({ data }).promise
 }
@@ -110,13 +107,7 @@ export default function PdfPreview({ load, reloadKey, title, unavailableDescript
   }
 
   if (state === "unavailable") {
-    return (
-      <EmptyState
-        icon={FileX}
-        title="Pratinjau tidak tersedia"
-        description={unavailableDescription}
-      />
-    )
+    return <EmptyState icon={FileX} title="Pratinjau tidak tersedia" description={unavailableDescription} />
   }
   if (state === "error") {
     return <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} />
@@ -125,31 +116,43 @@ export default function PdfPreview({ load, reloadKey, title, unavailableDescript
   return (
     <>
       <PanelToolbar>
-        <p className="type-label-lg text-neutral-900">{title}</p>
+        <p className="type-label text-fg">{title}</p>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" onClick={prev} disabled={page <= 1 || !total} aria-label="Halaman sebelumnya">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            onClick={prev}
+            disabled={page <= 1 || !total}
+            aria-label="Halaman sebelumnya"
+          >
             <ChevronLeft aria-hidden="true" />
           </Button>
-          <span className="min-w-28 text-center type-body-sm text-neutral-600" aria-live="polite">
+          <span className="min-w-28 text-center type-caption text-fg-secondary" aria-live="polite">
             {total ? `Halaman ${page} dari ${total}` : "Memuat…"}
           </span>
-          <Button variant="outline" size="icon-sm" onClick={next} disabled={page >= total} aria-label="Halaman berikutnya">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            onClick={next}
+            disabled={page >= total}
+            aria-label="Halaman berikutnya"
+          >
             <ChevronRight aria-hidden="true" />
           </Button>
         </div>
       </PanelToolbar>
-      <div className="bg-neutral-100 p-4 outline-none" tabIndex={0} onKeyDown={onKeyDown} aria-label={title}>
+      <div className="bg-surface-hover p-4 outline-none" tabIndex={0} onKeyDown={onKeyDown} aria-label={title}>
         <div ref={frameRef} className="relative mx-auto max-w-3xl">
           {state === "loading" ? (
-            <div className="flex aspect-[4/3] items-center justify-center rounded-md bg-white">
-              <Loader2 className="size-6 animate-spin text-neutral-400" aria-hidden="true" />
+            <div className="flex aspect-[4/3] items-center justify-center rounded-md bg-surface">
+              <Loader2 className="size-6 animate-spin text-fg-subtle" aria-hidden="true" />
               <span className="sr-only">Memuat pratinjau</span>
             </div>
           ) : (
             <>
-              <canvas ref={canvasRef} className="block h-auto w-full rounded-md bg-white shadow-sm" />
+              <canvas ref={canvasRef} className="block h-auto w-full rounded-md bg-surface shadow-sm" />
               {rendering && (
-                <Loader2 className="absolute top-3 right-3 size-5 animate-spin text-neutral-400" aria-hidden="true" />
+                <Loader2 className="absolute top-3 right-3 size-5 animate-spin text-fg-subtle" aria-hidden="true" />
               )}
             </>
           )}

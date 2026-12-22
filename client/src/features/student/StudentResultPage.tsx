@@ -3,10 +3,10 @@ import { useParams } from "react-router"
 import { cn } from "@/lib/utils"
 import { useAsync } from "@/lib/useAsync"
 import { useNow } from "@/lib/useNow"
-import BackLink from "@/shared/BackLink"
 import Badge from "@/shared/Badge"
 import { ErrorState, LoadingRows } from "@/shared/DataState"
-import PageHeader from "@/shared/PageHeader"
+import { Page } from "@/shared/Layout"
+import PageHeader, { type Crumb } from "@/shared/PageHeader"
 import { Panel } from "@/shared/Table"
 import { QUESTION_TYPE_LABELS, QUESTION_TYPE_TONES } from "@/features/questions/questions"
 import { formatGrade, formatSchedule, toGrade, wibTime } from "@/features/exams/exams"
@@ -18,13 +18,13 @@ import { examPhase, type ExamResult, type ResultAnswer } from "@/features/studen
 import MathText from "@/shared/MathText"
 
 const OPTION_LETTERS = "ABCDEFGHIJ"
-const EMPTY = <span className="text-neutral-400">Tidak dijawab</span>
+const EMPTY = <span className="text-fg-subtle">Tidak dijawab</span>
 
 function Block({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <p className="type-label-md text-neutral-500">{label}</p>
-      <div className="mt-1 type-body-md whitespace-pre-line text-neutral-900">{children}</div>
+      <p className="type-label text-fg-secondary">{label}</p>
+      <div className="mt-1 type-body whitespace-pre-line text-fg">{children}</div>
     </div>
   )
 }
@@ -40,12 +40,12 @@ function Answer({ answer }: { answer: ResultAnswer }) {
               key={index}
               className={cn(
                 "flex items-start gap-2 rounded-md border px-3 py-2",
-                chosen ? "border-primary-300 bg-primary-50" : "border-neutral-200",
+                chosen ? "border-primary-300 bg-primary-50" : "border-line",
               )}
             >
-              <span className="type-label-lg text-neutral-500">{OPTION_LETTERS[index]}.</span>
-              <span className="flex-1 type-body-md whitespace-pre-line text-neutral-900">{option}</span>
-              {chosen && <span className="type-label-md text-primary-700">Jawaban Anda</span>}
+              <span className="type-label text-fg-muted">{OPTION_LETTERS[index]}.</span>
+              <span className="flex-1 type-body whitespace-pre-line text-fg">{option}</span>
+              {chosen && <span className="type-label-sm text-primary-700">Jawaban Anda</span>}
             </li>
           )
         })}
@@ -62,12 +62,14 @@ function Answer({ answer }: { answer: ResultAnswer }) {
 
 function ResultCard({ answer }: { answer: ResultAnswer }) {
   return (
-    <article className="space-y-4 rounded-xl border border-neutral-200 bg-white p-5">
+    <article className="space-y-4 rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="type-title-md text-neutral-900">Soal {answer.position}</span>
+        <span className="type-item-title text-fg">Soal {answer.position}</span>
         <Badge tone={QUESTION_TYPE_TONES[answer.question_type]}>{QUESTION_TYPE_LABELS[answer.question_type]}</Badge>
       </div>
-      <p className="type-body-lg whitespace-pre-line text-neutral-900"><MathText text={answer.question_text} /></p>
+      <p className="type-body-lg whitespace-pre-line text-fg">
+        <MathText text={answer.question_text} />
+      </p>
       <Answer answer={answer} />
     </article>
   )
@@ -76,13 +78,13 @@ function ResultCard({ answer }: { answer: ResultAnswer }) {
 function keyNote(result: ExamResult) {
   if (!result.show_answer_key) return "Dosen tidak membagikan kunci jawaban dan pembahasan."
   if (result.answer_key_available) return "Ditampilkan pada setiap soal di bawah."
-  return `Keluar setelah jadwal ujian berakhir, ${wibTime(result.ends_at)}.`
+  return `Tersedia setelah jadwal ujian berakhir, ${wibTime(result.ends_at)}.`
 }
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="type-label-md text-neutral-500">{label}</dt>
+      <dt className="type-caption text-fg-muted">{label}</dt>
       <dd className="mt-1 space-y-1">{children}</dd>
     </div>
   )
@@ -92,42 +94,50 @@ export default function StudentResultPage() {
   const { examId = "" } = useParams()
   const { data, error, loading, reload } = useAsync(() => studentApi.result(examId), [examId])
   const now = useNow()
-  const back = <BackLink to={`/student/exams/${examId}`}>Detail ujian</BackLink>
+  const crumbs: Crumb[] = [
+    { label: "Ujian", to: "/student/exams" },
+    { label: "Detail ujian", to: `/student/exams/${examId}` },
+  ]
 
   if (!data)
     return (
-      <div className="space-y-5 p-6">
-        {back}
+      <Page>
+        <PageHeader breadcrumbs={crumbs} title="Hasil ujian" />
         <Panel>{error && !loading ? <ErrorState error={error} onRetry={reload} /> : <LoadingRows rows={4} />}</Panel>
-      </div>
+      </Page>
     )
 
   return (
-    <div className="space-y-5 p-6">
-      {back}
-      <PageHeader title={`Hasil ${data.title}`} description={`${data.course.code} · ${data.course.name}`} />
+    <Page>
+      <PageHeader
+        breadcrumbs={crumbs}
+        title={`Hasil ${data.title}`}
+        meta={
+          <span className="type-caption text-fg-muted">
+            {data.course.code} · {data.course.name}
+          </span>
+        }
+      />
       <Panel className="p-5">
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
           <Stat label="Nilai akhir">
-            <p className="type-headline-md text-neutral-900 tabular-nums">
-              {formatGrade(toGrade(data.score, data.total_points))}
-            </p>
-            <p className="type-body-sm text-neutral-500 tabular-nums">
+            <p className="type-stat text-fg tabular-nums">{formatGrade(toGrade(data.score, data.total_points))}</p>
+            <p className="type-caption text-fg-muted tabular-nums">
               Skor {formatPoints(data.score)} / {formatPoints(data.total_points)}
             </p>
           </Stat>
           <Stat label="Status ujian">
             <PhaseBadge phase={examPhase(data, now)} />
-            <p className="type-body-sm text-neutral-500">{formatSchedule(data)}</p>
+            <p className="type-caption text-fg-muted">{formatSchedule(data)}</p>
           </Stat>
           <Stat label="Status pengerjaan">
             <Badge tone="success">Dikumpulkan</Badge>
-            <p className="type-body-sm text-neutral-500">{wibTime(data.submitted_at)}</p>
+            <p className="type-caption text-fg-muted">{wibTime(data.submitted_at)}</p>
           </Stat>
           <div className="sm:col-span-2">
             <Stat label="Kunci jawaban dan pembahasan">
               <AnswerKeyBadge shown={data.show_answer_key} available={data.answer_key_available} />
-              <p className="type-body-sm text-neutral-500">{keyNote(data)}</p>
+              <p className="type-caption text-fg-muted">{keyNote(data)}</p>
             </Stat>
           </div>
         </dl>
@@ -137,6 +147,6 @@ export default function StudentResultPage() {
           ? data.answer_key.map((answer) => <AnswerCard key={answer.id} answer={answer} />)
           : data.answers.map((answer) => <ResultCard key={answer.id} answer={answer} />)}
       </div>
-    </div>
+    </Page>
   )
 }

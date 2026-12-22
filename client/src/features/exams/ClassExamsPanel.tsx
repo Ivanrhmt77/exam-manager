@@ -15,7 +15,7 @@ export default function ClassExamsPanel({ classId, courseId }: { classId: string
   return (
     <Panel>
       <PanelToolbar>
-        <h2 className="type-title-md text-neutral-900">Ujian</h2>
+        <h2 className="type-section-title text-fg">Ujian</h2>
       </PanelToolbar>
       {loading && !data ? (
         <LoadingRows rows={2} />
@@ -25,14 +25,14 @@ export default function ClassExamsPanel({ classId, courseId }: { classId: string
         <EmptyState
           icon={ClipboardList}
           title="Belum ada ujian"
-          description="Ujian untuk kelas ini dibuat dari menu Ujian di mata kuliahnya."
+          description="Buat ujian dari menu Ujian di mata kuliah ini."
         />
       ) : (
         <Table>
           <thead>
             <tr>
+              <Th>Ujian</Th>
               <Th>Status</Th>
-              <Th>Judul</Th>
               <Th>Jenis</Th>
               <Th>Jadwal</Th>
             </tr>
@@ -40,16 +40,16 @@ export default function ClassExamsPanel({ classId, courseId }: { classId: string
           <tbody>
             {data.map((exam) => (
               <Tr key={exam.id}>
-                <Td>
-                  <ExamStatusBadge status={examStatus(exam, now)} />
-                </Td>
                 <Td className="max-w-80">
                   <Link
                     to={`/courses/${courseId}/exams/${exam.id}`}
-                    className="line-clamp-2 type-label-lg text-neutral-900 hover:text-primary-700 hover:underline"
+                    className="line-clamp-2 type-label text-fg hover:text-primary-700 hover:underline"
                   >
                     {exam.title}
                   </Link>
+                </Td>
+                <Td>
+                  <ExamStatusBadge status={examStatus(exam, now)} />
                 </Td>
                 <Td>{EXAM_TYPE_LABELS[exam.exam_type]}</Td>
                 <Td className="tabular-nums">{formatSchedule(exam)}</Td>

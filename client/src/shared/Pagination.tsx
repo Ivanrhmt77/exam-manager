@@ -14,17 +14,29 @@ export default function Pagination({ page, pages, start, shown, total, onChange 
   if (total === 0) return null
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <p className="type-body-sm text-neutral-500 tabular-nums">
+      <p className="type-caption text-fg-muted tabular-nums">
         Menampilkan {start + 1}–{start + shown} dari {total}
       </p>
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="icon-sm" onClick={() => onChange(page - 1)} disabled={page <= 1} aria-label="Halaman sebelumnya">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          onClick={() => onChange(page - 1)}
+          disabled={page <= 1}
+          aria-label="Halaman sebelumnya"
+        >
           <ChevronLeft aria-hidden="true" />
         </Button>
-        <span className="type-label-md text-neutral-600 tabular-nums">
+        <span className="type-label-sm text-fg-secondary tabular-nums">
           {page} / {pages}
         </span>
-        <Button variant="outline" size="icon-sm" onClick={() => onChange(page + 1)} disabled={page >= pages} aria-label="Halaman berikutnya">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          onClick={() => onChange(page + 1)}
+          disabled={page >= pages}
+          aria-label="Halaman berikutnya"
+        >
           <ChevronRight aria-hidden="true" />
         </Button>
       </div>

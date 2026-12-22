@@ -1,56 +1,99 @@
 import { Link } from "react-router"
-import { BookOpen, Users, UserRound } from "lucide-react"
+import { ArrowRight, BookOpen, ClipboardList, FileQuestion, Users } from "lucide-react"
 import { useCurrentUser } from "@/lib/auth"
 import { useAsync } from "@/lib/useAsync"
+import AttentionList from "@/shared/AttentionList"
 import { ErrorState } from "@/shared/DataState"
+import { Page, Section } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
 import StatCard from "@/shared/StatCard"
-import { Panel } from "@/shared/Table"
 import { lecturerApi } from "@/features/lecturer/api"
+import { lecturerAttention } from "@/features/lecturer/attention"
 import UpcomingExamsPanel from "@/features/exams/UpcomingExamsPanel"
 
 export default function LecturerDashboardPage() {
   const user = useCurrentUser()
+  const summary = useAsync(lecturerApi.summary, [])
   const courses = useAsync(lecturerApi.courses, [])
-  const classes = useAsync(lecturerApi.classes, [])
-  const error = courses.error ?? classes.error
-  const activeClasses = (classes.data ?? []).filter((item) => item.status === "active")
-  const students = activeClasses.reduce((total, item) => total + item.student_count, 0)
+  const data = summary.data
+  const value = (pick: (s: NonNullable<typeof data>) => number) => (data ? pick(data) : "–")
 
   return (
-    <div className="space-y-5 p-6">
-      <PageHeader title={`Selamat datang, ${user.name}`} description="Ringkasan mata kuliah dan kelas yang Anda ampu." />
-      {error ? (
-        <Panel>
-          <ErrorState
-            error={error}
-            onRetry={() => {
-              courses.reload()
-              classes.reload()
-            }}
-          />
-        </Panel>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard icon={BookOpen} label="Mata kuliah" value={courses.data?.length ?? "–"} />
-          <StatCard
-            icon={Users}
-            label="Kelas aktif"
-            value={classes.data ? activeClasses.length : "–"}
-            hint={classes.data ? `${classes.data.length} kelas seluruhnya` : undefined}
-          />
-          <StatCard icon={UserRound} label="Mahasiswa di kelas aktif" value={classes.data ? students : "–"} />
-        </div>
-      )}
-      <UpcomingExamsPanel />
-      <div className="flex flex-wrap gap-3">
-        <Link to="/courses" className="type-label-lg text-primary-700 hover:underline">
-          Lihat mata kuliah saya
-        </Link>
-        <Link to="/classes" className="type-label-lg text-primary-700 hover:underline">
-          Lihat kelas saya
-        </Link>
+    <Page>
+      <PageHeader title={`Selamat datang, ${user.name}`} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={BookOpen} label="Mata kuliah" value={value((s) => s.courses)} to="/courses" />
+        <StatCard
+          icon={Users}
+          label="Kelas aktif"
+          value={value((s) => s.active_classes)}
+          hint={data ? `${data.active_students} mahasiswa` : undefined}
+          to="/classes"
+        />
+        <StatCard
+          icon={FileQuestion}
+          label="Soal di bank soal"
+          value={value((s) => s.questions.total)}
+          hint={data ? `${data.questions.ai} dari AI · ${data.question_sets} paket soal` : undefined}
+        />
+        <StatCard
+          icon={ClipboardList}
+          label="Ujian berlangsung"
+          value={value((s) => s.exams.ongoing)}
+          hint={data ? `${data.exams.scheduled} terjadwal · ${data.exams.draft} draf` : undefined}
+        />
       </div>
-    </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Section flush title="Perlu tindakan" description="Pekerjaan yang menunggu Anda di semua mata kuliah.">
+          {summary.error ? (
+            <ErrorState error={summary.error} onRetry={summary.reload} />
+          ) : (
+            <AttentionList
+              items={data ? lecturerAttention(data) : []}
+              loading={!data}
+              emptyText="Tidak ada yang perlu ditindaklanjuti."
+            />
+          )}
+        </Section>
+        <Section flush title="Mata kuliah Anda">
+          {courses.error ? (
+            <ErrorState error={courses.error} onRetry={courses.reload} />
+          ) : (
+            <ul className="divide-y divide-line-subtle">
+              {(courses.data ?? [null, null, null]).map((course, index) => (
+                <li key={course?.id ?? index}>
+                  {course ? (
+                    <Link
+                      to={`/courses/${course.id}`}
+                      className="group flex min-h-16 items-center gap-3 px-5 py-3 transition-colors outline-none hover:bg-surface-muted focus-visible:bg-surface-muted"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate type-label text-fg">{course.name}</span>
+                        <span className="block type-caption text-fg-muted">
+                          {course.code} ·{" "}
+                          {course.active_class_count > 0 ? `${course.active_class_count} kelas aktif` : "Tidak ada kelas aktif"}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        className="size-4 text-fg-subtle transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary-600"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  ) : (
+                    <div className="flex h-16 items-center px-5">
+                      <span className="h-3.5 w-2/3 animate-pulse rounded bg-surface-hover" />
+                    </div>
+                  )}
+                </li>
+              ))}
+              {courses.data?.length === 0 && (
+                <li className="flex h-16 items-center px-5 type-body text-fg-muted">Belum ada mata kuliah yang ditugaskan.</li>
+              )}
+            </ul>
+          )}
+        </Section>
+      </div>
+      <UpcomingExamsPanel />
+    </Page>
   )
 }

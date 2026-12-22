@@ -2,11 +2,11 @@ import { useParams } from "react-router"
 import { ClipboardList } from "lucide-react"
 import { useAsync } from "@/lib/useAsync"
 import { useNow } from "@/lib/useNow"
-import BackLink from "@/shared/BackLink"
 import { ClassInfo, ClassStatusBadge } from "@/shared/ClassViews"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page, Section } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
-import { Panel, PanelToolbar } from "@/shared/Table"
+import { Panel } from "@/shared/Table"
 import { studentApi } from "@/features/student/api"
 import StudentExamTable from "@/features/student/StudentExamTable"
 import { sortByPhase } from "@/features/student/studentExams"
@@ -19,8 +19,7 @@ export default function StudentClassDetailPage() {
   const item = detail.data
 
   return (
-    <div className="space-y-5 p-6">
-      <BackLink to="/student/classes">Kembali ke kelas saya</BackLink>
+    <Page>
       {detail.error ? (
         <Panel>
           <ErrorState error={detail.error} onRetry={detail.reload} />
@@ -28,15 +27,21 @@ export default function StudentClassDetailPage() {
       ) : (
         <>
           <PageHeader
+            breadcrumbs={[{ label: "Kelas Saya", to: "/student/classes" }]}
             title={item?.name ?? "Memuat kelas…"}
-            description={item ? `${item.course.code} · ${item.course.name}` : undefined}
-            actions={item && <ClassStatusBadge status={item.status} />}
+            meta={
+              item && (
+                <>
+                  <ClassStatusBadge status={item.status} />
+                  <span className="type-caption text-fg-muted">
+                    {item.course.code} · {item.course.name}
+                  </span>
+                </>
+              )
+            }
           />
           {item && <ClassInfo item={item} />}
-          <Panel>
-            <PanelToolbar>
-              <h2 className="type-title-md text-neutral-900">Ujian</h2>
-            </PanelToolbar>
+          <Section flush title="Ujian">
             {exams.loading && !exams.data ? (
               <LoadingRows rows={3} />
             ) : exams.error ? (
@@ -50,9 +55,9 @@ export default function StudentClassDetailPage() {
             ) : (
               <StudentExamTable exams={sortByPhase(exams.data, now)} now={now} showCourse={false} />
             )}
-          </Panel>
+          </Section>
         </>
       )}
-    </div>
+    </Page>
   )
 }

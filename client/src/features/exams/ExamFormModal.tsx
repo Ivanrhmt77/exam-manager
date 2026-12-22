@@ -5,6 +5,7 @@ import { getApiErrorMessage } from "@/lib/api"
 import { useAsync } from "@/lib/useAsync"
 import Alert from "@/shared/Alert"
 import FormField from "@/shared/FormField"
+import { FormSection } from "@/shared/Layout"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import SelectField from "@/shared/SelectField"
 import { ClassStatusBadge } from "@/shared/ClassViews"
@@ -52,17 +53,26 @@ const EMPTY: ExamFormValues = {
   class_ids: [],
 }
 
-export default function ExamFormModal({ open, courseId, exam, questionSet = null, onClose, onSaved }: ExamFormModalProps) {
+export default function ExamFormModal({
+  open,
+  courseId,
+  exam,
+  questionSet = null,
+  onClose,
+  onSaved,
+}: ExamFormModalProps) {
   const [values, setValues] = useState<ExamFormValues>(EMPTY)
   const [setId, setSetId] = useState("")
   const [setIdError, setSetIdError] = useState<string | undefined>()
   const [errors, setErrors] = useState<ExamFormErrors>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const { data, error: loadError, loading, reload } = useAsync(
-    () => (open ? lecturerApi.classes() : Promise.resolve(null)),
-    [open],
-  )
+  const {
+    data,
+    error: loadError,
+    loading,
+    reload,
+  } = useAsync(() => (open ? lecturerApi.classes() : Promise.resolve(null)), [open])
   const choosingSet = !exam && !questionSet
   const { data: sets } = useAsync(
     () => (open && choosingSet ? questionSetsApi.list(courseId) : Promise.resolve(null)),
@@ -123,189 +133,194 @@ export default function ExamFormModal({ open, courseId, exam, questionSet = null
       open={open}
       onClose={() => !saving && onClose()}
       title={exam ? "Ubah informasi ujian" : "Buat ujian"}
-      description={
-        exam
-          ? undefined
-          : "Soal paket disalin ke ujian ini. Perubahan paket setelahnya dapat diambil ulang dari halaman ujian."
-      }
       size="lg"
     >
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
-          {questionSet && (
-            <p className="type-body-md text-neutral-700">
-              Paket soal: <span className="type-label-lg text-neutral-900">{questionSet.title}</span> (
-              {questionSet.items.length} soal)
-            </p>
+          {(questionSet || choosingSet) && (
+            <FormSection title="Soal" description="Soal paket disalin ke ujian ini.">
+              {questionSet && (
+                <p className="type-body text-fg-secondary">
+                  Paket soal: <span className="type-label text-fg">{questionSet.title}</span> (
+                  {questionSet.items.length} soal)
+                </p>
+              )}
+              {choosingSet && (
+                <SelectField
+                  id="exam-question-set"
+                  label="Paket soal"
+                  required
+                  placeholder={
+                    sets ? (setOptions.length ? "Pilih paket soal" : "Belum ada paket soal berisi soal") : "Memuat…"
+                  }
+                  options={setOptions}
+                  value={setId}
+                  onChange={(event) => {
+                    setSetId(event.target.value)
+                    setSetIdError(undefined)
+                  }}
+                  error={setIdError}
+                  disabled={saving}
+                />
+              )}
+            </FormSection>
           )}
-          {choosingSet && (
-            <SelectField
-              id="exam-question-set"
-              label="Paket soal"
-              required
-              placeholder={sets ? (setOptions.length ? "Pilih paket soal" : "Belum ada paket soal berisi soal") : "Memuat…"}
-              options={setOptions}
-              value={setId}
-              onChange={(event) => {
-                setSetId(event.target.value)
-                setSetIdError(undefined)
-              }}
-              error={setIdError}
-              disabled={saving}
-            />
-          )}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <SelectField
-              id="exam-type"
-              label="Jenis ujian"
-              required
-              options={toOptions(EXAM_TYPE_LABELS)}
-              value={values.exam_type}
-              onChange={(event) => update({ exam_type: event.target.value as ExamFormValues["exam_type"] })}
-              disabled={saving}
-            />
-            <div className="sm:col-span-2">
-              <FormField
-                id="exam-title"
-                label="Judul"
+          <FormSection title="Informasi ujian">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <SelectField
+                id="exam-type"
+                label="Jenis ujian"
                 required
-                maxLength={255}
-                value={values.title}
-                onChange={(event) => update({ title: event.target.value })}
-                error={errors.title}
-                hint={values.exam_type === "other" ? "Dipakai sebagai nama ujian di kop naskah." : undefined}
-                placeholder={values.exam_type === "other" ? "Mis. Ujian Praktikum" : "Mis. UTS Basis Data"}
+                options={toOptions(EXAM_TYPE_LABELS)}
+                value={values.exam_type}
+                onChange={(event) => update({ exam_type: event.target.value as ExamFormValues["exam_type"] })}
+                disabled={saving}
+              />
+              <div className="sm:col-span-2">
+                <FormField
+                  id="exam-title"
+                  label="Judul"
+                  required
+                  maxLength={255}
+                  value={values.title}
+                  onChange={(event) => update({ title: event.target.value })}
+                  error={errors.title}
+                  hint={values.exam_type === "other" ? "Dipakai sebagai nama ujian di kop naskah." : undefined}
+                  placeholder={values.exam_type === "other" ? "Contoh: Ujian Praktikum" : "Contoh: UTS Basis Data"}
+                  disabled={saving}
+                />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <SelectField
+                id="exam-nature"
+                label="Sifat"
+                required
+                options={toOptions(NATURE_LABELS)}
+                value={values.nature}
+                onChange={(event) => update({ nature: event.target.value as ExamFormValues["nature"] })}
                 disabled={saving}
               />
             </div>
-          </div>
-          <div className="space-y-2">
-            <p className="type-label-lg text-neutral-900">
-              Kelas peserta <span className="text-danger-600" aria-hidden="true">*</span>
-            </p>
-            <div className={`rounded-lg border ${errors.class_ids ? "border-danger-500" : "border-neutral-200"}`}>
-              {loading && !data ? (
-                <LoadingRows rows={2} />
-              ) : loadError ? (
-                <ErrorState error={loadError} onRetry={reload} />
-              ) : groups.length === 0 ? (
-                <EmptyState
-                  icon={Users}
-                  title="Tidak ada kelas aktif"
-                  description="Anda belum memiliki kelas mata kuliah ini pada periode berjalan. Kelas dibuat oleh admin."
-                />
-              ) : (
-                groups.map((group) => {
-                  const otherPeriod = values.class_ids.length > 0 && group.key !== values.period
-                  return (
-                    <div key={group.key} className="border-b border-neutral-100 last:border-b-0">
-                      <p className="bg-neutral-50 px-4 py-2 type-label-md text-neutral-600">
-                        {formatPeriod(group.academic_year, group.term)}
-                      </p>
-                      <ul className="divide-y divide-neutral-100">
-                        {group.classes.map((cls) => (
-                          <li key={cls.id}>
-                            <label
-                              className={`flex items-center gap-3 px-4 py-3 ${otherPeriod ? "opacity-60" : "cursor-pointer hover:bg-neutral-50"}`}
-                            >
-                              <input
-                                type="checkbox"
-                                className="size-4 accent-primary-600"
-                                checked={values.class_ids.includes(cls.id)}
-                                onChange={() => toggleClass(cls)}
-                                disabled={saving || otherPeriod}
-                              />
-                              <span className="min-w-0 flex-1">
-                                <span className="block type-label-lg text-neutral-900">{cls.name}</span>
-                                <span className="block type-body-sm text-neutral-500">
-                                  {formatSchedule(cls)} · {cls.student_count} mahasiswa
+            <TextArea
+              id="exam-instructions"
+              label="Catatan"
+              value={values.instructions}
+              onChange={(value) => update({ instructions: value })}
+              hint="Opsional. Dicetak di naskah di bawah tabel informasi."
+              disabled={saving}
+            />
+          </FormSection>
+          <FormSection title="Kelas peserta" description="Mahasiswa di kelas terpilih menjadi peserta ujian.">
+            <div className="space-y-2">
+              <div className={`rounded-lg border ${errors.class_ids ? "border-danger-500" : "border-line"}`}>
+                {loading && !data ? (
+                  <LoadingRows rows={2} />
+                ) : loadError ? (
+                  <ErrorState error={loadError} onRetry={reload} />
+                ) : groups.length === 0 ? (
+                  <EmptyState
+                    icon={Users}
+                    title="Tidak ada kelas aktif"
+                    description="Anda belum memiliki kelas mata kuliah ini pada periode berjalan. Kelas dibuat oleh admin."
+                  />
+                ) : (
+                  groups.map((group) => {
+                    const otherPeriod = values.class_ids.length > 0 && group.key !== values.period
+                    return (
+                      <div key={group.key} className="border-b border-line-subtle last:border-b-0">
+                        <p className="bg-surface-muted px-4 py-2 type-label-sm text-fg-secondary">
+                          {formatPeriod(group.academic_year, group.term)}
+                        </p>
+                        <ul className="divide-y divide-line-subtle">
+                          {group.classes.map((cls) => (
+                            <li key={cls.id}>
+                              <label
+                                className={`flex items-center gap-3 px-4 py-3 ${otherPeriod ? "opacity-60" : "cursor-pointer hover:bg-surface-muted"}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="size-4 accent-primary-600"
+                                  checked={values.class_ids.includes(cls.id)}
+                                  onChange={() => toggleClass(cls)}
+                                  disabled={saving || otherPeriod}
+                                />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block type-label text-fg">{cls.name}</span>
+                                  <span className="block type-caption text-fg-muted">
+                                    {formatSchedule(cls)} · {cls.student_count} mahasiswa
+                                  </span>
                                 </span>
-                              </span>
-                              <ClassStatusBadge status={cls.status} />
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )
-                })
-              )}
+                                <ClassStatusBadge status={cls.status} />
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+              <p className={`type-caption ${errors.class_ids ? "text-danger-600" : "text-fg-muted"}`}>
+                {errors.class_ids ?? "Hanya kelas aktif pada periode berjalan."}
+              </p>
             </div>
-            <p className={`type-body-sm ${errors.class_ids ? "text-danger-600" : "text-neutral-500"}`}>
-              {errors.class_ids ??
-                "Hanya kelas aktif pada periode berjalan. Mahasiswa di kelas terpilih menjadi peserta ujian."}
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField
-              id="exam-nature"
-              label="Sifat"
-              required
-              options={toOptions(NATURE_LABELS)}
-              value={values.nature}
-              onChange={(event) => update({ nature: event.target.value as ExamFormValues["nature"] })}
+          </FormSection>
+          <FormSection
+            title="Jadwal"
+            description="Waktu dalam WIB. Boleh dikosongkan dahulu; bila diisi, tanggal dan jam dicetak di naskah."
+          >
+            <div className="grid gap-4 sm:grid-cols-4">
+              <FormField
+                id="exam-date"
+                label="Tanggal"
+                type="date"
+                value={values.date}
+                onChange={(event) => update({ date: event.target.value })}
+                error={errors.date}
+                disabled={saving}
+              />
+              <FormField
+                id="exam-start"
+                label="Jam mulai"
+                type="time"
+                value={values.start_time}
+                onChange={(event) => update({ start_time: event.target.value })}
+                error={errors.start_time}
+                disabled={saving}
+              />
+              <FormField
+                id="exam-end"
+                label="Jam selesai"
+                type="time"
+                value={values.end_time}
+                onChange={(event) => update({ end_time: event.target.value })}
+                error={errors.end_time}
+                disabled={saving}
+              />
+              <FormField
+                id="exam-duration"
+                label="Durasi (menit)"
+                type="number"
+                min={1}
+                max={600}
+                required
+                value={values.duration_minutes}
+                onChange={(event) => update({ duration_minutes: event.target.value })}
+                error={errors.duration_minutes}
+                disabled={saving}
+              />
+            </div>
+          </FormSection>
+          <FormSection title="Setelah ujian">
+            <AnswerKeyOption
+              id="exam-answer-key"
+              checked={values.show_answer_key}
               disabled={saving}
+              onChange={(checked) => update({ show_answer_key: checked })}
             />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-4">
-            <FormField
-              id="exam-date"
-              label="Tanggal"
-              type="date"
-              value={values.date}
-              onChange={(event) => update({ date: event.target.value })}
-              error={errors.date}
-              disabled={saving}
-            />
-            <FormField
-              id="exam-start"
-              label="Jam mulai"
-              type="time"
-              value={values.start_time}
-              onChange={(event) => update({ start_time: event.target.value })}
-              error={errors.start_time}
-              disabled={saving}
-            />
-            <FormField
-              id="exam-end"
-              label="Jam selesai"
-              type="time"
-              value={values.end_time}
-              onChange={(event) => update({ end_time: event.target.value })}
-              error={errors.end_time}
-              disabled={saving}
-            />
-            <FormField
-              id="exam-duration"
-              label="Durasi (menit)"
-              type="number"
-              min={1}
-              max={600}
-              required
-              value={values.duration_minutes}
-              onChange={(event) => update({ duration_minutes: event.target.value })}
-              error={errors.duration_minutes}
-              disabled={saving}
-            />
-          </div>
-          <p className="-mt-2 type-body-sm text-neutral-500">
-            Jadwal dalam WIB dan boleh dikosongkan dahulu. Bila diisi, tanggal dan jam muncul di naskah.
-          </p>
-          <TextArea
-            id="exam-instructions"
-            label="Catatan"
-            value={values.instructions}
-            onChange={(value) => update({ instructions: value })}
-            hint="Ditampilkan di bawah tabel informasi pada naskah."
-            disabled={saving}
-          />
-          <AnswerKeyOption
-            id="exam-answer-key"
-            checked={values.show_answer_key}
-            disabled={saving}
-            onChange={(checked) => update({ show_answer_key: checked })}
-          />
+          </FormSection>
         </ModalBody>
         <ModalFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>

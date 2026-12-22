@@ -26,7 +26,7 @@ export function QuestionBadges({ question }: { question: Question }) {
 }
 
 export function SourceName({ label }: { label: SourceLabel | null }) {
-  if (!label) return <span className="text-neutral-400">-</span>
+  if (!label) return <span className="text-fg-subtle">-</span>
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span>{label.name}</span>
@@ -38,8 +38,8 @@ export function SourceName({ label }: { label: SourceLabel | null }) {
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="type-label-md text-neutral-500">{title}</h2>
-      <div className="mt-1.5 type-body-md whitespace-pre-line text-neutral-900">{children}</div>
+      <h3 className="type-label text-fg-secondary">{title}</h3>
+      <div className="mt-1.5 type-body whitespace-pre-line text-fg">{children}</div>
     </section>
   )
 }
@@ -59,7 +59,7 @@ export function KeywordList({ keywords }: { keywords: Keyword[] }) {
       {keywords.map((item) => (
         <li key={item.keyword}>
           {item.keyword}
-          {item.synonyms.length > 0 && <span className="text-neutral-500"> ({item.synonyms.join(", ")})</span>}
+          {item.synonyms.length > 0 && <span className="text-fg-muted"> ({item.synonyms.join(", ")})</span>}
         </li>
       ))}
     </ul>
@@ -75,13 +75,15 @@ export function Answer({ question }: { question: AnswerContent }) {
             key={index}
             className={cn(
               "flex items-start gap-3 rounded-lg border px-3 py-2",
-              option.is_correct ? "border-success-200 bg-success-50" : "border-neutral-200",
+              option.is_correct ? "border-success-200 bg-success-50" : "border-line",
             )}
           >
-            <span className="type-label-lg text-neutral-500">{optionLetter(index)}.</span>
-            <span className="min-w-0 flex-1 type-body-md whitespace-pre-line text-neutral-900"><MathText text={option.content} /></span>
+            <span className="type-label text-fg-muted">{optionLetter(index)}.</span>
+            <span className="min-w-0 flex-1 type-body whitespace-pre-line text-fg">
+              <MathText text={option.content} />
+            </span>
             {option.is_correct && (
-              <span className="inline-flex items-center gap-1 type-label-md text-success-700">
+              <span className="inline-flex items-center gap-1 type-label-sm text-success-700">
                 <CheckCircle2 className="size-4" aria-hidden="true" />
                 Kunci
               </span>
@@ -91,7 +93,8 @@ export function Answer({ question }: { question: AnswerContent }) {
       </ol>
     )
   }
-  if (question.question_type === "true_false") return <Section title="Kunci jawaban">{trueFalseLabel(question.answer_key)}</Section>
+  if (question.question_type === "true_false")
+    return <Section title="Kunci jawaban">{trueFalseLabel(question.answer_key)}</Section>
   if (question.question_type === "short_answer") {
     return (
       <>
@@ -100,7 +103,9 @@ export function Answer({ question }: { question: AnswerContent }) {
           <Section title="Jawaban alternatif">
             <ul className="list-inside list-disc">
               {question.accepted_answers.map((answer) => (
-                <li key={answer}><MathText text={answer} /></li>
+                <li key={answer}>
+                  <MathText text={answer} />
+                </li>
               ))}
             </ul>
           </Section>
@@ -110,13 +115,21 @@ export function Answer({ question }: { question: AnswerContent }) {
   }
   return (
     <>
-      <Section title="Jawaban model">{question.answer_key ? <MathText text={question.answer_key} /> : <span className="text-neutral-400">Tidak diisi</span>}</Section>
-      <Section title="Rubrik penilaian">{question.rubric ? <MathText text={question.rubric} /> : <span className="text-neutral-400">Tidak diisi</span>}</Section>
+      <Section title="Jawaban model">
+        {question.answer_key ? (
+          <MathText text={question.answer_key} />
+        ) : (
+          <span className="text-fg-subtle">Tidak diisi</span>
+        )}
+      </Section>
+      <Section title="Rubrik penilaian">
+        {question.rubric ? <MathText text={question.rubric} /> : <span className="text-fg-subtle">Tidak diisi</span>}
+      </Section>
       <Section title="Kata kunci">
         {question.keywords && question.keywords.length > 0 ? (
           <KeywordList keywords={question.keywords} />
         ) : (
-          <span className="text-neutral-400">Tidak diisi (AI menilai tanpa kata kunci)</span>
+          <span className="text-fg-subtle">Tidak diisi (AI menilai tanpa kata kunci)</span>
         )}
       </Section>
     </>

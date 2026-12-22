@@ -1,6 +1,7 @@
 import { Outlet, useOutletContext, useParams } from "react-router"
 import { useAsync } from "@/lib/useAsync"
 import { ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import type { Course } from "@/shared/academic"
 import { Panel } from "@/shared/Table"
 import { lecturerApi } from "@/features/lecturer/api"
@@ -15,20 +16,20 @@ export default function CourseLayout() {
 
   if (error) {
     return (
-      <div className="p-6">
+      <Page>
         <Panel>
           <ErrorState error={error} onRetry={reload} />
         </Panel>
-      </div>
+      </Page>
     )
   }
   if (loading && !data) {
     return (
-      <div className="p-6">
+      <Page>
         <Panel>
           <LoadingRows rows={3} />
         </Panel>
-      </div>
+      </Page>
     )
   }
   return <Outlet context={data} />

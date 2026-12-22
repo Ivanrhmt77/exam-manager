@@ -378,16 +378,26 @@ def test_class_students_unknown_class(client, admin_headers):
 
 def test_admin_summary(client, admin_headers, make_user, assignment):
     make_user(UserRole.STUDENT)
+    make_user(UserRole.STUDENT, is_active=False)
+    make_user(UserRole.LECTURER, must_change_password=True)
+    client.post("/api/v1/courses", headers=admin_headers, json={**COURSE, "code": "IF-102"})
     active = new_class(client, admin_headers, assignment).json()
     done = new_class(client, admin_headers, assignment, year=2025, term="even").json()
 
     summary = client.get("/api/v1/admin/summary", headers=admin_headers).json()
     assert summary == {
-        "lecturers": 1,
-        "students": 1,
-        "courses": 1,
+        "lecturers": 2,
+        "students": 2,
+        "courses": 2,
         "classes": 2,
         "active_classes": 1,
+        "departments": 0,
+        "study_programs": 0,
+        "inactive_users": 1,
+        "password_not_changed": 1,
+        "courses_without_lecturer": 1,
+        "active_classes_without_students": 1,
+        "students_without_active_class": 1,
     }
     assert active["status"] == "active"
     assert done["status"] == "completed"

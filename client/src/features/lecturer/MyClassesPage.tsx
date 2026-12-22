@@ -4,6 +4,7 @@ import { CalendarX } from "lucide-react"
 import { useAsync } from "@/lib/useAsync"
 import { ClassStatusBadge } from "@/shared/ClassViews"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
+import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
 import SelectField from "@/shared/SelectField"
 import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
@@ -21,8 +22,8 @@ export default function MyClassesPage() {
   )
 
   return (
-    <div className="space-y-5 p-6">
-      <PageHeader title="Kelas Saya" description="Kelas yang Anda ampu. Peserta kelas dikelola oleh Admin." />
+    <Page>
+      <PageHeader title="Kelas Saya" />
       <Panel>
         <PanelToolbar>
           <div className="w-48">
@@ -54,7 +55,7 @@ export default function MyClassesPage() {
           <EmptyState
             icon={CalendarX}
             title={data?.length ? "Tidak ada kelas pada filter ini" : "Belum ada kelas"}
-            description={data?.length ? "Ubah filter periode atau status." : "Kelas dibuat oleh Admin setelah Anda ditugaskan ke mata kuliah."}
+            description={data?.length ? "Ubah filter periode atau status." : "Kelas dibuat oleh admin."}
           />
         ) : (
           <Table>
@@ -74,12 +75,12 @@ export default function MyClassesPage() {
                     <Link to={`/classes/${item.id}`} className="font-medium text-primary-700 hover:underline">
                       {item.name}
                     </Link>
-                    <p className="type-body-sm text-neutral-500">{item.course.code}</p>
+                    <p className="type-caption text-fg-muted">{item.course.code}</p>
                   </Td>
                   <Td>{formatPeriod(item.academic_year, item.term)}</Td>
                   <Td>
                     {formatSchedule(item)}
-                    {item.room && <p className="type-body-sm text-neutral-500">{item.room}</p>}
+                    {item.room && <p className="type-caption text-fg-muted">{item.room}</p>}
                   </Td>
                   <Td className="tabular-nums">{item.student_count}</Td>
                   <Td>
@@ -91,6 +92,6 @@ export default function MyClassesPage() {
           </Table>
         )}
       </Panel>
-    </div>
+    </Page>
   )
 }

@@ -103,7 +103,7 @@ export const GENERATION_STATUS_TONES = {
 } as const satisfies Record<GenerationStatus, string>
 
 export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
-  pending: "Belum direview",
+  pending: "Belum ditinjau",
   accepted: "Diterima",
   rejected: "Ditolak",
 }
@@ -134,7 +134,11 @@ export function generationSources(topics: TopicDetail[]): SourceMaterial[] {
   for (const topic of topics) {
     for (const item of topic.materials) {
       if (item.chunk_count === 0) continue
-      const material = materials.get(item.material_id) ?? { id: item.material_id, title: item.material_title, topics: [] }
+      const material = materials.get(item.material_id) ?? {
+        id: item.material_id,
+        title: item.material_title,
+        topics: [],
+      }
       material.topics.push({ id: topic.id, name: topic.name, chunk_count: item.chunk_count })
       materials.set(item.material_id, material)
     }

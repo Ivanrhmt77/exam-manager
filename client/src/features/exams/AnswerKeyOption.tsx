@@ -2,7 +2,10 @@ type Props = { id: string; checked: boolean; disabled?: boolean; onChange: (chec
 
 export default function AnswerKeyOption({ id, checked, disabled, onChange }: Props) {
   return (
-    <label htmlFor={id} className="flex items-start gap-3 rounded-lg border border-neutral-200 px-4 py-3">
+    <label
+      htmlFor={id}
+      className="flex cursor-pointer items-start gap-3 rounded-lg border border-line px-4 py-3 transition-colors hover:bg-surface-muted"
+    >
       <input
         id={id}
         type="checkbox"
@@ -12,9 +15,9 @@ export default function AnswerKeyOption({ id, checked, disabled, onChange }: Pro
         onChange={(event) => onChange(event.target.checked)}
       />
       <span>
-        <span className="block type-label-lg text-neutral-900">Tampilkan kunci jawaban dan pembahasan</span>
-        <span className="block type-body-sm text-neutral-500">
-          Mahasiswa dapat membuka kunci jawaban dan pembahasan setelah jadwal ujian berakhir.
+        <span className="block type-label text-fg">Tampilkan kunci jawaban dan pembahasan</span>
+        <span className="block type-caption text-fg-muted">
+          Mahasiswa dapat melihatnya setelah jadwal ujian berakhir.
         </span>
       </span>
     </label>

@@ -67,7 +67,7 @@ export default function TopicFormModal({ topic, onClose, onSaved }: TopicFormMod
             disabled={saving}
           />
           <div className="flex flex-col gap-2">
-            <Label htmlFor="topic-description" className="type-label-md text-neutral-700">
+            <Label htmlFor="topic-description" className="type-label text-fg">
               Deskripsi
             </Label>
             <textarea

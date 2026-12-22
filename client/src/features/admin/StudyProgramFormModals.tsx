@@ -116,7 +116,7 @@ export function DepartmentFormModal({ open, department, onClose, onSaved }: Depa
         label="Kode"
         required
         maxLength={20}
-        placeholder="Mis. DTIK"
+        placeholder="Contoh: DTIK"
         value={code}
         onChange={(event) => setCode(event.target.value)}
         error={errors.code}
@@ -127,7 +127,7 @@ export function DepartmentFormModal({ open, department, onClose, onSaved }: Depa
         label="Nama"
         required
         maxLength={255}
-        placeholder="Mis. Departemen Teknik Informatika dan Komputer"
+        placeholder="Contoh: Departemen Teknik Informatika dan Komputer"
         value={name}
         onChange={(event) => setName(event.target.value)}
         error={errors.name}
@@ -217,7 +217,7 @@ export function StudyProgramFormModal({ open, program, departments, onClose, onS
           label="Nama program studi"
           required
           maxLength={255}
-          placeholder="Mis. Teknik Informatika"
+          placeholder="Contoh: Teknik Informatika"
           value={name}
           onChange={(event) => setName(event.target.value)}
           error={errors.name}
@@ -225,9 +225,12 @@ export function StudyProgramFormModal({ open, program, departments, onClose, onS
         />
       </div>
       {level && name.trim() && (
-        <p className="-mt-2 type-body-sm text-neutral-500">
-          Ditampilkan sebagai <span className="font-medium text-neutral-800">{LEVEL_LABELS[level as StudyProgramLevel]} {name.trim()}</span>.
-          Nama ini juga dipakai di kolom prodi pada file impor.
+        <p className="-mt-2 type-caption text-fg-muted">
+          Ditampilkan sebagai{" "}
+          <span className="font-medium text-fg">
+            {LEVEL_LABELS[level as StudyProgramLevel]} {name.trim()}
+          </span>
+          . Nama ini juga dipakai di kolom prodi pada file impor.
         </p>
       )}
     </FormShell>

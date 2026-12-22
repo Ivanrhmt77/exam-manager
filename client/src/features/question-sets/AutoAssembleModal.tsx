@@ -8,12 +8,7 @@ import Alert from "@/shared/Alert"
 import Badge from "@/shared/Badge"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import SelectField from "@/shared/SelectField"
-import {
-  DIFFICULTY_LABELS,
-  QUESTION_TYPE_LABELS,
-  QUESTION_TYPE_TONES,
-  toOptions,
-} from "@/features/questions/questions"
+import { DIFFICULTY_LABELS, QUESTION_TYPE_LABELS, QUESTION_TYPE_TONES, toOptions } from "@/features/questions/questions"
 import { questionSetsApi } from "@/features/question-sets/api"
 import {
   MAX_RULES,
@@ -98,7 +93,8 @@ export default function AutoAssembleModal({
 
   const requested = rows.reduce((sum, row) => sum + (countError(row.count) ? 0 : Number(row.count)), 0)
   const requestedPoints = rows.reduce(
-    (sum, row) => sum + (countError(row.count) || pointsError(row.points) ? 0 : Number(row.count) * parsePoints(row.points)),
+    (sum, row) =>
+      sum + (countError(row.count) || pointsError(row.points) ? 0 : Number(row.count) * parsePoints(row.points)),
     0,
   )
   const shortage = available !== null && rows.some((row, index) => Number(row.count) > (available[index] ?? 0))
@@ -134,37 +130,43 @@ export default function AutoAssembleModal({
       open={open}
       onClose={() => !pending && onClose()}
       title="Susun soal otomatis"
-      description="Tentukan distribusi soal per baris. Soal dipilih acak dari bank soal, mengutamakan soal yang belum ada di paket soal lain."
+      description="Tentukan jumlah soal per baris. Soal dipilih acak dari bank soal, diutamakan yang belum dipakai di paket lain."
       size="lg"
     >
       {proposal ? (
         <ModalBody>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 type-body-sm text-neutral-600">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-fg-secondary">
             <span>{proposal.length} soal</span>
             <span>Total bobot {formatPoints(proposalTotal)}</span>
             {usedCount > 0 && <Badge tone="warning">{usedCount} soal sudah ada di paket soal lain</Badge>}
           </div>
-          <ol className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">
+          <ol className="divide-y divide-line-subtle rounded-lg border border-line">
             {proposal.map((item, index) => (
               <li key={item.question_id} className="flex items-start gap-3 px-4 py-3">
-                <span className="w-6 shrink-0 type-label-lg text-neutral-500 tabular-nums">{index + 1}.</span>
+                <span className="w-6 shrink-0 type-label text-fg-muted tabular-nums">{index + 1}.</span>
                 <div className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone={QUESTION_TYPE_TONES[item.question_type]}>{QUESTION_TYPE_LABELS[item.question_type]}</Badge>
+                    <Badge tone={QUESTION_TYPE_TONES[item.question_type]}>
+                      {QUESTION_TYPE_LABELS[item.question_type]}
+                    </Badge>
                     <Badge>{DIFFICULTY_LABELS[item.difficulty]}</Badge>
                     {item.used && <Badge tone="warning">ada di paket lain</Badge>}
                   </span>
-                  <p className="mt-1.5 line-clamp-2 type-body-md whitespace-pre-line text-neutral-900"><MathText text={item.question_text} /></p>
-                  <p className="mt-1 type-body-sm text-neutral-500">Topik: {item.topic_name ?? "-"}</p>
+                  <p className="mt-1.5 line-clamp-2 type-body whitespace-pre-line text-fg">
+                    <MathText text={item.question_text} />
+                  </p>
+                  <p className="mt-1 type-caption text-fg-muted">Topik: {item.topic_name ?? "-"}</p>
                 </div>
-                <span className="shrink-0 type-body-sm text-neutral-600 tabular-nums">
+                <span className="shrink-0 type-caption text-fg-secondary tabular-nums">
                   {formatPoints(item.points)} ({formatPercent(parsePoints(item.points), proposalTotal)})
                 </span>
               </li>
             ))}
           </ol>
           {hasItems && (
-            <Alert variant="warning">Memakai usulan ini mengganti seluruh daftar soal paket. Perubahan baru tersimpan setelah Anda menekan Simpan.</Alert>
+            <Alert variant="warning">
+              Usulan ini mengganti seluruh daftar soal. Perubahan tersimpan setelah Anda menekan Simpan daftar soal.
+            </Alert>
           )}
           {error && <Alert variant="error">{error}</Alert>}
         </ModalBody>
@@ -175,7 +177,7 @@ export default function AutoAssembleModal({
               const count = available?.[index]
               const short = count !== undefined && !countError(row.count) && Number(row.count) > count
               return (
-                <div key={row.key} className="rounded-lg border border-neutral-200 p-3">
+                <div key={row.key} className="rounded-lg border border-line p-3">
                   <div className="grid gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
                     <SelectField
                       id={`${row.key}-topic`}
@@ -191,7 +193,9 @@ export default function AutoAssembleModal({
                       aria-label={`Tipe soal baris ${index + 1}`}
                       options={toOptions(QUESTION_TYPE_LABELS)}
                       value={row.question_type}
-                      onChange={(event) => update(row.key, { question_type: event.target.value as RuleRow["question_type"] })}
+                      onChange={(event) =>
+                        update(row.key, { question_type: event.target.value as RuleRow["question_type"] })
+                      }
                       disabled={pending}
                     />
                     <SelectField
@@ -205,7 +209,7 @@ export default function AutoAssembleModal({
                     />
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <label className="flex items-center gap-2 type-body-sm text-neutral-600">
+                    <label className="flex items-center gap-2 type-caption text-fg-secondary">
                       Jumlah
                       <Input
                         type="number"
@@ -218,7 +222,7 @@ export default function AutoAssembleModal({
                         disabled={pending}
                       />
                     </label>
-                    <label className="flex items-center gap-2 type-body-sm text-neutral-600">
+                    <label className="flex items-center gap-2 type-caption text-fg-secondary">
                       Bobot per soal
                       <Input
                         inputMode="decimal"
@@ -230,7 +234,7 @@ export default function AutoAssembleModal({
                       />
                     </label>
                     <span
-                      className={cn("type-body-sm tabular-nums", short ? "text-danger-600" : "text-neutral-500")}
+                      className={cn("type-caption tabular-nums", short ? "text-danger-600" : "text-fg-muted")}
                       aria-live="polite"
                     >
                       {count === undefined ? "" : `Tersedia: ${count}`}
@@ -248,7 +252,9 @@ export default function AutoAssembleModal({
                     </Button>
                   </div>
                   {(countError(row.count) || pointsError(row.points)) && (
-                    <p className="mt-1.5 type-body-sm text-danger-600">{countError(row.count) ?? pointsError(row.points)}</p>
+                    <p className="mt-1.5 type-caption text-danger-600">
+                      {countError(row.count) ?? pointsError(row.points)}
+                    </p>
                   )}
                 </div>
               )
@@ -263,15 +269,18 @@ export default function AutoAssembleModal({
               <Plus aria-hidden="true" />
               Tambah baris
             </Button>
-            <span className="type-body-sm text-neutral-600 tabular-nums">
+            <span className="type-caption text-fg-secondary tabular-nums">
               Total {requested} soal · bobot {formatPoints(requestedPoints)}
             </span>
           </div>
           {shortage && (
-            <Alert variant="warning">Soal di bank soal tidak cukup untuk baris yang ditandai merah. Kurangi jumlah atau ubah filter.</Alert>
+            <Alert variant="warning">
+              Soal di bank soal tidak cukup untuk baris bertanda merah. Kurangi jumlah atau ubah filter.
+            </Alert>
           )}
-          <p className="type-body-sm text-neutral-500">
-            Satu soal hanya dipakai sekali. Bila beberapa baris tumpang tindih, jumlah tersedia bisa lebih kecil dari yang ditampilkan.
+          <p className="type-caption text-fg-muted">
+            Satu soal hanya dipakai sekali. Bila beberapa baris tumpang tindih, jumlah tersedia bisa lebih kecil dari
+            yang ditampilkan.
           </p>
           {error && <Alert variant="error">{error}</Alert>}
         </ModalBody>
