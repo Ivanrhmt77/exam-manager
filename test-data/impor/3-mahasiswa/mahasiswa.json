@@ -1,0 +1,188 @@
+[
+  {
+    "nama": "Kirana Hidayat",
+    "email": "kirana.hidayat3124600011@student.pens.ac.id",
+    "nrp": "3124600011",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Mega Saputra",
+    "email": "mega.saputra3124600012@student.pens.ac.id",
+    "nrp": "3124600012",
+    "prodi": "  s.tr.   teknik informatika "
+  },
+  {
+    "nama": "Citra Wibowo",
+    "email": "citra.wibowo3124600013@student.pens.ac.id",
+    "nrp": "3124600013",
+    "prodi": "S.TR. TEKNIK KOMPUTER"
+  },
+  {
+    "nama": "Lukman Saputra",
+    "email": "lukman.saputra3124600014@student.pens.ac.id",
+    "nrp": "3124600014",
+    "prodi": "S.Tr. Sains Data Terapan"
+  },
+  {
+    "nama": "Raka Rahmawati",
+    "email": "raka.rahmawati3124600015@student.pens.ac.id",
+    "nrp": "3124600015",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Bayu Lestari",
+    "email": "bayu.lestari3124600016@student.pens.ac.id",
+    "nrp": "3124600016",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "Nanda Wulandari",
+    "email": "nanda.wulandari3124600017@student.pens.ac.id",
+    "nrp": "3124600017",
+    "prodi": "S.Tr. Teknik Komputer"
+  },
+  {
+    "nama": "Citra Santoso",
+    "email": "citra.santoso3124600018@student.pens.ac.id",
+    "nrp": "3124600018",
+    "prodi": "S.Tr. Sains Data Terapan"
+  },
+  {
+    "nama": "Citra Wulandari",
+    "email": "citra.wulandari3124600019@student.pens.ac.id",
+    "nrp": "3124600019",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Bayu Wibowo",
+    "email": "bayu.wibowo3124600020@student.pens.ac.id",
+    "nrp": "3124600020",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "Hana Saputra",
+    "email": "hana.saputra3124600021@student.pens.ac.id",
+    "nrp": "3124600021",
+    "prodi": "S.Tr. Teknik Komputer"
+  },
+  {
+    "nama": "Tegar Ramadhan",
+    "email": "tegar.ramadhan3124600022@student.pens.ac.id",
+    "nrp": "3124600022",
+    "prodi": "S.Tr. Sains Data Terapan"
+  },
+  {
+    "nama": "Bayu Santoso",
+    "email": "bayu.santoso3124600023@student.pens.ac.id",
+    "nrp": "3124600023",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Bayu Hidayat",
+    "email": "bayu.hidayat3124600024@student.pens.ac.id",
+    "nrp": "3124600024",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "Joko Wulandari",
+    "email": "joko.wulandari3124600025@student.pens.ac.id",
+    "nrp": "3124600025",
+    "prodi": "S.Tr. Teknik Komputer"
+  },
+  {
+    "nama": "Eka Wibowo",
+    "email": "eka.wibowo3124600026@student.pens.ac.id",
+    "nrp": "3124600026",
+    "prodi": "S.Tr. Sains Data Terapan"
+  },
+  {
+    "nama": "Tegar Nugraha",
+    "email": "tegar.nugraha3124600027@student.pens.ac.id",
+    "nrp": "3124600027",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Sari Kurniawan",
+    "email": "sari.kurniawan3124600028@student.pens.ac.id",
+    "nrp": "3124600028",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "Dina Rahmawati",
+    "email": "dina.rahmawati3124600029@student.pens.ac.id",
+    "nrp": "3124600029",
+    "prodi": "S.Tr. Teknik Komputer"
+  },
+  {
+    "nama": "Lukman Wibowo",
+    "email": "lukman.wibowo3124600030@student.pens.ac.id",
+    "nrp": "3124600030",
+    "prodi": "S.Tr. Sains Data Terapan"
+  },
+  {
+    "nama": "Mahasiswa csv Valid",
+    "email": "csv.valid@student.pens.ac.id",
+    "nrp": "3124600901",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "",
+    "email": "csv.tanpanama@student.pens.ac.id",
+    "nrp": "3124600902",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "Mahasiswa csv Email Salah",
+    "email": "csv.email@salah",
+    "nrp": "3124600903",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "Mahasiswa csv Tanpa NRP",
+    "email": "csv.tanpanrp@student.pens.ac.id",
+    "nrp": "",
+    "prodi": "S.Tr. Teknik Informatika"
+  },
+  {
+    "nama": "Mahasiswa csv Tanpa Prodi",
+    "email": "csv.tanpaprodi@student.pens.ac.id",
+    "nrp": "3124600905",
+    "prodi": ""
+  },
+  {
+    "nama": "Mahasiswa csv Prodi Asing",
+    "email": "csv.prodiasing@student.pens.ac.id",
+    "nrp": "3124600906",
+    "prodi": "S1 Teknik Informatika"
+  },
+  {
+    "nama": "Mahasiswa csv Ganda A",
+    "email": "csv.ganda@student.pens.ac.id",
+    "nrp": "3124600907",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Mahasiswa csv Ganda B",
+    "email": "csv.ganda@student.pens.ac.id",
+    "nrp": "3124600908",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Mahasiswa csv NRP Ganda",
+    "email": "csv.nrpganda@student.pens.ac.id",
+    "nrp": "3124600907",
+    "prodi": "D3 Teknik Informatika"
+  },
+  {
+    "nama": "Mahasiswa csv Email Terdaftar",
+    "email": "mahasiswa1@pens.ac.id",
+    "nrp": "3124600910",
+    "prodi": "S.Tr. Teknik Komputer"
+  },
+  {
+    "nama": "Mahasiswa csv NRP Terdaftar",
+    "email": "csv.nrpterdaftar@student.pens.ac.id",
+    "nrp": "3124600001",
+    "prodi": "S.Tr. Teknik Komputer"
+  }
+]

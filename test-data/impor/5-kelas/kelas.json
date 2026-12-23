@@ -1,0 +1,202 @@
+[
+  {
+    "kode_mk": "IF-201",
+    "nip": "197805142005011002",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:30",
+    "ruang": "TC-301"
+  },
+  {
+    "kode_mk": "IF-201",
+    "nip": "197805142005011002",
+    "tahun": "",
+    "semester": "",
+    "hari": "Rabu",
+    "jam_mulai": "13:00",
+    "jam_selesai": "15:30",
+    "ruang": "TC-302"
+  },
+  {
+    "kode_mk": "IF-202",
+    "nip": "197805142005011002",
+    "tahun": "2026/2027",
+    "semester": "Ganjil",
+    "hari": "Selasa",
+    "jam_mulai": "8.00",
+    "jam_selesai": "10.30",
+    "ruang": "Lab Basis Data"
+  },
+  {
+    "kode_mk": "IF-203",
+    "nip": "198107232008122001",
+    "tahun": "2026",
+    "semester": "ganjil",
+    "hari": "kamis",
+    "jam_mulai": "09:00",
+    "jam_selesai": "11:30",
+    "ruang": "Lab Web"
+  },
+  {
+    "kode_mk": "MK-101",
+    "nip": "198402172012012004",
+    "tahun": "2026",
+    "semester": "Genap",
+    "hari": "Jumat",
+    "jam_mulai": "07:30",
+    "jam_selesai": "09:10",
+    "ruang": "TC-201"
+  },
+  {
+    "kode_mk": "IF-301",
+    "nip": "198606302015041001",
+    "tahun": "2025",
+    "semester": "Antara Genap",
+    "hari": "",
+    "jam_mulai": "",
+    "jam_selesai": "",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "MB-401",
+    "nip": "198606302015041001",
+    "tahun": "",
+    "semester": "",
+    "hari": "",
+    "jam_mulai": "",
+    "jam_selesai": "",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Jumat",
+    "jam_mulai": "13:00",
+    "jam_selesai": "15:30",
+    "ruang": "TC-303"
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Kamis",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:30",
+    "ruang": "TC-310"
+  },
+  {
+    "kode_mk": "",
+    "nip": "198503122010122003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "XX-999",
+    "nip": "198503122010122003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "199999999999999999",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "197912012006041003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "2026",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "26",
+    "semester": "Ganjil",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "2026",
+    "semester": "Pendek",
+    "hari": "Senin",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Minggu",
+    "jam_mulai": "08:00",
+    "jam_selesai": "10:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "25:00",
+    "jam_selesai": "26:00",
+    "ruang": ""
+  },
+  {
+    "kode_mk": "FIS-101",
+    "nip": "198503122010122003",
+    "tahun": "",
+    "semester": "",
+    "hari": "Senin",
+    "jam_mulai": "10:00",
+    "jam_selesai": "08:00",
+    "ruang": ""
+  }
+]

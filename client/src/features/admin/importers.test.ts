@@ -8,6 +8,9 @@ import {
   isNewAssignment,
   previewClassRows,
   previewCourseRows,
+  previewStudyProgramRows,
+  STUDY_PROGRAM_FIELDS,
+  STUDY_PROGRAM_TEMPLATE,
   previewUserRows,
   userFields,
   userReasonLabels,
@@ -161,5 +164,44 @@ describe("class import", () => {
       "invalid_time_range",
       null,
     ])
+  })
+})
+
+describe("study program import", () => {
+  const departments = [{ code: "DTIK", name: "Departemen Teknik Informatika dan Komputer" }]
+
+  it("parses the template", () => {
+    const parsed = parseImportFile(STUDY_PROGRAM_FIELDS, "prodi.csv", STUDY_PROGRAM_TEMPLATE)
+    expect(previewStudyProgramRows(parsed.rows, departments, []).map((row) => [row.level, row.reason])).toEqual([
+      ["str", null],
+      ["d3", null],
+    ])
+  })
+
+  it("flags invalid rows", () => {
+    const row = (line: number, department: string, level: string, name: string) => ({ line, department, level, name })
+    const rows = previewStudyProgramRows(
+      [
+        row(2, "departemen teknik informatika dan komputer", "D4", " Teknik  Komputer "),
+        row(3, "", "D3", "Tanpa Departemen"),
+        row(4, "DTM", "D3", "Teknik Mesin"),
+        row(5, "DTIK", "S1", "Jenjang Salah"),
+        row(6, "DTIK", "LJ", ""),
+        row(7, "dtik", "s.tr.", "teknik komputer"),
+        row(8, "DTIK", "D3", "Teknik Informatika"),
+      ],
+      departments,
+      ["D3 Teknik Informatika"],
+    )
+    expect(rows.map((item) => item.reason)).toEqual([
+      null,
+      "missing_department",
+      "department_not_found",
+      "invalid_level",
+      "missing_name",
+      "duplicate_in_file",
+      "program_exists",
+    ])
+    expect([rows[0].level, rows[0].name]).toEqual(["str", "Teknik Komputer"])
   })
 })

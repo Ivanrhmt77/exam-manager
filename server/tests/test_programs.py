@@ -62,3 +62,40 @@ def test_programs_admin_only(client, auth, make_user):
     headers = auth(make_user(UserRole.LECTURER))
     assert client.get("/api/v1/departments", headers=headers).status_code == 403
     assert client.get("/api/v1/study-programs", headers=headers).status_code == 403
+
+
+def test_import_study_programs(client, admin_headers, study_program):
+    rows = [
+        {"line": 2, "department": "dtik", "level": "d3", "name": " Teknik  Informatika "},
+        {"line": 3, "department": "Departemen Teknik Informatika dan Komputer", "level": "LJ", "name": "Teknik Komputer"},
+        {"line": 4, "department": "", "level": "d3", "name": "Tanpa Departemen"},
+        {"line": 5, "department": "DTM", "level": "d3", "name": "Teknik Mesin"},
+        {"line": 6, "department": "DTIK", "level": "s1", "name": "Jenjang Salah"},
+        {"line": 7, "department": "DTIK", "level": "str", "name": " "},
+        {"line": 8, "department": "DTIK", "level": "str", "name": "x" * 256},
+        {"line": 9, "department": "DTIK", "level": "d3", "name": "teknik informatika"},
+        {"line": 10, "department": "DTIK", "level": "str", "name": "Teknik Informatika"},
+    ]
+    res = post(client, admin_headers, "study-programs/import", {"rows": rows})
+
+    assert res.status_code == 200
+    created = res.json()["created"]
+    assert [(item["label"], item["department"]["code"], item["student_count"]) for item in created] == [
+        ("D3 Teknik Informatika", "DTIK", 0),
+        ("LJ Teknik Komputer", "DTIK", 0),
+    ]
+    assert res.json()["skipped"] == [
+        {"line": 4, "reason": "missing_department"},
+        {"line": 5, "reason": "department_not_found"},
+        {"line": 6, "reason": "invalid_level"},
+        {"line": 7, "reason": "missing_name"},
+        {"line": 8, "reason": "name_too_long"},
+        {"line": 9, "reason": "duplicate_in_file"},
+        {"line": 10, "reason": "program_exists"},
+    ]
+
+
+def test_import_study_programs_limits_and_access(client, admin_headers, make_user, auth):
+    assert post(client, admin_headers, "study-programs/import", {"rows": []}).status_code == 422
+    res = post(client, auth(make_user(UserRole.LECTURER)), "study-programs/import", {"rows": [{"line": 1}]})
+    assert res.status_code == 403

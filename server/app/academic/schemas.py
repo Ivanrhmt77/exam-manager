@@ -105,6 +105,22 @@ class StudyProgramInput(BaseModel):
     _text = field_validator("name")(required_text)
 
 
+class StudyProgramImportRow(BaseModel):
+    line: int
+    department: str = ""
+    level: str = ""
+    name: str = ""
+
+
+class StudyProgramImportRequest(BaseModel):
+    rows: list[StudyProgramImportRow] = Field(min_length=1, max_length=200)
+
+
+class StudyProgramImportResult(BaseModel):
+    created: list[StudyProgramOut]
+    skipped: list[ImportSkipped]
+
+
 class AssignmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

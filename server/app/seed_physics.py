@@ -76,7 +76,7 @@ def seed() -> None:
             User,
             {"email": LECTURER[0]},
             {"hashed_password": hashed, "role": UserRole.LECTURER, "name": LECTURER[1],
-             "nip": LECTURER[2], "department_id": department.id, "must_change_password": False},
+             "nip": LECTURER[2], "department_id": department.id, "must_change_password": True},
         )
         students = [
             get_or_create(
@@ -85,7 +85,7 @@ def seed() -> None:
                 {"email": f"mahasiswa{i}@pens.ac.id"},
                 {"hashed_password": hashed, "role": UserRole.STUDENT, "name": name, "nrp": nrp,
                  "study_program_id": programs[STUDENT_PROGRAMS[i - 1]].id,
-                 "must_change_password": False},
+                 "must_change_password": True},
             )
             for i, (name, nrp) in enumerate(STUDENTS, start=1)
         ]

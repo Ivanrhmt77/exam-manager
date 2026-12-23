@@ -74,6 +74,7 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 | D-62 | Prompt `gen-C-v8`: tiap soal dalam batch diberi jenis **hitungan** atau **konsep** secara acak dengan jumlah seimbang (selisih paling banyak 1); menggantikan aturan D-60 butir 3 yang mengutamakan soal hitungan; esai selalu konsep tanpa rumus/simbol (`gen-C-v9`), esai yang memuat `=`/`^` di soal atau rumus/simbol di kata kunci dibuang dan diganti |
 | D-63 | Perombakan UI/UX: token warna semantik dan kelas tipografi `type-*` berbasis peran, `Page`/`PageHeader` dengan breadcrumb, `Section`/`FormSection`/`DetailList`, aksi baris `RowActions` + menu **Lainnya**, navigasi berkelompok ("Beranda", grup Pengguna/Akademik, Bahan ajar/Soal), animasi halus yang menghormati `prefers-reduced-motion`, istilah baku (kata sandi, tinjau, potongan teks); **hapus massal di semua daftar CRUD** dengan konfirmasi dua tingkat (data penting dan ≥ 5 item wajib mengetik HAPUS); hapus massal tanpa endpoint baru memakai `DELETE` tunggal berurutan |
 | D-64 | Pilih massal lewat tombol **Pilih** di bilah atas daftar (kotak centang hanya tampil dalam mode pilih; menggantikan kotak centang yang selalu tampil D-63); konfirmasi sebelum **Keluar**; kartu konteks mata kuliah di sidebar dihapus (informasinya di Ringkasan); Beranda admin/dosen/mahasiswa dan Ringkasan mata kuliah berisi statistik dan daftar **Perlu tindakan** dari `GET /me/summary`, `GET /me/courses/{id}/summary`, dan `GET /admin/summary` yang diperluas; tata letak tetap saat state berubah |
+| D-65 | Impor program studi dari CSV/JSON (kolom departemen, jenjang, nama) di halaman Program Studi; departemen tetap satu halaman dengan program studi dan tidak diimpor |
 
 ## 2. Keputusan
 
@@ -724,6 +725,13 @@ Status semua keputusan: **Final**, kecuali yang menyebut asumsi (lihat §3). Tan
 - **Alasan:** kotak centang yang selalu tampil membuat tabel ramai untuk tugas yang jarang dilakukan; keluar tanpa konfirmasi mudah tertekan; kartu konteks mengulang informasi yang sudah ada di breadcrumb dan Ringkasan; Beranda sebelumnya hanya berisi angka total tanpa menunjukkan apa yang perlu dikerjakan; elemen yang muncul/hilang saat state berubah menggeser tata letak.
 - **Alternatif:** menghitung ringkasan dosen di browser dari endpoint daftar yang ada (ditolak: belasan permintaan per mata kuliah); endpoint ringkasan mahasiswa (tidak perlu: daftar ujian mahasiswa sudah memuat semua data yang dibutuhkan).
 - **Konsekuensi:** endpoint baru `GET /me/summary` dan `GET /me/courses/{id}/summary` (modul `academic/dashboard.py`, hanya dosen, data dibatasi pada mata kuliah yang diampu dan milik dosen), `GET /admin/summary` mendapat tujuh hitungan baru; tanpa perubahan skema atau dependency. Menggantikan butir (3) dan pilihan kotak centang pada butir (4) D-63.
+
+### D-65 — Impor program studi
+
+- **Keputusan (2026-12-23, permintaan pengguna):** panel Program studi mendapat tombol **Impor** dengan pola yang sama seperti impor lain (ADM-9): kolom `departemen` (kode atau nama), `jenjang` (D3, S.Tr./D4/Sarjana Terapan, LJ/Lanjut Jenjang), `nama`; pratinjau per baris, baris valid dibuat dan baris bermasalah dilaporkan; endpoint `POST /study-programs/import`. Departemen dan program studi tetap dalam satu halaman, dan departemen tidak diimpor.
+- **Alasan:** program studi cukup banyak per kampus sehingga mengisi satu per satu lambat; departemen hanya sedikit sehingga form sudah cukup, dan isinya terlalu sedikit untuk halaman sendiri.
+- **Alternatif:** memisah halaman Departemen dan Program Studi (ditolak pengguna); impor departemen juga (ditolak pengguna: tidak perlu).
+- **Konsekuensi:** endpoint baru tanpa perubahan skema atau dependency.
 
 ## 3. Asumsi yang belum dikonfirmasi
 

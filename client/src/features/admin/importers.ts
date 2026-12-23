@@ -1,5 +1,15 @@
 import type { User } from "@/lib/auth"
-import { DAYS, normalizeLabel, type Course, type CourseCategory, type DeliveryType, type Term } from "@/shared/academic"
+import {
+  DAYS,
+  LEVEL_LABELS,
+  normalizeLabel,
+  type Course,
+  type CourseCategory,
+  type DeliveryType,
+  type Department,
+  type StudyProgramLevel,
+  type Term,
+} from "@/shared/academic"
 import type { FieldSpec } from "@/features/admin/importFile"
 import type { ManagedRole } from "@/features/admin/api"
 
@@ -14,6 +24,8 @@ export type CourseImportRow = {
   category: string
   delivery_type: string
 }
+
+export type StudyProgramImportRow = { line: number; department: string; level: string; name: string }
 
 export type ClassImportRow = {
   line: number
@@ -163,6 +175,62 @@ export function previewCourseRows(rows: CourseImportRow[], existingCodes: string
     else if (seen.has(row.code)) reason = "duplicate_in_file"
     else if (taken.has(row.code)) reason = "code_exists"
     if (row.code) seen.add(row.code)
+    return { ...row, reason }
+  })
+}
+
+export const STUDY_PROGRAM_FIELDS: FieldSpec<keyof Omit<StudyProgramImportRow, "line">>[] = [
+  { key: "department", aliases: ["departemen", "department", "dept", "jurusan"], required: true },
+  { key: "level", aliases: ["jenjang", "level"], required: true },
+  { key: "name", aliases: ["nama", "name", "program studi", "prodi", "nama prodi", "nama_prodi"], required: true },
+]
+
+export const STUDY_PROGRAM_REASON_LABELS: Record<string, string> = {
+  missing_department: "Departemen kosong",
+  department_not_found: "Departemen tidak ditemukan (isi kode atau nama departemen)",
+  invalid_level: "Jenjang tidak dikenal (D3, S.Tr., LJ)",
+  missing_name: "Nama program studi kosong",
+  name_too_long: "Nama program studi lebih dari 255 karakter",
+  duplicate_in_file: "Program studi ganda di file",
+  program_exists: "Program studi sudah terdaftar",
+}
+
+export const STUDY_PROGRAM_TEMPLATE =
+  "departemen,jenjang,nama\nDTIK,S.Tr.,Teknik Informatika\nDTIK,D3,Teknik Informatika\n"
+
+const LEVEL_ALIASES: Record<string, StudyProgramLevel> = {
+  d3: "d3",
+  "diploma 3": "d3",
+  "s.tr.": "str",
+  "s.tr": "str",
+  str: "str",
+  d4: "str",
+  "sarjana terapan": "str",
+  lj: "lj",
+  "lanjut jenjang": "lj",
+}
+
+export function previewStudyProgramRows(
+  rows: StudyProgramImportRow[],
+  departments: Pick<Department, "code" | "name">[],
+  existingLabels: string[],
+): Previewed<StudyProgramImportRow>[] {
+  const known = new Set(departments.flatMap((item) => [normalizeLabel(item.code), normalizeLabel(item.name)]))
+  const taken = new Set(existingLabels.map(normalizeLabel))
+  const seen = new Set<string>()
+  return rows.map((raw) => {
+    const level = LEVEL_ALIASES[normalizeLabel(raw.level)]
+    const row = { ...raw, level: level ?? raw.level.trim(), name: raw.name.trim().replace(/\s+/g, " ") }
+    const key = level && row.name ? normalizeLabel(`${LEVEL_LABELS[level]} ${row.name}`) : null
+    let reason: string | null = null
+    if (!row.department.trim()) reason = "missing_department"
+    else if (!known.has(normalizeLabel(row.department))) reason = "department_not_found"
+    else if (!level) reason = "invalid_level"
+    else if (!row.name) reason = "missing_name"
+    else if (row.name.length > 255) reason = "name_too_long"
+    else if (key && seen.has(key)) reason = "duplicate_in_file"
+    else if (key && taken.has(key)) reason = "program_exists"
+    if (key) seen.add(key)
     return { ...row, reason }
   })
 }

@@ -62,6 +62,8 @@ Penyerahan password awal ke pengguna dilakukan di luar sistem. Akun admin tidak 
 
 **Impor kelas (ADM-9, D-53).** Sama seperti di atas dengan kolom `kode_mk,nip` (wajib) dan `tahun,semester,hari,jam_mulai,jam_selesai,ruang` (opsional). Semester: Ganjil/Genap/Antara Ganjil/Antara Genap atau `odd/even/odd_short/even_short`; tahun boleh `2026` atau `2026/2027`; jam `08:00` atau `8.00`; tahun dan semester kosong = periode sekarang. Alasan dilewati: kode mata kuliah kosong/tidak ditemukan, NIP kosong/tidak ditemukan, dosen nonaktif, hanya salah satu dari tahun/semester diisi, tahun bukan 2000–2100, semester/hari tidak dikenal, jam tidak valid, jam selesai tidak setelah jam mulai. Endpoint `POST /classes/import`; setiap baris valid dibuat seperti tambah kelas (huruf kelas berikutnya sesuai urutan baris); bila dosen belum ditugaskan ke mata kuliah itu, penugasan dibuat otomatis (pratinjau menandainya "Penugasan baru").
 
+**Impor program studi (ADM-9, D-65).** Tombol **Impor** di panel Program studi; kolom `departemen,jenjang,nama` (semua wajib). Departemen diisi kode atau nama (tanpa membedakan huruf besar/kecil); jenjang `D3`, `S.Tr.`/`S.Tr`/`D4`/`Sarjana Terapan`, atau `LJ`/`Lanjut Jenjang`; spasi ganda di nama dirapikan. Alasan dilewati: departemen kosong/tidak ditemukan, jenjang tidak dikenal, nama kosong atau > 255 karakter, program studi ganda di file atau sudah terdaftar (jenjang + nama, tanpa membedakan huruf besar/kecil). Endpoint `POST /study-programs/import` (1–200 baris; balasan `{created, skipped}`). Departemen tidak diimpor; jumlahnya sedikit dan ditambah lewat form.
+
 ## 3. Admin mengelola mata kuliah dan kelas (ADM-3..6)
 
 ```mermaid

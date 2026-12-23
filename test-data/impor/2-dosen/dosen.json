@@ -1,0 +1,104 @@
+[
+  {
+    "nama": "Budi Santoso, S.Kom., M.Kom.",
+    "email": "budi.santoso@pens.ac.id",
+    "nip": "197805142005011002",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Siti Rahmawati, S.T., M.T.",
+    "email": "siti.rahmawati@pens.ac.id",
+    "nip": "198107232008122001",
+    "departemen": "Departemen Teknik Informatika dan Komputer"
+  },
+  {
+    "nama": "Hendra Wijaya, S.Kom., M.Sc.",
+    "email": "hendra.wijaya@pens.ac.id",
+    "nip": "197912012006041003",
+    "departemen": "dtik"
+  },
+  {
+    "nama": "Dewi Anggraini, S.Si., M.Si.",
+    "email": "dewi.anggraini@pens.ac.id",
+    "nip": "198402172012012004",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Agus Setiawan, S.T., M.Kom.",
+    "email": "agus.setiawan@pens.ac.id",
+    "nip": "198606302015041001",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji Valid Satu",
+    "email": "csv.dosen.valid1@pens.ac.id",
+    "nip": "199001012015011001",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "",
+    "email": "csv.dosen.tanpanama@pens.ac.id",
+    "nip": "199001012015011002",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji Email Salah",
+    "email": "csv.dosen.emailsalah-pens.ac.id",
+    "nip": "199001012015011003",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji Tanpa NIP",
+    "email": "csv.dosen.tanpanip@pens.ac.id",
+    "nip": "",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji Tanpa Departemen",
+    "email": "csv.dosen.tanpadept@pens.ac.id",
+    "nip": "199001012015011005",
+    "departemen": ""
+  },
+  {
+    "nama": "Dosen Uji Departemen Asing",
+    "email": "csv.dosen.deptasing@pens.ac.id",
+    "nip": "199001012015011006",
+    "departemen": "Departemen Teknik Mesin"
+  },
+  {
+    "nama": "Dosen Uji Email Ganda A",
+    "email": "csv.dosen.ganda@pens.ac.id",
+    "nip": "199001012015011007",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji Email Ganda B",
+    "email": "csv.dosen.ganda@pens.ac.id",
+    "nip": "199001012015011008",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji NIP Ganda",
+    "email": "csv.dosen.nipganda@pens.ac.id",
+    "nip": "199001012015011007",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji Email Terdaftar",
+    "email": "dosen1@pens.ac.id",
+    "nip": "199001012015011010",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji NIP Terdaftar",
+    "email": "csv.dosen.nipterdaftar@pens.ac.id",
+    "nip": "198503122010122003",
+    "departemen": "DTIK"
+  },
+  {
+    "nama": "Dosen Uji Valid Dua",
+    "email": "csv.dosen.valid2@pens.ac.id",
+    "nip": "199001012015011012",
+    "departemen": "DTIK"
+  }
+]

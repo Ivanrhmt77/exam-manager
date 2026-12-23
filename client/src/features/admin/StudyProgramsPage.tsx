@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Building2, GraduationCap, Pencil, Plus, Trash2 } from "lucide-react"
+import { Building2, FileUp, GraduationCap, Pencil, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAsync } from "@/lib/useAsync"
 import ConfirmDialog from "@/shared/ConfirmDialog"
@@ -20,6 +20,7 @@ import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
 import { LEVEL_LABELS, type Department, type StudyProgram } from "@/shared/academic"
 import { adminApi } from "@/features/admin/api"
+import { StudyProgramImportModal } from "@/features/admin/EntityImportModals"
 import { DepartmentFormModal, StudyProgramFormModal } from "@/features/admin/StudyProgramFormModals"
 
 type Editing<T> = { open: boolean; item: T | null }
@@ -43,6 +44,7 @@ export default function StudyProgramsPage() {
   const [programForm, setProgramForm] = useState<Editing<StudyProgram>>({ open: false, item: null })
   const [removing, setRemoving] = useState<Removing | null>(null)
   const [bulk, setBulk] = useState<Bulk | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
 
   const reload = () => {
     departments.reload()
@@ -147,6 +149,14 @@ export default function StudyProgramsPage() {
           </div>
           <Button
             variant="outline"
+            onClick={() => setImportOpen(true)}
+            disabled={(departments.data ?? []).length === 0}
+          >
+            <FileUp aria-hidden="true" />
+            Impor
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => setProgramForm({ open: true, item: null })}
             disabled={(departments.data ?? []).length === 0}
           >
@@ -226,6 +236,14 @@ export default function StudyProgramsPage() {
         onSaved={(saved, created) => {
           setProgramForm({ open: false, item: null })
           toast(created ? `${saved.label} ditambahkan.` : `${saved.label} diperbarui.`)
+          reload()
+        }}
+      />
+      <StudyProgramImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(created) => {
+          if (created > 0) toast(`${created} program studi diimpor.`)
           reload()
         }}
       />

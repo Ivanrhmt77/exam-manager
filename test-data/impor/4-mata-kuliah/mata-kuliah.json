@@ -1,0 +1,130 @@
+[
+  {
+    "kode": "IF-201",
+    "nama": "Basis Data",
+    "sks": "3",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": "Perancangan, normalisasi, dan kueri basis data relasional"
+  },
+  {
+    "kode": "IF-202",
+    "nama": "Praktikum Basis Data",
+    "sks": "1",
+    "kategori": "MW",
+    "jenis": "Praktikum",
+    "deskripsi": "Praktik SQL dengan PostgreSQL"
+  },
+  {
+    "kode": "IF-203",
+    "nama": "Pemrograman Web",
+    "sks": "3",
+    "kategori": "MPP",
+    "jenis": "Workshop",
+    "deskripsi": "Membangun aplikasi web \"full stack\""
+  },
+  {
+    "kode": "MK-101",
+    "nama": "Matematika Dasar",
+    "sks": "2",
+    "kategori": "MPK",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "IF-301",
+    "nama": "Kecerdasan Buatan",
+    "sks": "3",
+    "kategori": "mpi",
+    "jenis": "teori",
+    "deskripsi": "Pencarian, logika, dan pembelajaran mesin dasar"
+  },
+  {
+    "kode": "MB-401",
+    "nama": "Magang Industri",
+    "sks": "20",
+    "kategori": "MBKM",
+    "jenis": "Workshop",
+    "deskripsi": "Magang satu semester di industri"
+  },
+  {
+    "kode": "UJI-01",
+    "nama": "Mata Kuliah Valid",
+    "sks": "2",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "",
+    "nama": "Tanpa Kode",
+    "sks": "2",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "UJI-03",
+    "nama": "",
+    "sks": "2",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "UJI-04",
+    "nama": "SKS Huruf",
+    "sks": "tiga",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "UJI-05",
+    "nama": "SKS Kebesaran",
+    "sks": "100",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "UJI-06",
+    "nama": "Kategori Asing",
+    "sks": "2",
+    "kategori": "MKU",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "UJI-07",
+    "nama": "Jenis Asing",
+    "sks": "2",
+    "kategori": "MW",
+    "jenis": "Daring",
+    "deskripsi": ""
+  },
+  {
+    "kode": "UJI-08",
+    "nama": "Kode Ganda A",
+    "sks": "2",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "UJI-08",
+    "nama": "Kode Ganda B",
+    "sks": "2",
+    "kategori": "MW",
+    "jenis": "Teori",
+    "deskripsi": ""
+  },
+  {
+    "kode": "FIS-101",
+    "nama": "Kode Sudah Ada",
+    "sks": "3",
+    "kategori": "MPK",
+    "jenis": "Teori",
+    "deskripsi": ""
+  }
+]

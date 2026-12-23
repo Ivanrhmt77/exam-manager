@@ -162,7 +162,7 @@ Paket soal dapat dipakai berulang dan tidak memuat info pelaksanaan; ujian dibua
 | DASH-3 | Dashboard mahasiswa: sapaan + ringkasan akun | M1 |
 | ADM-7 | Admin reset password pengguna (kembali ke NIP/NRP + `must_change_password`) | M2 |
 | ADM-8 | Tambah peserta kelas massal (tempel daftar NRP) | M2 |
-| ADM-9 | Impor dosen (+ departemen), mahasiswa (+ program studi), mata kuliah, dan kelas (kode mata kuliah + NIP dosen; penugasan yang belum ada ditambahkan, D-53/D-54) dari file CSV/JSON (baris valid dibuat, baris bermasalah dilaporkan) | M2 |
+| ADM-9 | Impor program studi (departemen + jenjang + nama, D-65), dosen (+ departemen), mahasiswa (+ program studi), mata kuliah, dan kelas (kode mata kuliah + NIP dosen; penugasan yang belum ada ditambahkan, D-53/D-54) dari file CSV/JSON (baris valid dibuat, baris bermasalah dilaporkan) | M2 |
 | CLS-1 | "Kelas Saya" dosen dan detail kelas, hanya baca | M2 |
 | CLS-2 | Kartu Mata Kuliah Saya menampilkan jumlah kelas aktif dosen; halaman Ringkasan mata kuliah (info mata kuliah + kelas dosen) | D-42 |
 | GEN-6 | Riwayat generasi per mata kuliah (parameter, status, waktu respons, jumlah diterima); riwayat dapat dihapus | M7 (hapus riwayat D-45) |

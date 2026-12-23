@@ -4,8 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.academic.models import Department, StudyProgram
-from app.academic.schemas import DepartmentInput, DepartmentOut, StudyProgramInput, StudyProgramOut
+from app.academic.models import LEVEL_LABELS, Department, StudyProgram, StudyProgramLevel
+from app.academic.schemas import (
+    DepartmentInput,
+    DepartmentOut,
+    StudyProgramImportRequest,
+    StudyProgramImportResult,
+    StudyProgramInput,
+    StudyProgramOut,
+)
 from app.database import commit_or_409, get_db, get_or_404
 from app.deps import require_role
 from app.users.models import User, UserRole
@@ -116,6 +123,48 @@ def create_study_program(payload: StudyProgramInput, db: Session = Depends(get_d
     commit_or_409(db, DUPLICATE_STUDY_PROGRAM)
     db.refresh(program)
     return with_program_counts(db, [program])[0]
+
+
+@router.post("/study-programs/import", response_model=StudyProgramImportResult)
+def import_study_programs(payload: StudyProgramImportRequest, db: Session = Depends(get_db)):
+    departments = department_lookup(db)
+    taken = set(program_lookup(db))
+    levels = {item.value: item for item in StudyProgramLevel}
+
+    seen, created, skipped = set(), [], []
+    for row in payload.rows:
+        department_key, name = normalize(row.department), " ".join(row.name.split())
+        level = levels.get(row.level.strip().lower())
+        key = normalize(f"{LEVEL_LABELS[level]} {name}") if level and name else None
+        if not department_key:
+            reason = "missing_department"
+        elif department_key not in departments:
+            reason = "department_not_found"
+        elif level is None:
+            reason = "invalid_level"
+        elif not name:
+            reason = "missing_name"
+        elif len(name) > 255:
+            reason = "name_too_long"
+        elif key in seen:
+            reason = "duplicate_in_file"
+        elif key in taken:
+            reason = "program_exists"
+        else:
+            reason = None
+        if key:
+            seen.add(key)
+        if reason:
+            skipped.append({"line": row.line, "reason": reason})
+            continue
+        program = StudyProgram(department_id=departments[department_key].id, level=level, name=name)
+        db.add(program)
+        created.append(program)
+
+    commit_or_409(db, DUPLICATE_STUDY_PROGRAM)
+    for program in created:
+        db.refresh(program)
+    return {"created": with_program_counts(db, created), "skipped": skipped}
 
 
 @router.put("/study-programs/{program_id}", response_model=StudyProgramOut)

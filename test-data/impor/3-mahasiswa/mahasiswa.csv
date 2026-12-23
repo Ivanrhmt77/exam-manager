@@ -1,0 +1,32 @@
+nama,email,nrp,prodi
+Kirana Hidayat,kirana.hidayat3124600011@student.pens.ac.id,3124600011,D3 Teknik Informatika
+Mega Saputra,mega.saputra3124600012@student.pens.ac.id,3124600012,  s.tr.   teknik informatika 
+Citra Wibowo,citra.wibowo3124600013@student.pens.ac.id,3124600013,S.TR. TEKNIK KOMPUTER
+Lukman Saputra,lukman.saputra3124600014@student.pens.ac.id,3124600014,S.Tr. Sains Data Terapan
+Raka Rahmawati,raka.rahmawati3124600015@student.pens.ac.id,3124600015,D3 Teknik Informatika
+Bayu Lestari,bayu.lestari3124600016@student.pens.ac.id,3124600016,S.Tr. Teknik Informatika
+Nanda Wulandari,nanda.wulandari3124600017@student.pens.ac.id,3124600017,S.Tr. Teknik Komputer
+Citra Santoso,citra.santoso3124600018@student.pens.ac.id,3124600018,S.Tr. Sains Data Terapan
+Citra Wulandari,citra.wulandari3124600019@student.pens.ac.id,3124600019,D3 Teknik Informatika
+Bayu Wibowo,bayu.wibowo3124600020@student.pens.ac.id,3124600020,S.Tr. Teknik Informatika
+Hana Saputra,hana.saputra3124600021@student.pens.ac.id,3124600021,S.Tr. Teknik Komputer
+Tegar Ramadhan,tegar.ramadhan3124600022@student.pens.ac.id,3124600022,S.Tr. Sains Data Terapan
+Bayu Santoso,bayu.santoso3124600023@student.pens.ac.id,3124600023,D3 Teknik Informatika
+Bayu Hidayat,bayu.hidayat3124600024@student.pens.ac.id,3124600024,S.Tr. Teknik Informatika
+Joko Wulandari,joko.wulandari3124600025@student.pens.ac.id,3124600025,S.Tr. Teknik Komputer
+Eka Wibowo,eka.wibowo3124600026@student.pens.ac.id,3124600026,S.Tr. Sains Data Terapan
+Tegar Nugraha,tegar.nugraha3124600027@student.pens.ac.id,3124600027,D3 Teknik Informatika
+Sari Kurniawan,sari.kurniawan3124600028@student.pens.ac.id,3124600028,S.Tr. Teknik Informatika
+Dina Rahmawati,dina.rahmawati3124600029@student.pens.ac.id,3124600029,S.Tr. Teknik Komputer
+Lukman Wibowo,lukman.wibowo3124600030@student.pens.ac.id,3124600030,S.Tr. Sains Data Terapan
+Mahasiswa csv Valid,csv.valid@student.pens.ac.id,3124600901,S.Tr. Teknik Informatika
+,csv.tanpanama@student.pens.ac.id,3124600902,S.Tr. Teknik Informatika
+Mahasiswa csv Email Salah,csv.email@salah,3124600903,S.Tr. Teknik Informatika
+Mahasiswa csv Tanpa NRP,csv.tanpanrp@student.pens.ac.id,,S.Tr. Teknik Informatika
+Mahasiswa csv Tanpa Prodi,csv.tanpaprodi@student.pens.ac.id,3124600905,
+Mahasiswa csv Prodi Asing,csv.prodiasing@student.pens.ac.id,3124600906,S1 Teknik Informatika
+Mahasiswa csv Ganda A,csv.ganda@student.pens.ac.id,3124600907,D3 Teknik Informatika
+Mahasiswa csv Ganda B,csv.ganda@student.pens.ac.id,3124600908,D3 Teknik Informatika
+Mahasiswa csv NRP Ganda,csv.nrpganda@student.pens.ac.id,3124600907,D3 Teknik Informatika
+Mahasiswa csv Email Terdaftar,mahasiswa1@pens.ac.id,3124600910,S.Tr. Teknik Komputer
+Mahasiswa csv NRP Terdaftar,csv.nrpterdaftar@student.pens.ac.id,3124600001,S.Tr. Teknik Komputer

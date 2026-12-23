@@ -1,0 +1,17 @@
+kode,nama,sks,kategori,jenis,deskripsi
+IF-201,Basis Data,3,MW,Teori,"Perancangan, normalisasi, dan kueri basis data relasional"
+IF-202,Praktikum Basis Data,1,MW,Praktikum,Praktik SQL dengan PostgreSQL
+IF-203,Pemrograman Web,3,MPP,Workshop,"Membangun aplikasi web ""full stack"""
+MK-101,Matematika Dasar,2,MPK,Teori,
+IF-301,Kecerdasan Buatan,3,mpi,teori,"Pencarian, logika, dan pembelajaran mesin dasar"
+MB-401,Magang Industri,20,MBKM,Workshop,Magang satu semester di industri
+UJI-01,Mata Kuliah Valid,2,MW,Teori,
+,Tanpa Kode,2,MW,Teori,
+UJI-03,,2,MW,Teori,
+UJI-04,SKS Huruf,tiga,MW,Teori,
+UJI-05,SKS Kebesaran,100,MW,Teori,
+UJI-06,Kategori Asing,2,MKU,Teori,
+UJI-07,Jenis Asing,2,MW,Daring,
+UJI-08,Kode Ganda A,2,MW,Teori,
+UJI-08,Kode Ganda B,2,MW,Teori,
+FIS-101,Kode Sudah Ada,3,MPK,Teori,

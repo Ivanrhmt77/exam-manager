@@ -1,7 +1,7 @@
 import { api } from "@/lib/api"
 import type { User } from "@/lib/auth"
 import type { ImportResult } from "@/features/admin/importFile"
-import type { ClassImportRow, CourseImportRow, UserImportRow } from "@/features/admin/importers"
+import type { ClassImportRow, CourseImportRow, StudyProgramImportRow, UserImportRow } from "@/features/admin/importers"
 import type {
   AcademicYearCalendar,
   ClassItem,
@@ -89,6 +89,8 @@ export const adminApi = {
         rows: rows.map(({ unit, ...row }) => ({ ...row, [role === "lecturer" ? "department" : "study_program"]: unit })),
       })
       .then((r) => r.data),
+  importStudyPrograms: (rows: StudyProgramImportRow[]) =>
+    api.post<ImportResult>("/study-programs/import", { rows }).then((r) => r.data),
   importCourses: (rows: CourseImportRow[]) =>
     api.post<ImportResult>("/courses/import", { rows }).then((r) => r.data),
   createUser: (role: ManagedRole, input: UserInput) =>

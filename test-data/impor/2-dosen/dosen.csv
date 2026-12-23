@@ -1,0 +1,18 @@
+nama,email,nip,departemen
+"Budi Santoso, S.Kom., M.Kom.",budi.santoso@pens.ac.id,197805142005011002,DTIK
+"Siti Rahmawati, S.T., M.T.",siti.rahmawati@pens.ac.id,198107232008122001,Departemen Teknik Informatika dan Komputer
+"Hendra Wijaya, S.Kom., M.Sc.",hendra.wijaya@pens.ac.id,197912012006041003,dtik
+"Dewi Anggraini, S.Si., M.Si.",dewi.anggraini@pens.ac.id,198402172012012004,DTIK
+"Agus Setiawan, S.T., M.Kom.",agus.setiawan@pens.ac.id,198606302015041001,DTIK
+Dosen Uji Valid Satu,csv.dosen.valid1@pens.ac.id,199001012015011001,DTIK
+,csv.dosen.tanpanama@pens.ac.id,199001012015011002,DTIK
+Dosen Uji Email Salah,csv.dosen.emailsalah-pens.ac.id,199001012015011003,DTIK
+Dosen Uji Tanpa NIP,csv.dosen.tanpanip@pens.ac.id,,DTIK
+Dosen Uji Tanpa Departemen,csv.dosen.tanpadept@pens.ac.id,199001012015011005,
+Dosen Uji Departemen Asing,csv.dosen.deptasing@pens.ac.id,199001012015011006,Departemen Teknik Mesin
+Dosen Uji Email Ganda A,csv.dosen.ganda@pens.ac.id,199001012015011007,DTIK
+Dosen Uji Email Ganda B,csv.dosen.ganda@pens.ac.id,199001012015011008,DTIK
+Dosen Uji NIP Ganda,csv.dosen.nipganda@pens.ac.id,199001012015011007,DTIK
+Dosen Uji Email Terdaftar,dosen1@pens.ac.id,199001012015011010,DTIK
+Dosen Uji NIP Terdaftar,csv.dosen.nipterdaftar@pens.ac.id,198503122010122003,DTIK
+Dosen Uji Valid Dua,csv.dosen.valid2@pens.ac.id,199001012015011012,DTIK

@@ -8,28 +8,35 @@ import {
   COURSE_FIELDS,
   COURSE_REASON_LABELS,
   COURSE_TEMPLATE,
+  STUDY_PROGRAM_FIELDS,
+  STUDY_PROGRAM_REASON_LABELS,
+  STUDY_PROGRAM_TEMPLATE,
   NUMBER_LABEL,
   UNIT_LABEL,
   USER_TEMPLATES,
   isNewAssignment,
   previewClassRows,
   previewCourseRows,
+  previewStudyProgramRows,
   previewUserRows,
   userFields,
   userReasonLabels,
   type ClassImportRow,
   type Previewed,
   type CourseImportRow,
+  type StudyProgramImportRow,
   type UserImportRow,
 } from "@/features/admin/importers"
 import { useState } from "react"
 import Badge from "@/shared/Badge"
 import {
   DELIVERY_LABELS,
+  LEVEL_LABELS,
   TERM_LABELS,
   formatAcademicYear,
   type Course,
   type DeliveryType,
+  type StudyProgramLevel,
   type Term,
 } from "@/shared/academic"
 
@@ -117,6 +124,46 @@ export function CourseImportModal(props: ModalBaseProps) {
         }
       }}
       submit={adminApi.importCourses}
+    />
+  )
+}
+
+const STUDY_PROGRAM_COLUMNS: ImportColumn<StudyProgramImportRow>[] = [
+  { header: "Departemen", value: (row) => row.department, className: "max-w-48 truncate px-3" },
+  {
+    header: "Jenjang",
+    value: (row) => LEVEL_LABELS[row.level as StudyProgramLevel] ?? row.level,
+    className: "px-3 whitespace-nowrap",
+  },
+  { header: "Nama", value: (row) => row.name, className: "max-w-60 truncate px-3" },
+]
+
+export function StudyProgramImportModal(props: ModalBaseProps) {
+  return (
+    <ImportModal<StudyProgramImportRow>
+      {...props}
+      title="Impor program studi"
+      required={["departemen", "jenjang", "nama"]}
+      notes={["Departemen diisi kode atau nama.", "Jenjang diisi D3, S.Tr., atau LJ."]}
+      noun="program studi"
+      templateName="template-impor-program-studi.csv"
+      templateCsv={STUDY_PROGRAM_TEMPLATE}
+      columns={STUDY_PROGRAM_COLUMNS}
+      reasonLabels={STUDY_PROGRAM_REASON_LABELS}
+      load={async (fileName, text) => {
+        const parsed = parseImportFile(STUDY_PROGRAM_FIELDS, fileName, text)
+        if (parsed.error) return parsed
+        const [departments, programs] = await Promise.all([adminApi.departments(), adminApi.studyPrograms()])
+        return {
+          rows: previewStudyProgramRows(
+            parsed.rows,
+            departments,
+            programs.map((item) => item.label),
+          ),
+          error: null,
+        }
+      }}
+      submit={adminApi.importStudyPrograms}
     />
   )
 }
