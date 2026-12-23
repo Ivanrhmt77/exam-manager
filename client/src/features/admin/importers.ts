@@ -1,4 +1,5 @@
 import type { User } from "@/lib/auth"
+import { LIMITS } from "@/lib/limits"
 import {
   DAYS,
   LEVEL_LABELS,
@@ -68,6 +69,7 @@ export function userReasonLabels(role: ManagedRole): Record<string, string> {
     missing_name: "Nama kosong",
     invalid_email: "Email kosong atau tidak valid",
     missing_number: `${number} kosong`,
+    too_long: `Teks terlalu panjang (nama maks. ${LIMITS.personName}, ${number} maks. ${LIMITS.identifier} karakter)`,
     duplicate_in_file: `Email/${number} ganda di file`,
     email_exists: "Email sudah terdaftar",
     number_exists: `${number} sudah terdaftar`,
@@ -101,6 +103,7 @@ export function previewUserRows(
     if (!row.name) reason = "missing_name"
     else if (!EMAIL_PATTERN.test(email)) reason = "invalid_email"
     else if (!row.number) reason = "missing_number"
+    else if (row.name.length > LIMITS.personName || row.number.length > LIMITS.identifier) reason = "too_long"
     else if (!row.unit.trim()) reason = lecturer ? "missing_department" : "missing_study_program"
     else if (!knownUnits.has(normalizeLabel(row.unit)))
       reason = lecturer ? "department_not_found" : "study_program_not_found"
@@ -129,6 +132,7 @@ export const COURSE_FIELDS: FieldSpec<keyof Omit<CourseImportRow, "line">>[] = [
 export const COURSE_REASON_LABELS: Record<string, string> = {
   missing_code: "Kode kosong",
   missing_name: "Nama kosong",
+  too_long: `Teks terlalu panjang (kode maks. ${LIMITS.code}, nama maks. ${LIMITS.name}, deskripsi maks. ${LIMITS.description} karakter)`,
   invalid_credits: "SKS harus angka 0–99",
   invalid_category: "Kategori tidak dikenal (MW, MPP, MPI, MPK, MBKM)",
   invalid_delivery_type: "Jenis tidak dikenal (Teori, Praktikum, Workshop)",
@@ -168,6 +172,12 @@ export function previewCourseRows(rows: CourseImportRow[], existingCodes: string
     let reason: string | null = null
     if (!row.code) reason = "missing_code"
     else if (!row.name) reason = "missing_name"
+    else if (
+      row.code.length > LIMITS.code ||
+      row.name.length > LIMITS.name ||
+      row.description.trim().length > LIMITS.description
+    )
+      reason = "too_long"
     else if (!/^\d{1,2}$/.test(row.credits)) reason = "invalid_credits"
     else if (!CATEGORIES.includes(row.category as CourseCategory)) reason = "invalid_category"
     else if (!Object.values(DELIVERY_ALIASES).includes(row.delivery_type as DeliveryType))
@@ -258,6 +268,7 @@ export const CLASS_REASON_LABELS: Record<string, string> = {
   invalid_day: "Hari tidak dikenal (Senin–Sabtu)",
   invalid_time: "Jam tidak valid (format JJ:MM)",
   invalid_time_range: "Jam selesai harus setelah jam mulai",
+  too_long: `Nama ruang maks. ${LIMITS.room} karakter`,
 }
 
 export const CLASS_TEMPLATE =
@@ -334,6 +345,7 @@ export function previewClassRows(
     else if (row.schedule_day && !DAYS.includes(row.schedule_day)) reason = "invalid_day"
     else if ((start && !TIME_PATTERN.test(start)) || (end && !TIME_PATTERN.test(end))) reason = "invalid_time"
     else if (start && end && end <= start) reason = "invalid_time_range"
+    else if (row.room.length > LIMITS.room) reason = "too_long"
     return { ...row, reason }
   })
 }

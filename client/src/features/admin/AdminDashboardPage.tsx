@@ -27,8 +27,8 @@ function attention(summary: AdminSummary): AttentionItem[] {
     items.push({
       key: "courses",
       icon: BookX,
-      title: `${summary.courses_without_lecturer} mata kuliah belum memiliki dosen`,
-      detail: "Tugaskan dosen agar kelas dapat dibuat.",
+      title: `${summary.courses_without_lecturer} mata kuliah belum memiliki dosen pengampu`,
+      detail: "Tambahkan dosen pengampu agar kelas dapat dibuat.",
       to: "/admin/assignments",
     })
   if (summary.active_classes_without_students > 0)
@@ -50,8 +50,8 @@ function attention(summary: AdminSummary): AttentionItem[] {
       key: "password",
       icon: KeyRound,
       tone: "neutral",
-      title: `${summary.password_not_changed} pengguna belum mengganti kata sandi awal`,
-      detail: "Mereka diminta mengganti kata sandi saat pertama kali masuk.",
+      title: `${summary.password_not_changed} pengguna belum mengganti password awal`,
+      detail: "Mereka diminta mengganti password saat pertama kali login.",
     })
   if (summary.inactive_users > 0)
     items.push({

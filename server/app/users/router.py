@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app import limits
 from app.academic.models import StudyProgram
 from app.academic.programs import (
     department_lookup,
@@ -114,6 +115,8 @@ def import_users(payload: UserImportRequest, db: Session = Depends(get_db)):
             reason = "invalid_email"
         elif not number:
             reason = "missing_number"
+        elif len(name) > limits.PERSON_NAME or len(number) > limits.IDENTIFIER:
+            reason = "too_long"
         elif not unit_text:
             reason = "missing_department" if lecturer else "missing_study_program"
         elif unit is None:

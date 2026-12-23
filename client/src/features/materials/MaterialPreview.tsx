@@ -12,17 +12,17 @@ export default function MaterialPreview({ material }: { material: Material }) {
         <PdfPreview
           load={() => materialsApi.preview(material.id)}
           reloadKey={`${material.id}:${material.processed_at}`}
-          title="Pratinjau materi"
-          unavailableDescription="Pratinjau file ini gagal dibuat. Unduh file untuk melihat isinya, atau tekan Proses ulang."
+          title="Preview materi"
+          unavailableDescription="Preview file ini gagal dibuat. Download file untuk melihat isinya, atau tekan Proses ulang."
         />
       ) : (
         <EmptyState
           icon={Hourglass}
-          title="Pratinjau belum tersedia"
+          title="Preview belum tersedia"
           description={
             material.status === "failed"
-              ? "Materi gagal diproses. Pratinjau muncul setelah materi berhasil diproses ulang."
-              : "Pratinjau muncul setelah materi selesai diproses."
+              ? "Materi gagal diproses. Preview muncul setelah materi berhasil diproses ulang."
+              : "Preview muncul setelah materi selesai diproses."
           }
         />
       )}

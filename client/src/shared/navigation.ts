@@ -37,7 +37,7 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
   lecturer: [
     {
       items: [
-        { label: "Beranda", to: "/", icon: LayoutDashboard, end: true },
+        { label: "Dashboard", to: "/", icon: LayoutDashboard, end: true },
         { label: "Mata Kuliah Saya", to: "/courses", icon: BookOpen },
         { label: "Kelas Saya", to: "/classes", icon: Users },
       ],
@@ -45,7 +45,7 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
     { ...ACCOUNT, items: [{ label: "Profil", to: "/profile", icon: UserRound }] },
   ],
   admin: [
-    { items: [{ label: "Beranda", to: "/admin", icon: LayoutDashboard, end: true }] },
+    { items: [{ label: "Dashboard", to: "/admin", icon: LayoutDashboard, end: true }] },
     {
       label: "Pengguna",
       items: [
@@ -58,7 +58,7 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
       items: [
         { label: "Program Studi", to: "/admin/study-programs", icon: Building2 },
         { label: "Mata Kuliah", to: "/admin/courses", icon: Library },
-        { label: "Penugasan Dosen", to: "/admin/assignments", icon: UserCheck },
+        { label: "Pengampu Mata Kuliah", to: "/admin/assignments", icon: UserCheck },
         { label: "Kelas", to: "/admin/classes", icon: Users },
         { label: "Kalender Akademik", to: "/admin/academic-calendar", icon: CalendarDays },
       ],
@@ -68,7 +68,7 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
   student: [
     {
       items: [
-        { label: "Beranda", to: "/student", icon: LayoutDashboard, end: true },
+        { label: "Dashboard", to: "/student", icon: LayoutDashboard, end: true },
         { label: "Kelas Saya", to: "/student/classes", icon: Users },
         { label: "Ujian", to: "/student/exams", icon: ClipboardList },
       ],

@@ -156,7 +156,7 @@ Akun admin hanya dibuat lewat seed/skrip, tidak lewat API (sudah demikian di `Us
 
 ### 5.3 `user_courses` *(ada)*
 
-Penugasan dosen ke mata kuliah. **Syarat hak akses**: dosen hanya boleh mengakses konten miliknya pada mata kuliah yang ada di tabel ini. Sejak D-53 baris dikelola di halaman Penugasan Dosen dan menjadi syarat membuat kelas (tidak dibuat otomatis oleh kelas).
+Penugasan dosen ke mata kuliah. **Syarat hak akses**: dosen hanya boleh mengakses konten miliknya pada mata kuliah yang ada di tabel ini. Sejak D-53 baris dikelola di halaman Pengampu Mata Kuliah (dulu Penugasan Dosen, D-66) dan menjadi syarat membuat kelas (tidak dibuat otomatis oleh kelas).
 
 | Kolom | Tipe | Null | Keterangan |
 |---|---|---|---|
@@ -582,7 +582,7 @@ Konsekuensi per entitas:
 | Question generation | kandidat | — | — (soal bank yang sudah diterima tetap ada) |
 | Question | opsi | — | `generated_questions.question_id` |
 
-> **Perhatian:** menghapus `user_courses` (Lepas penugasan di halaman Penugasan Dosen) ikut menghapus **kelas** dosen tersebut dan keanggotaan mahasiswanya, tetapi tidak menghapus materi/soal (tetap milik dosen tersebut dan dapat diakses lagi bila ditugaskan kembali). UI wajib menampilkan *confirmation modal* yang menyebut dampak ini, begitu pula saat menghapus materi (chunk dan jejak RAG hilang).
+> **Perhatian:** menghapus `user_courses` (Lepas penugasan di halaman Pengampu Mata Kuliah) ikut menghapus **kelas** dosen tersebut dan keanggotaan mahasiswanya, tetapi tidak menghapus materi/soal (tetap milik dosen tersebut dan dapat diakses lagi bila ditugaskan kembali). UI wajib menampilkan *confirmation modal* yang menyebut dampak ini, begitu pula saat menghapus materi (chunk dan jejak RAG hilang).
 
 ---
 

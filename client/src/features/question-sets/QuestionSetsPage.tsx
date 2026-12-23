@@ -23,6 +23,7 @@ import { formatDateTime } from "@/features/materials/materials"
 import { questionSetsApi } from "@/features/question-sets/api"
 import QuestionSetFormModal from "@/features/question-sets/QuestionSetFormModal"
 import { formatPoints, type QuestionSet, type QuestionSetSummary } from "@/features/question-sets/questionSets"
+import Pagination, { usePaged } from "@/shared/Pagination"
 
 const CONSEQUENCES = [
   "Soal di bank soal tidak ikut terhapus.",
@@ -39,6 +40,7 @@ export default function QuestionSetsPage() {
   const [bulk, setBulk] = useState<QuestionSetSummary[] | null>(null)
   const sets = data ?? []
   const selection = useSelection(sets)
+  const pager = usePaged(sets)
   const detailPath = (id: string) => `/courses/${course.id}/question-sets/${id}`
 
   const created = (questionSet: QuestionSet) => {
@@ -80,51 +82,59 @@ export default function QuestionSetsPage() {
             description="Susun paket dari bank soal secara manual atau otomatis."
           />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <SelectAllCell selection={selection} label="Pilih semua paket soal" />
-                <Th>Judul</Th>
-                <Th className="text-right">Soal</Th>
-                <Th className="text-right">Total bobot</Th>
-                <Th className="text-right">Dipakai</Th>
-                <Th>Diperbarui</Th>
-                <Th>
-                  <span className="sr-only">Aksi</span>
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {sets.map((questionSet) => (
-                <Tr key={questionSet.id} selected={selection.isSelected(questionSet.id)}>
-                  <SelectCell selection={selection} item={questionSet} label={`Pilih ${questionSet.title}`} />
-                  <Td className="max-w-80">
-                    <Link
-                      to={detailPath(questionSet.id)}
-                      className="line-clamp-1 type-label text-fg hover:text-primary-700 hover:underline"
-                    >
-                      {questionSet.title}
-                    </Link>
-                    {questionSet.description && (
-                      <p className="line-clamp-1 type-caption text-fg-muted">{questionSet.description}</p>
-                    )}
-                  </Td>
-                  <Td className="text-right tabular-nums">{questionSet.question_count}</Td>
-                  <Td className="text-right tabular-nums">{formatPoints(questionSet.total_points)}</Td>
-                  <Td className="text-right tabular-nums">{questionSet.exam_count} ujian</Td>
-                  <Td className="text-fg-muted tabular-nums">{formatDateTime(questionSet.updated_at)}</Td>
-                  <Td>
-                    <RowActions
-                      name={questionSet.title}
-                      actions={[
-                        { label: "Hapus paket", icon: Trash2, danger: true, onSelect: () => setDeleting(questionSet) },
-                      ]}
-                    />
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <SelectAllCell selection={selection} label="Pilih semua paket soal" />
+                  <Th>Judul</Th>
+                  <Th className="text-right">Soal</Th>
+                  <Th className="text-right">Total bobot</Th>
+                  <Th className="text-right">Dipakai</Th>
+                  <Th>Diperbarui</Th>
+                  <Th>
+                    <span className="sr-only">Aksi</span>
+                  </Th>
+                </tr>
+              </thead>
+              <tbody>
+                {pager.items.map((questionSet) => (
+                  <Tr key={questionSet.id} selected={selection.isSelected(questionSet.id)}>
+                    <SelectCell selection={selection} item={questionSet} label={`Pilih ${questionSet.title}`} />
+                    <Td className="max-w-80">
+                      <Link
+                        to={detailPath(questionSet.id)}
+                        className="line-clamp-1 type-label text-fg hover:text-primary-700 hover:underline"
+                      >
+                        {questionSet.title}
+                      </Link>
+                      {questionSet.description && (
+                        <p className="line-clamp-1 type-caption text-fg-muted">{questionSet.description}</p>
+                      )}
+                    </Td>
+                    <Td className="text-right tabular-nums">{questionSet.question_count}</Td>
+                    <Td className="text-right tabular-nums">{formatPoints(questionSet.total_points)}</Td>
+                    <Td className="text-right tabular-nums">{questionSet.exam_count} ujian</Td>
+                    <Td className="text-fg-muted tabular-nums">{formatDateTime(questionSet.updated_at)}</Td>
+                    <Td>
+                      <RowActions
+                        name={questionSet.title}
+                        actions={[
+                          {
+                            label: "Hapus paket",
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () => setDeleting(questionSet),
+                          },
+                        ]}
+                      />
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination {...pager.props} />
+          </>
         )}
       </Panel>
       {deleting && (

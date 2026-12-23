@@ -110,7 +110,7 @@ export default function MaterialDetailPage() {
     try {
       saveBlob(await materialsApi.file(material.id), material.original_filename)
     } catch {
-      toast("File materi gagal diunduh. Coba lagi.", "error")
+      toast("File materi gagal di-download. Coba lagi.", "error")
     } finally {
       setDownloading(false)
     }
@@ -148,11 +148,11 @@ export default function MaterialDetailPage() {
                     ) : (
                       <Download aria-hidden="true" />
                     )}
-                    Unduh
+                    Download
                   </Button>
                   <Button variant="outline" onClick={() => setEditing(material)}>
                     <Pencil aria-hidden="true" />
-                    Ubah
+                    Edit
                   </Button>
                   <ActionMenu
                     label="Aksi lain untuk materi"
@@ -204,7 +204,7 @@ export default function MaterialDetailPage() {
                         ? "Manual (daftar topik dosen)"
                         : "Otomatis",
                   },
-                  { label: "Diunggah", value: formatDateTime(material.created_at) },
+                  { label: "Waktu upload", value: formatDateTime(material.created_at) },
                   {
                     label: "Selesai diproses",
                     value: material.processed_at ? formatDateTime(material.processed_at) : "—",

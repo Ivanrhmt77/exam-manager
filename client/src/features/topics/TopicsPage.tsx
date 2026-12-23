@@ -78,7 +78,7 @@ export default function TopicsPage() {
     <Page>
       <PageHeader
         title="Topik"
-        description="Topik berasal dari materi yang diunggah. Topik bernama sama dari beberapa materi menjadi satu topik."
+        description="Topik berasal dari materi yang di-upload. Topik bernama sama dari beberapa materi menjadi satu topik."
       />
       <Panel>
         <div className="flex min-h-14 flex-wrap items-center gap-3 px-5 py-2.5">
@@ -90,7 +90,9 @@ export default function TopicsPage() {
               onChange={selection.toggleAll}
             />
           )}
-          <span className="type-label text-fg-secondary tabular-nums">{data ? `${topics.length} topik` : "Memuat…"}</span>
+          <span className="type-label text-fg-secondary tabular-nums">
+            {data ? `${topics.length} topik` : "Memuat…"}
+          </span>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {!selection.active && emptyIds.length > 0 && (
               <Button
@@ -126,7 +128,7 @@ export default function TopicsPage() {
           <EmptyState
             icon={Tags}
             title="Belum ada topik"
-            description="Topik dibuat otomatis saat materi diunggah dan diproses."
+            description="Topik dibuat otomatis saat materi di-upload dan diproses."
             action={
               <Link to={`/courses/${course.id}/materials`} className={buttonVariants({ variant: "outline" })}>
                 Buka Materi

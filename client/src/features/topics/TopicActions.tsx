@@ -15,7 +15,7 @@ export default function TopicActions({ topic, topicCount, onEdit, onMerge, onSpl
   return (
     <RowActions
       name={topic.name}
-      primary={{ label: "Ubah", icon: Pencil, onClick: onEdit }}
+      primary={{ label: "Edit", icon: Pencil, onClick: onEdit }}
       actions={[
         { label: "Gabungkan dengan topik lain", icon: GitMerge, disabled: topicCount < 2, onSelect: onMerge },
         { label: "Pisahkan gabungan", icon: Split, hidden: topic.merged.length === 0, onSelect: onSplit },

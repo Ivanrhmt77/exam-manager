@@ -55,12 +55,12 @@ export default function AssignmentsPage() {
   return (
     <Page>
       <PageHeader
-        title="Penugasan Dosen"
-        description="Dosen hanya dapat mengakses mata kuliah dan diberi kelas setelah ditugaskan."
+        title="Pengampu Mata Kuliah"
+        description="Dosen hanya dapat mengakses mata kuliah dan mengajar kelas setelah menjadi pengampu mata kuliah tersebut."
         actions={
           <Button onClick={() => setFormOpen(true)} disabled={!courses.data}>
             <Plus aria-hidden="true" />
-            Tugaskan dosen
+            Tambah pengampu
           </Button>
         }
       />
@@ -98,7 +98,7 @@ export default function AssignmentsPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={UserX}
-            title={assignments.data?.length ? "Tidak ada hasil" : "Belum ada penugasan"}
+            title={assignments.data?.length ? "Tidak ada hasil" : "Belum ada pengampu"}
             description={assignments.data?.length ? "Ubah kata kunci atau filter." : undefined}
           />
         ) : (
@@ -106,7 +106,7 @@ export default function AssignmentsPage() {
             <Table>
               <thead>
                 <tr>
-                  <SelectAllCell selection={selection} label="Pilih semua penugasan" />
+                  <SelectAllCell selection={selection} label="Pilih semua pengampu" />
                   <Th>Dosen</Th>
                   <Th>Mata kuliah</Th>
                   <Th>Kelas</Th>
@@ -121,7 +121,7 @@ export default function AssignmentsPage() {
                     <SelectCell
                       selection={selection}
                       item={item}
-                      label={`Pilih penugasan ${item.user.name} di ${item.course.name}`}
+                      label={`Pilih ${item.user.name} sebagai pengampu ${item.course.name}`}
                     />
                     <Td>
                       <p className="font-medium text-fg">{item.user.name}</p>
@@ -147,7 +147,7 @@ export default function AssignmentsPage() {
                       <RowActions
                         name={`${item.user.name} di ${item.course.name}`}
                         actions={[
-                          { label: "Lepas penugasan", icon: Trash2, danger: true, onSelect: () => setRemoving(item) },
+                          { label: "Hapus pengampu", icon: Trash2, danger: true, onSelect: () => setRemoving(item) },
                         ]}
                       />
                     </Td>
@@ -174,14 +174,14 @@ export default function AssignmentsPage() {
         onClose={() => setFormOpen(false)}
         onSaved={(saved) => {
           setFormOpen(false)
-          toast(`${saved.user.name} ditugaskan ke ${saved.course.name}.`)
+          toast(`${saved.user.name} menjadi pengampu ${saved.course.name}.`)
           assignments.reload()
         }}
       />
       {removing && (
         <ConfirmDialog
           open
-          title={`Lepas ${removing.user.name} dari ${removing.course.name}?`}
+          title={`Hapus ${removing.user.name} dari pengampu ${removing.course.name}?`}
           description="Dosen tidak lagi dapat mengakses mata kuliah ini. Materi dan soal yang sudah dibuatnya tetap tersimpan."
           consequences={
             removing.class_count > 0
@@ -189,10 +189,10 @@ export default function AssignmentsPage() {
               : undefined
           }
           requirePhrase={removing.class_count > 0}
-          confirmLabel="Lepas penugasan"
+          confirmLabel="Hapus pengampu"
           onConfirm={async () => {
             await adminApi.deleteAssignment(removing.id)
-            toast(`${removing.user.name} dilepas dari ${removing.course.name}.`)
+            toast(`${removing.user.name} tidak lagi menjadi pengampu ${removing.course.name}.`)
             assignments.reload()
           }}
           onClose={() => setRemoving(null)}
@@ -200,7 +200,7 @@ export default function AssignmentsPage() {
       )}
       <BulkDeleteDialog
         items={bulk}
-        noun="penugasan"
+        noun="pengampu"
         nameOf={(item) => `${item.user.name} · ${item.course.name}`}
         consequences={[
           "Dosen terpilih tidak lagi dapat mengakses mata kuliahnya.",
@@ -217,7 +217,7 @@ export default function AssignmentsPage() {
         }
         onClose={() => setBulk(null)}
         onDone={(outcome) => {
-          if (outcome.deleted > 0) toast(`${outcome.deleted} penugasan dilepas.`)
+          if (outcome.deleted > 0) toast(`${outcome.deleted} pengampu dihapus.`)
           selection.clear()
           assignments.reload()
         }}

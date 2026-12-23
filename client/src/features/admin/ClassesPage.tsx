@@ -95,7 +95,7 @@ export default function ClassesPage() {
           <>
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <FileUp aria-hidden="true" />
-              Impor
+              Import
             </Button>
             <Button onClick={() => openForm(null)} disabled={!courses.data}>
               <Plus aria-hidden="true" />
@@ -152,7 +152,7 @@ export default function ClassesPage() {
             description={
               classes.data?.length
                 ? "Ubah kata kunci atau filter."
-                : "Kelas dibuat untuk dosen yang sudah ditugaskan di halaman Penugasan Dosen."
+                : "Kelas dibuat untuk dosen yang sudah terdaftar di halaman Pengampu Mata Kuliah."
             }
           />
         ) : (
@@ -198,7 +198,7 @@ export default function ClassesPage() {
                     <Td>
                       <RowActions
                         name={item.name}
-                        primary={{ label: "Ubah", icon: Pencil, onClick: () => openForm(item) }}
+                        primary={{ label: "Edit", icon: Pencil, onClick: () => openForm(item) }}
                         actions={[
                           { label: "Hapus kelas", icon: Trash2, danger: true, onSelect: () => setDeleting(item) },
                         ]}
@@ -237,7 +237,7 @@ export default function ClassesPage() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImported={(created) => {
-          if (created > 0) toast(`${created} kelas diimpor.`)
+          if (created > 0) toast(`${created} kelas berhasil di-import.`)
           classes.reload()
           courses.reload()
         }}

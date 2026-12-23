@@ -17,6 +17,7 @@ import {
   validateTopicNames,
   type Material,
 } from "@/features/materials/materials"
+import { LIMITS } from "@/lib/limits"
 
 type UploadMaterialModalProps = {
   open: boolean
@@ -81,7 +82,7 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
     <Modal
       open={open}
       onClose={() => !uploading && onClose()}
-      title="Unggah materi"
+      title="Upload materi"
       description={`PDF, DOCX, PPTX, atau TXT, maksimal ${MAX_UPLOAD_MB} MB.`}
       size="lg"
     >
@@ -128,6 +129,7 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
             </Label>
             <textarea
               id="material-description"
+              maxLength={LIMITS.description}
               rows={3}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -152,7 +154,7 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
               <div className="h-2 overflow-hidden rounded-full bg-surface-hover">
                 <div className="h-full bg-primary-600 transition-all" style={{ width: `${progress}%` }} />
               </div>
-              <p className="type-caption text-fg-muted">Mengunggah… {progress}%</p>
+              <p className="type-caption text-fg-muted">Proses upload… {progress}%</p>
             </div>
           )}
         </ModalBody>
@@ -162,7 +164,7 @@ export default function UploadMaterialModal({ open, courseId, onClose, onUploade
           </Button>
           <Button type="submit" disabled={uploading}>
             {uploading && <Loader2 className="animate-spin" aria-hidden="true" />}
-            Unggah
+            Upload
           </Button>
         </ModalFooter>
       </form>

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app import limits
 from app.academic.models import ClassStatus, CourseCategory, CourseDeliveryType, StudyProgramLevel, Term
 from app.users.schemas import DepartmentBrief, ImportSkipped, StudyProgramBrief, UserOut
 from app.validators import reject_null, required_text
@@ -42,9 +43,9 @@ class MyCourseOut(CourseOut):
 
 
 class CourseCreate(BaseModel):
-    code: str
-    name: str
-    description: str | None = None
+    code: str = Field(max_length=limits.CODE)
+    name: str = Field(max_length=limits.NAME)
+    description: str | None = Field(default=None, max_length=limits.DESCRIPTION)
     credits: int = Field(ge=0)
     category: CourseCategory
     delivery_type: CourseDeliveryType
@@ -52,12 +53,12 @@ class CourseCreate(BaseModel):
 
 class CourseImportRow(BaseModel):
     line: int
-    code: str = ""
-    name: str = ""
-    description: str = ""
-    credits: str = ""
-    category: str = ""
-    delivery_type: str = ""
+    code: str = Field("", max_length=limits.IMPORT_CELL)
+    name: str = Field("", max_length=limits.IMPORT_CELL)
+    description: str = Field("", max_length=limits.IMPORT_CELL)
+    credits: str = Field("", max_length=limits.IMPORT_CELL)
+    category: str = Field("", max_length=limits.IMPORT_CELL)
+    delivery_type: str = Field("", max_length=limits.IMPORT_CELL)
 
 
 class CourseImportRequest(BaseModel):
@@ -70,9 +71,9 @@ class CourseImportResult(BaseModel):
 
 
 class CourseUpdate(BaseModel):
-    code: str | None = None
-    name: str | None = None
-    description: str | None = None
+    code: str | None = Field(default=None, max_length=limits.CODE)
+    name: str | None = Field(default=None, max_length=limits.NAME)
+    description: str | None = Field(default=None, max_length=limits.DESCRIPTION)
     credits: int | None = Field(default=None, ge=0)
     category: CourseCategory | None = None
     delivery_type: CourseDeliveryType | None = None
@@ -107,9 +108,9 @@ class StudyProgramInput(BaseModel):
 
 class StudyProgramImportRow(BaseModel):
     line: int
-    department: str = ""
-    level: str = ""
-    name: str = ""
+    department: str = Field("", max_length=limits.IMPORT_CELL)
+    level: str = Field("", max_length=limits.IMPORT_CELL)
+    name: str = Field("", max_length=limits.IMPORT_CELL)
 
 
 class StudyProgramImportRequest(BaseModel):
@@ -148,7 +149,7 @@ class ClassOut(BaseModel):
     schedule_day: str | None = None
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
-    room: str | None = None
+    room: str | None = Field(default=None, max_length=limits.ROOM)
     study_programs: list[StudyProgramBrief] = []
     course: CourseBrief
     lecturer: LecturerBrief
@@ -163,19 +164,19 @@ class ClassCreate(BaseModel):
     schedule_day: str | None = None
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
-    room: str | None = None
+    room: str | None = Field(default=None, max_length=limits.ROOM)
 
 
 class ClassImportRow(BaseModel):
     line: int
-    course_code: str = ""
-    nip: str = ""
-    academic_year: str = ""
-    term: str = ""
-    schedule_day: str = ""
-    schedule_start_time: str = ""
-    schedule_end_time: str = ""
-    room: str = Field("", max_length=255)
+    course_code: str = Field("", max_length=limits.IMPORT_CELL)
+    nip: str = Field("", max_length=limits.IMPORT_CELL)
+    academic_year: str = Field("", max_length=limits.IMPORT_CELL)
+    term: str = Field("", max_length=limits.IMPORT_CELL)
+    schedule_day: str = Field("", max_length=limits.IMPORT_CELL)
+    schedule_start_time: str = Field("", max_length=limits.IMPORT_CELL)
+    schedule_end_time: str = Field("", max_length=limits.IMPORT_CELL)
+    room: str = Field("", max_length=limits.IMPORT_CELL)
 
 
 class ClassImportRequest(BaseModel):
@@ -193,7 +194,7 @@ class ClassUpdate(BaseModel):
     schedule_day: str | None = None
     schedule_start_time: time | None = None
     schedule_end_time: time | None = None
-    room: str | None = None
+    room: str | None = Field(default=None, max_length=limits.ROOM)
 
     _required_not_null = field_validator("academic_year", "term")(reject_null)
 

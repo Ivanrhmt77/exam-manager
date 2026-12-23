@@ -26,6 +26,7 @@ import {
   type AnsweredQuestion,
   type AttemptReview,
 } from "@/features/exams/exams"
+import { LIMITS } from "@/lib/limits"
 
 const POLL_MS = 4_000
 const WAITING = ["needs_review", "failed"]
@@ -116,6 +117,7 @@ function GradeForm({
         {essay && (
           <TextArea
             id={`feedback-${answer.id}`}
+            maxLength={LIMITS.feedback}
             label="Umpan balik"
             value={feedback}
             onChange={setFeedback}
@@ -209,26 +211,26 @@ export default function AttemptReviewPage() {
         actions={
           review.submitted_at && (suggestions > 0 || failed > 0) ? (
             <>
-          {failed > 0 && (
-            <Button variant="outline" onClick={() => run("retry")} disabled={busy !== null}>
-              {busy === "retry" ? (
-                <Loader2 className="animate-spin" aria-hidden="true" />
-              ) : (
-                <RotateCcw aria-hidden="true" />
+              {failed > 0 && (
+                <Button variant="outline" onClick={() => run("retry")} disabled={busy !== null}>
+                  {busy === "retry" ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <RotateCcw aria-hidden="true" />
+                  )}
+                  Nilai ulang dengan AI ({failed})
+                </Button>
               )}
-              Nilai ulang dengan AI ({failed})
-            </Button>
-          )}
-          {suggestions > 0 && (
-            <Button onClick={() => run("accept")} disabled={busy !== null}>
-              {busy === "accept" ? (
-                <Loader2 className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles aria-hidden="true" />
+              {suggestions > 0 && (
+                <Button onClick={() => run("accept")} disabled={busy !== null}>
+                  {busy === "accept" ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles aria-hidden="true" />
+                  )}
+                  Terima semua usulan AI ({suggestions})
+                </Button>
               )}
-              Terima semua usulan AI ({suggestions})
-            </Button>
-          )}
             </>
           ) : undefined
         }
@@ -273,7 +275,7 @@ export default function AttemptReviewPage() {
             checked={onlyPending}
             onChange={(event) => setOnlyPending(event.target.checked)}
           />
-          Hanya perlu ditinjau ({waiting.length})
+          Hanya yang perlu di-review ({waiting.length})
         </label>
       </Panel>
       {!review.submitted_at && (
@@ -291,7 +293,7 @@ export default function AttemptReviewPage() {
                 review.submitted_at && scored && !open ? (
                   <Button variant="outline" size="sm" onClick={() => setEditing(answer.id)}>
                     <Pencil aria-hidden="true" />
-                    Ubah
+                    Edit
                   </Button>
                 ) : undefined
               }

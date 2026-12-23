@@ -1,5 +1,6 @@
 import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { LIMITS } from "@/lib/limits"
 
 type SearchInputProps = {
   value: string
@@ -17,6 +18,7 @@ export default function SearchInput({ value, onChange, placeholder }: SearchInpu
       <Input
         type="search"
         value={value}
+        maxLength={LIMITS.search}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}

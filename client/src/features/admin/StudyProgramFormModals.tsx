@@ -104,7 +104,7 @@ export function DepartmentFormModal({ open, department, onClose, onSaved }: Depa
   return (
     <FormShell
       open={open}
-      title={department ? "Ubah departemen" : "Tambah departemen"}
+      title={department ? "Edit departemen" : "Tambah departemen"}
       saving={saving}
       error={error}
       submitLabel={department ? "Simpan perubahan" : "Tambah departemen"}
@@ -182,7 +182,7 @@ export function StudyProgramFormModal({ open, program, departments, onClose, onS
   return (
     <FormShell
       open={open}
-      title={program ? "Ubah program studi" : "Tambah program studi"}
+      title={program ? "Edit program studi" : "Tambah program studi"}
       saving={saving}
       error={error}
       submitLabel={program ? "Simpan perubahan" : "Tambah program studi"}
@@ -230,7 +230,7 @@ export function StudyProgramFormModal({ open, program, departments, onClose, onS
           <span className="font-medium text-fg">
             {LEVEL_LABELS[level as StudyProgramLevel]} {name.trim()}
           </span>
-          . Nama ini juga dipakai di kolom prodi pada file impor.
+          . Nama ini juga dipakai di kolom prodi pada file import.
         </p>
       )}
     </FormShell>

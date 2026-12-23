@@ -8,6 +8,7 @@ import FormField from "@/shared/FormField"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import { materialsApi } from "@/features/materials/api"
 import type { Material } from "@/features/materials/materials"
+import { LIMITS } from "@/lib/limits"
 
 type EditMaterialModalProps = {
   material: Material | null
@@ -50,7 +51,7 @@ export default function EditMaterialModal({ material, onClose, onSaved }: EditMa
   }
 
   return (
-    <Modal open={material !== null} onClose={() => !saving && onClose()} title="Ubah materi">
+    <Modal open={material !== null} onClose={() => !saving && onClose()} title="Edit materi">
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
@@ -70,6 +71,7 @@ export default function EditMaterialModal({ material, onClose, onSaved }: EditMa
             </Label>
             <textarea
               id="edit-material-description"
+              maxLength={LIMITS.description}
               rows={3}
               value={description}
               onChange={(event) => setDescription(event.target.value)}

@@ -103,7 +103,7 @@ export const GENERATION_STATUS_TONES = {
 } as const satisfies Record<GenerationStatus, string>
 
 export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
-  pending: "Belum ditinjau",
+  pending: "Belum di-review",
   accepted: "Diterima",
   rejected: "Ditolak",
 }

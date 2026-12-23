@@ -22,6 +22,7 @@ import {
 } from "@/shared/academic"
 import { adminApi } from "@/features/admin/api"
 import { validateClassForm, type ClassFormValues } from "@/features/admin/validation"
+import { LIMITS } from "@/lib/limits"
 
 type ClassFormModalProps = {
   open: boolean
@@ -124,7 +125,7 @@ export default function ClassFormModal({
       ? "Memuat dosen…"
       : lecturerOptions.length
         ? "Cari nama atau NIP dosen"
-        : "Belum ada dosen aktif yang ditugaskan"
+        : "Belum ada dosen aktif yang menjadi pengampu"
   const predictedLetter =
     creating && values.course_id && values.lecturer_id && values.term
       ? classLetter(
@@ -187,7 +188,7 @@ export default function ClassFormModal({
     <Modal
       open={open}
       onClose={() => !saving && onClose()}
-      title={creating ? "Tambah kelas" : "Ubah kelas"}
+      title={creating ? "Tambah kelas" : "Edit kelas"}
       description={classItem ? classItem.name : "Huruf kelas diberikan otomatis."}
       size="lg"
     >
@@ -256,7 +257,7 @@ export default function ClassFormModal({
           {predictedLetter && (
             <div className="rounded-lg bg-primary-50 px-4 py-3 type-caption text-primary-700">
               Kelas ini akan menjadi <span className="font-semibold">Kelas {predictedLetter}</span>
-              {assignedIds.has(values.lecturer_id) ? "." : "; dosen akan ditugaskan sebagai pengampu mata kuliah ini."}
+              {assignedIds.has(values.lecturer_id) ? "." : "; dosen akan ditambahkan sebagai pengampu mata kuliah ini."}
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-4">
@@ -286,7 +287,14 @@ export default function ClassFormModal({
               error={errors.schedule_end_time}
               disabled={saving}
             />
-            <FormField id="class-room" label="Ruang" value={values.room} onChange={set("room")} disabled={saving} />
+            <FormField
+              id="class-room"
+              maxLength={LIMITS.room}
+              label="Ruang"
+              value={values.room}
+              onChange={set("room")}
+              disabled={saving}
+            />
           </div>
         </ModalBody>
         <ModalFooter>

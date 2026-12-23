@@ -72,18 +72,17 @@ function Sidebar({ role, onNavigate }: { role: UserRole; onNavigate?: () => void
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 type-label text-fg-secondary transition-colors outline-none hover:bg-danger-50 hover:text-danger-700 focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 type-label text-danger-600 transition-colors outline-none hover:bg-danger-50 hover:text-danger-700 focus-visible:ring-2 focus-visible:ring-danger-500"
         >
           <LogOut className="size-4.5" aria-hidden="true" />
-          Keluar
+          Logout
         </button>
       </div>
       <ConfirmDialog
         open={confirming}
-        title="Keluar dari akun?"
-        description="Anda perlu masuk lagi dengan email dan kata sandi untuk melanjutkan."
-        tone="primary"
-        confirmLabel="Keluar"
+        title="Logout dari akun?"
+        description="Anda perlu login lagi dengan email dan password untuk melanjutkan."
+        confirmLabel="Logout"
         onConfirm={async () => logout()}
         onClose={() => setConfirming(false)}
       />

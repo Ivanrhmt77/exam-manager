@@ -17,6 +17,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, aliased
 
 from app import storage
+from app import limits
 from app.academic.models import Course, UserCourse
 from app.config import settings
 from app.database import get_db
@@ -130,7 +131,7 @@ def upload_material(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(),
     title: str | None = Form(default=None, max_length=255),
-    description: str | None = Form(default=None),
+    description: str | None = Form(default=None, max_length=limits.DESCRIPTION),
     manual_topics: list[str] | None = Form(default=None),
     course: Course = Depends(require_course_access),
     user: User = Depends(require_lecturer),

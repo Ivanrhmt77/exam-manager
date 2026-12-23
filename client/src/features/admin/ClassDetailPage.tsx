@@ -63,7 +63,7 @@ export default function ClassDetailPage() {
           item && (
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil aria-hidden="true" />
-              Ubah kelas
+              Edit kelas
             </Button>
           )
         }

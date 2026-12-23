@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app import limits
 from app.materials.models import FileType, MaterialStatus, SegmentationMode
 from app.validators import blank_to_none, required_text
 
@@ -44,7 +45,7 @@ class MaterialOut(BaseModel):
 
 class MaterialUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=limits.DESCRIPTION)
 
     _title = field_validator("title")(required_text)
     _description = field_validator("description")(blank_to_none)

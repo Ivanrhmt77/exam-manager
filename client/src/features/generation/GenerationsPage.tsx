@@ -34,6 +34,7 @@ import {
 } from "@/features/generation/generation"
 import { formatDateTime, usePolling } from "@/features/materials/materials"
 import { DIFFICULTY_LABELS, QUESTION_TYPE_LABELS } from "@/features/questions/questions"
+import Pagination, { usePaged } from "@/shared/Pagination"
 
 const CONSEQUENCES = [
   "Soal yang belum diterima atau sudah ditolak ikut terhapus.",
@@ -52,6 +53,7 @@ export default function GenerationsPage() {
   const toast = useToast()
   const generations = data ?? []
   const selection = useSelection(generations, finished)
+  const pager = usePaged(generations)
 
   usePolling(
     generations.some((generation) => isRunning(generation.status)),
@@ -98,74 +100,77 @@ export default function GenerationsPage() {
             description="Pilih materi, tipe soal, dan jumlah soal. Anda memeriksa setiap soal sebelum masuk ke bank soal."
           />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <SelectAllCell selection={selection} label="Pilih semua riwayat generasi" />
-                <Th>Materi dan topik</Th>
-                <Th>Tipe · Kesulitan</Th>
-                <Th>Status</Th>
-                <Th>Hasil</Th>
-                <Th>Dibuat</Th>
-                <Th>
-                  <span className="sr-only">Aksi</span>
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {generations.map((generation) => {
-                const waiting = pendingCount(generation)
-                return (
-                  <Tr key={generation.id} selected={selection.isSelected(generation.id)}>
-                    <SelectCell selection={selection} item={generation} label={`Pilih ${label(generation)}`} />
-                    <Td className="max-w-72">
-                      <Link
-                        to={`/courses/${course.id}/generations/${generation.id}`}
-                        className="line-clamp-1 type-label text-fg hover:text-primary-700 hover:underline"
-                      >
-                        {materialName(generation)}
-                      </Link>
-                      <span className="line-clamp-1 type-caption text-fg-muted">{topicNames(generation)}</span>
-                    </Td>
-                    <Td>
-                      {QUESTION_TYPE_LABELS[generation.question_type]} · {DIFFICULTY_LABELS[generation.difficulty]}
-                    </Td>
-                    <Td>
-                      <GenerationStatusBadge generation={generation} />
-                    </Td>
-                    <Td className="tabular-nums">
-                      {generation.candidate_count === 0 ? (
-                        <span className="text-fg-muted">{generation.question_count} diminta</span>
-                      ) : (
-                        <span className="inline-flex flex-wrap items-center gap-1.5">
-                          {generation.accepted_count}/{generation.candidate_count} diterima
-                          {waiting > 0 && <Badge tone="warning">{waiting} perlu ditinjau</Badge>}
-                        </span>
-                      )}
-                    </Td>
-                    <Td className="text-fg-muted tabular-nums">
-                      {formatDateTime(generation.created_at)}
-                      <span className="block type-caption">{formatDuration(durationSeconds(generation))}</span>
-                    </Td>
-                    <Td>
-                      <RowActions
-                        name={label(generation)}
-                        actions={[
-                          {
-                            label: "Hapus riwayat",
-                            icon: Trash2,
-                            danger: true,
-                            disabled: isRunning(generation.status),
-                            onSelect: () => setDeleting(generation),
-                          },
-                        ]}
-                      />
-                    </Td>
-                  </Tr>
-                )
-              })}
-            </tbody>
-          </Table>
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <SelectAllCell selection={selection} label="Pilih semua riwayat generasi" />
+                  <Th>Materi dan topik</Th>
+                  <Th>Tipe · Kesulitan</Th>
+                  <Th>Status</Th>
+                  <Th>Hasil</Th>
+                  <Th>Dibuat</Th>
+                  <Th>
+                    <span className="sr-only">Aksi</span>
+                  </Th>
+                </tr>
+              </thead>
+              <tbody>
+                {pager.items.map((generation) => {
+                  const waiting = pendingCount(generation)
+                  return (
+                    <Tr key={generation.id} selected={selection.isSelected(generation.id)}>
+                      <SelectCell selection={selection} item={generation} label={`Pilih ${label(generation)}`} />
+                      <Td className="max-w-72">
+                        <Link
+                          to={`/courses/${course.id}/generations/${generation.id}`}
+                          className="line-clamp-1 type-label text-fg hover:text-primary-700 hover:underline"
+                        >
+                          {materialName(generation)}
+                        </Link>
+                        <span className="line-clamp-1 type-caption text-fg-muted">{topicNames(generation)}</span>
+                      </Td>
+                      <Td>
+                        {QUESTION_TYPE_LABELS[generation.question_type]} · {DIFFICULTY_LABELS[generation.difficulty]}
+                      </Td>
+                      <Td>
+                        <GenerationStatusBadge generation={generation} />
+                      </Td>
+                      <Td className="tabular-nums">
+                        {generation.candidate_count === 0 ? (
+                          <span className="text-fg-muted">{generation.question_count} diminta</span>
+                        ) : (
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            {generation.accepted_count}/{generation.candidate_count} diterima
+                            {waiting > 0 && <Badge tone="warning">{waiting} perlu di-review</Badge>}
+                          </span>
+                        )}
+                      </Td>
+                      <Td className="text-fg-muted tabular-nums">
+                        {formatDateTime(generation.created_at)}
+                        <span className="block type-caption">{formatDuration(durationSeconds(generation))}</span>
+                      </Td>
+                      <Td>
+                        <RowActions
+                          name={label(generation)}
+                          actions={[
+                            {
+                              label: "Hapus riwayat",
+                              icon: Trash2,
+                              danger: true,
+                              disabled: isRunning(generation.status),
+                              onSelect: () => setDeleting(generation),
+                            },
+                          ]}
+                        />
+                      </Td>
+                    </Tr>
+                  )
+                })}
+              </tbody>
+            </Table>
+            <Pagination {...pager.props} />
+          </>
         )}
       </Panel>
       {deleting && (

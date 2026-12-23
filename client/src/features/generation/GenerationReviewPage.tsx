@@ -64,7 +64,7 @@ function CandidateCard({ candidate, generation, courseId, busy, onEdit, onAccept
             <>
               <Button variant="outline" size="sm" onClick={onEdit} disabled={busy}>
                 <Pencil aria-hidden="true" />
-                Ubah
+                Edit
               </Button>
               <Button
                 variant="outline"
@@ -227,7 +227,7 @@ export default function GenerationReviewPage() {
         meta={
           <>
             <GenerationStatusBadge generation={data} />
-            {pending.length > 0 && <Badge tone="warning">{pending.length} perlu ditinjau</Badge>}
+            {pending.length > 0 && <Badge tone="warning">{pending.length} perlu di-review</Badge>}
           </>
         }
         description={`${materialName(data)} · ${topicNames(data)}`}
@@ -318,7 +318,7 @@ export default function GenerationReviewPage() {
         title={`Terima ${pending.length} soal?`}
         description={
           <>
-            Semua soal yang belum ditinjau masuk ke bank soal.
+            Semua soal yang belum di-review masuk ke bank soal.
             {flagged > 0 && ` ${flagged} di antaranya memiliki peringatan yang sebaiknya diperiksa terlebih dahulu.`}
           </>
         }
@@ -330,7 +330,7 @@ export default function GenerationReviewPage() {
       <ConfirmDialog
         open={rejectingAll}
         title={`Tolak ${pending.length} soal?`}
-        description="Semua soal yang belum ditinjau ditolak dan tidak masuk ke bank soal. Soal yang sudah diterima tidak berubah."
+        description="Semua soal yang belum di-review ditolak dan tidak masuk ke bank soal. Soal yang sudah diterima tidak berubah."
         consequences={["Soal yang ditolak tidak dapat diterima kembali."]}
         confirmLabel="Tolak semua"
         onConfirm={rejectAll}

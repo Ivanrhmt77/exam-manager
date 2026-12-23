@@ -55,7 +55,7 @@ export default function AssignmentFormModal({
       ? "Memuat dosen…"
       : lecturerOptions.length
         ? "Cari nama atau NIP dosen"
-        : "Semua dosen aktif sudah ditugaskan"
+        : "Semua dosen aktif sudah menjadi pengampu"
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -75,7 +75,7 @@ export default function AssignmentFormModal({
   }
 
   return (
-    <Modal open={open} onClose={() => !saving && onClose()} title="Tugaskan dosen">
+    <Modal open={open} onClose={() => !saving && onClose()} title="Tambah pengampu">
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
@@ -112,7 +112,7 @@ export default function AssignmentFormModal({
           </Button>
           <Button type="submit" disabled={saving}>
             {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
-            Tugaskan
+            Tambahkan
           </Button>
         </ModalFooter>
       </form>

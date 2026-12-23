@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app import limits
 from app.academic.models import Term
 from app.exams.models import AnswerStatus, ExamNature, ExamStatus, ExamType, GradingMethod
 from app.questions.models import Difficulty, QuestionType
@@ -41,7 +42,7 @@ class ExamInput(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     duration_minutes: int = Field(ge=1, le=600)
-    instructions: str | None = None
+    instructions: str | None = Field(default=None, max_length=limits.INSTRUCTIONS)
     show_answer_key: bool = False
     class_ids: list[UUID] = Field(min_length=1, max_length=100)
 

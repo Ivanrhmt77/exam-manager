@@ -21,6 +21,7 @@ import {
   type Exam,
   type ExamParticipant,
 } from "@/features/exams/exams"
+import Pagination, { usePaged } from "@/shared/Pagination"
 
 const STATE_TONES = { not_started: "neutral", in_progress: "primary", submitted: "success" } as const
 const POLL_MS = 15_000
@@ -32,7 +33,7 @@ function Grade({ participant, total }: { participant: ExamParticipant; total: st
   return (
     <span className="inline-flex items-center gap-2">
       <span className="text-fg-subtle tabular-nums">{grade}</span>
-      <Badge tone="warning">{participant.pending_review} perlu ditinjau</Badge>
+      <Badge tone="warning">{participant.pending_review} perlu di-review</Badge>
     </span>
   )
 }
@@ -41,6 +42,7 @@ export default function ExamParticipants({ exam }: { exam: Exam }) {
   const now = useNow()
   const classKey = exam.classes.map((cls) => cls.id).join(",")
   const { data, error, loading, reload } = useAsync(() => examsApi.participants(exam.id), [exam.id, classKey])
+  const pager = usePaged(data ?? [])
   const status = examStatus(exam, now)
   const published = exam.status === "published"
   const recap = gradeRecap(data ?? [], exam.total_points)
@@ -76,7 +78,7 @@ export default function ExamParticipants({ exam }: { exam: Exam }) {
             disabled={!data?.length}
           >
             <Download aria-hidden="true" />
-            Unduh rekap (CSV)
+            Download rekap (CSV)
           </Button>
           <Button variant="outline" size="icon" onClick={reload} aria-label="Muat ulang peserta" title="Muat ulang">
             <RefreshCw aria-hidden="true" />
@@ -102,8 +104,8 @@ export default function ExamParticipants({ exam }: { exam: Exam }) {
         <p className="border-b border-line-subtle px-5 py-2.5 type-caption text-fg-muted">
           {hasEssay
             ? recap.pending > 0
-              ? `${recap.pending} jawaban esai perlu ditinjau. Nilai mahasiswa terbit setelah semua jawaban esainya ditinjau.`
-              : "Nilai mahasiswa terbit setelah semua jawaban esainya ditinjau."
+              ? `${recap.pending} jawaban esai perlu di-review. Nilai mahasiswa terbit setelah semua jawaban esainya di-review.`
+              : "Nilai mahasiswa terbit setelah semua jawaban esainya di-review."
             : "Nilai mahasiswa terbit setelah jawaban dikumpulkan."}
         </p>
       )}
@@ -118,60 +120,63 @@ export default function ExamParticipants({ exam }: { exam: Exam }) {
           description={
             exam.classes.length
               ? "Mahasiswa ditambahkan ke kelas oleh admin."
-              : "Pilih kelas peserta melalui tombol Ubah."
+              : "Pilih kelas peserta melalui tombol Edit."
           }
         />
       ) : (
-        <Table>
-          <thead>
-            <tr>
-              <Th>NRP</Th>
-              <Th>Nama</Th>
-              <Th>Kelas</Th>
-              <Th>Pengerjaan</Th>
-              <Th className="text-right">Keluar layar</Th>
-              <Th>Nilai</Th>
-              <Th className="w-24">
-                <span className="sr-only">Aksi</span>
-              </Th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((student) => (
-              <Tr key={`${student.class_id}:${student.id}`}>
-                <Td className="tabular-nums">{student.nrp ?? "-"}</Td>
-                <Td className="font-medium text-fg">{student.name}</Td>
-                <Td>{student.class_name}</Td>
-                <Td>
-                  <Badge tone={STATE_TONES[student.state]}>{ATTEMPT_STATE_LABELS[student.state]}</Badge>
-                </Td>
-                <Td className="text-right tabular-nums">
-                  {student.violation_count > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-warning-700">
-                      <AlertTriangle className="size-4" aria-hidden="true" />
-                      {student.violation_count}
-                    </span>
-                  ) : (
-                    <span className="text-fg-subtle">0</span>
-                  )}
-                </Td>
-                <Td>
-                  <Grade participant={student} total={exam.total_points} />
-                </Td>
-                <Td>
-                  {student.attempt_id && (
-                    <Link
-                      to={`/courses/${exam.course.id}/exams/${exam.id}/attempts/${student.attempt_id}`}
-                      className="type-label text-primary-700 hover:underline"
-                    >
-                      Tinjau
-                    </Link>
-                  )}
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </Table>
+        <>
+          <Table>
+            <thead>
+              <tr>
+                <Th>NRP</Th>
+                <Th>Nama</Th>
+                <Th>Kelas</Th>
+                <Th>Pengerjaan</Th>
+                <Th className="text-right">Keluar layar</Th>
+                <Th>Nilai</Th>
+                <Th className="w-24">
+                  <span className="sr-only">Aksi</span>
+                </Th>
+              </tr>
+            </thead>
+            <tbody>
+              {pager.items.map((student) => (
+                <Tr key={`${student.class_id}:${student.id}`}>
+                  <Td className="tabular-nums">{student.nrp ?? "-"}</Td>
+                  <Td className="font-medium text-fg">{student.name}</Td>
+                  <Td>{student.class_name}</Td>
+                  <Td>
+                    <Badge tone={STATE_TONES[student.state]}>{ATTEMPT_STATE_LABELS[student.state]}</Badge>
+                  </Td>
+                  <Td className="text-right tabular-nums">
+                    {student.violation_count > 0 ? (
+                      <span className="inline-flex items-center gap-1 text-warning-700">
+                        <AlertTriangle className="size-4" aria-hidden="true" />
+                        {student.violation_count}
+                      </span>
+                    ) : (
+                      <span className="text-fg-subtle">0</span>
+                    )}
+                  </Td>
+                  <Td>
+                    <Grade participant={student} total={exam.total_points} />
+                  </Td>
+                  <Td>
+                    {student.attempt_id && (
+                      <Link
+                        to={`/courses/${exam.course.id}/exams/${exam.id}/attempts/${student.attempt_id}`}
+                        className="type-label text-primary-700 hover:underline"
+                      >
+                        Review
+                      </Link>
+                    )}
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+          <Pagination {...pager.props} />
+        </>
       )}
     </Section>
   )

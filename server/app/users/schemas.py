@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from app import limits
 from app.users.models import UserRole
 from app.validators import blank_to_none, reject_null
 
@@ -42,10 +43,10 @@ class UserOut(BaseModel):
 
 class UserCreate(BaseModel):
     email: EmailStr
-    name: str
+    name: str = Field(max_length=limits.PERSON_NAME)
     role: UserRole
-    nip: str | None = None
-    nrp: str | None = None
+    nip: str | None = Field(default=None, max_length=limits.IDENTIFIER)
+    nrp: str | None = Field(default=None, max_length=limits.IDENTIFIER)
     study_program_id: UUID | None = None
     department_id: UUID | None = None
 
@@ -72,9 +73,9 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    name: str | None = None
-    nip: str | None = None
-    nrp: str | None = None
+    name: str | None = Field(default=None, max_length=limits.PERSON_NAME)
+    nip: str | None = Field(default=None, max_length=limits.IDENTIFIER)
+    nrp: str | None = Field(default=None, max_length=limits.IDENTIFIER)
     is_active: bool | None = None
     study_program_id: UUID | None = None
     department_id: UUID | None = None
@@ -87,11 +88,11 @@ class UserUpdate(BaseModel):
 
 class UserImportRow(BaseModel):
     line: int
-    name: str = ""
-    email: str = ""
-    number: str = ""
-    study_program: str = ""
-    department: str = ""
+    name: str = Field("", max_length=limits.IMPORT_CELL)
+    email: str = Field("", max_length=limits.IMPORT_CELL)
+    number: str = Field("", max_length=limits.IMPORT_CELL)
+    study_program: str = Field("", max_length=limits.IMPORT_CELL)
+    department: str = Field("", max_length=limits.IMPORT_CELL)
 
 
 class UserImportRequest(BaseModel):

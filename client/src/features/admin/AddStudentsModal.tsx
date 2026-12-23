@@ -11,6 +11,7 @@ import SearchInput from "@/shared/SearchInput"
 import { parseNrpList } from "@/shared/academic"
 import { cn } from "@/lib/utils"
 import { adminApi, type AddStudentsResult } from "@/features/admin/api"
+import { LIMITS } from "@/lib/limits"
 
 type AddStudentsModalProps = {
   open: boolean
@@ -138,6 +139,7 @@ export default function AddStudentsModal({ open, classId, enrolledIds, onClose, 
             </Label>
             <textarea
               id="nrp-list"
+              maxLength={LIMITS.nrpList}
               rows={8}
               value={text}
               onChange={(event) => setText(event.target.value)}

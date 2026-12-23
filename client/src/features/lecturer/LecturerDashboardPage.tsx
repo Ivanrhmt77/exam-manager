@@ -71,7 +71,9 @@ export default function LecturerDashboardPage() {
                         <span className="block truncate type-label text-fg">{course.name}</span>
                         <span className="block type-caption text-fg-muted">
                           {course.code} ·{" "}
-                          {course.active_class_count > 0 ? `${course.active_class_count} kelas aktif` : "Tidak ada kelas aktif"}
+                          {course.active_class_count > 0
+                            ? `${course.active_class_count} kelas aktif`
+                            : "Tidak ada kelas aktif"}
                         </span>
                       </span>
                       <ArrowRight
@@ -87,7 +89,9 @@ export default function LecturerDashboardPage() {
                 </li>
               ))}
               {courses.data?.length === 0 && (
-                <li className="flex h-16 items-center px-5 type-body text-fg-muted">Belum ada mata kuliah yang ditugaskan.</li>
+                <li className="flex h-16 items-center px-5 type-body text-fg-muted">
+                  Anda belum menjadi pengampu mata kuliah mana pun.
+                </li>
               )}
             </ul>
           )}

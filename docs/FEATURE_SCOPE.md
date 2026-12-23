@@ -53,7 +53,7 @@ Tidak ada registrasi mandiri. Akun dibuat admin; akun admin dibuat lewat seed.
 | ADM-1 | CRUD dosen + aktivasi/nonaktif | Password awal = NIP. Hapus ditolak (409) jika dosen masih punya konten |
 | ADM-2 | CRUD mahasiswa + aktivasi/nonaktif | Password awal = NRP |
 | ADM-3 | CRUD mata kuliah | Hapus ditolak (409) jika masih punya materi/soal |
-| ADM-4 | Penugasan dosen ke mata kuliah (`user_courses`) di halaman Penugasan Dosen; kelas hanya untuk dosen yang ditugaskan (D-53) | |
+| ADM-4 | Penugasan dosen ke mata kuliah (`user_courses`) di halaman Pengampu Mata Kuliah (dulu Penugasan Dosen, D-66); kelas hanya untuk dosen yang ditugaskan (D-53) | |
 | ADM-5 | CRUD kelas (satu dosen + satu mata kuliah + periode) | Backend sudah ada |
 | ADM-6 | Kelola peserta kelas (tambah/keluarkan mahasiswa) | Selesai di M2 |
 | ADM-11 | Kelola departemen dan program studi (jenjang D3, S.Tr., LJ); mahasiswa punya program studi, dosen punya departemen; program studi kelas diturunkan dari peserta (kelas gabungan); filter di halaman Dosen, Mahasiswa, dan Kelas | D-54 |

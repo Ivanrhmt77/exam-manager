@@ -42,8 +42,8 @@ describe("parseImportFile", () => {
 
   it("rejects invalid JSON and unsupported files", () => {
     expect(parseImportFile(FIELDS, "a.json", "{").error).toBe("File JSON tidak valid.")
-    expect(parseImportFile(FIELDS, "a.json", '{"a":1}').error).toContain("array objek")
-    expect(parseImportFile(FIELDS, "a.json", "[1,2]").error).toContain("array objek")
+    expect(parseImportFile(FIELDS, "a.json", '{"a":1}').error).toContain("daftar data")
+    expect(parseImportFile(FIELDS, "a.json", "[1,2]").error).toContain("daftar data")
     expect(parseImportFile(FIELDS, "a.xlsx", "").error).toBe("Format file tidak didukung. Gunakan .csv atau .json.")
   })
 })

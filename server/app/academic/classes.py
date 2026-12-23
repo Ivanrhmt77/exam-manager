@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app import limits
 from app.academic.models import Class, ClassStudent, Course, Term, UserCourse, class_label
 from app.academic.period import current_period, with_class_info
 from app.academic.schemas import (
@@ -120,6 +121,8 @@ def import_reason(row: ClassImportRow, course: Course | None, lecturer: User | N
         return "invalid_time"
     if times[0] and times[1] and times[1] <= times[0]:
         return "invalid_time_range"
+    if len(row.room.strip()) > limits.ROOM:
+        return "too_long"
     return None
 
 

@@ -5,7 +5,7 @@ describe("validateLogin", () => {
   it("requires email and password", () => {
     expect(validateLogin({ email: " ", password: "" })).toEqual({
       email: "Email wajib diisi.",
-      password: "Kata sandi wajib diisi.",
+      password: "Password wajib diisi.",
     })
   })
 
@@ -27,19 +27,19 @@ describe("validateChangePassword", () => {
 
   it("enforces minimum length", () => {
     expect(validateChangePassword({ ...valid, newPassword: "pendek", confirmPassword: "pendek" }).newPassword).toBe(
-      "Kata sandi baru minimal 8 karakter.",
+      "Password baru minimal 8 karakter.",
     )
   })
 
   it("rejects reusing the current password", () => {
     expect(
       validateChangePassword({ ...valid, newPassword: "lama12345", confirmPassword: "lama12345" }).newPassword,
-    ).toBe("Kata sandi baru harus berbeda dari kata sandi saat ini.")
+    ).toBe("Password baru harus berbeda dari password saat ini.")
   })
 
   it("requires matching confirmation", () => {
     expect(validateChangePassword({ ...valid, confirmPassword: "beda12345" }).confirmPassword).toBe(
-      "Konfirmasi kata sandi tidak sama.",
+      "Konfirmasi password tidak sama.",
     )
   })
 })

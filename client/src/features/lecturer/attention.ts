@@ -20,7 +20,7 @@ export function lecturerAttention(summary: LecturerSummary, courseId?: string): 
       key: `generation-${generation.id}`,
       icon: Sparkles,
       tone: "primary",
-      title: `${generation.pending} soal AI belum ditinjau`,
+      title: `${generation.pending} soal AI belum di-review`,
       detail: `${coursePrefix(generation.course.code)}${generation.material_title ?? "Materi dihapus"} · ${formatDateTime(generation.created_at)}`,
       to: `/courses/${generation.course.id}/generations/${generation.id}`,
     })
@@ -31,7 +31,7 @@ export function lecturerAttention(summary: LecturerSummary, courseId?: string): 
       key: "generation-more",
       icon: Sparkles,
       tone: "primary",
-      title: `${moreGenerations} generasi lain belum selesai ditinjau`,
+      title: `${moreGenerations} generasi lain belum selesai di-review`,
       to: courseId ? `/courses/${courseId}/generations` : undefined,
     })
   if (summary.materials.failed > 0)

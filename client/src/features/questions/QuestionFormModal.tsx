@@ -108,7 +108,7 @@ export default function QuestionFormModal({
   const type = draft.question_type
 
   return (
-    <Modal open={open} onClose={() => !saving && onClose()} title={question ? "Ubah soal" : "Tambah soal"} size="lg">
+    <Modal open={open} onClose={() => !saving && onClose()} title={question ? "Edit soal" : "Tambah soal"} size="lg">
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}

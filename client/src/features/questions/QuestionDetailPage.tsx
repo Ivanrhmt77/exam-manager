@@ -55,7 +55,7 @@ export default function QuestionDetailPage() {
               <>
                 <Button variant="outline" onClick={() => setEditing(true)}>
                   <Pencil aria-hidden="true" />
-                  Ubah
+                  Edit
                 </Button>
                 <ActionMenu
                   label="Aksi lain untuk soal ini"

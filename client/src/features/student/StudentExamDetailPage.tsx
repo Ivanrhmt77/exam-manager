@@ -81,8 +81,8 @@ function ActionPanel({
     return (
       <p className="type-body text-fg-secondary">
         {exam.attempt.submitted_at
-          ? `Jawaban dikumpulkan ${wibTime(exam.attempt.submitted_at)}. Nilai tampil setelah dosen selesai meninjau jawaban esai Anda.`
-          : "Waktu pengerjaan sudah berakhir. Nilai tampil setelah dosen selesai meninjau jawaban esai Anda."}
+          ? `Jawaban dikumpulkan ${wibTime(exam.attempt.submitted_at)}. Nilai tampil setelah dosen selesai me-review jawaban esai Anda.`
+          : "Waktu pengerjaan sudah berakhir. Nilai tampil setelah dosen selesai me-review jawaban esai Anda."}
       </p>
     )
   if (action === "missed") return <p className="type-body text-fg-secondary">Anda tidak mengerjakan ujian ini.</p>

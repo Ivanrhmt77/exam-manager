@@ -29,6 +29,7 @@ import {
 import { TextArea } from "@/features/questions/QuestionFields"
 import { questionSetsApi } from "@/features/question-sets/api"
 import type { QuestionSet } from "@/features/question-sets/questionSets"
+import { LIMITS } from "@/lib/limits"
 
 type ExamFormModalProps = {
   open: boolean
@@ -132,7 +133,7 @@ export default function ExamFormModal({
     <Modal
       open={open}
       onClose={() => !saving && onClose()}
-      title={exam ? "Ubah informasi ujian" : "Buat ujian"}
+      title={exam ? "Edit informasi ujian" : "Buat ujian"}
       size="lg"
     >
       <form onSubmit={submit} noValidate>
@@ -205,6 +206,7 @@ export default function ExamFormModal({
             </div>
             <TextArea
               id="exam-instructions"
+              maxLength={LIMITS.instructions}
               label="Catatan"
               value={values.instructions}
               onChange={(value) => update({ instructions: value })}

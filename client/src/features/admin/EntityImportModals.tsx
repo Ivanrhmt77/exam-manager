@@ -51,23 +51,23 @@ const NOUNS: Record<ManagedRole, string> = { lecturer: "dosen", student: "mahasi
 export function UserImportModal({ role, ...props }: ModalBaseProps & { role: ManagedRole }) {
   const number = NUMBER_LABEL[role]
   const columns: ImportColumn<UserImportRow>[] = [
-    { header: "Nama", value: (row) => row.name, className: "max-w-44 truncate px-3" },
+    { header: "Nama", value: (row) => row.name, className: "px-3" },
     { header: "Email", value: (row) => row.email },
     { header: number, value: (row) => row.number, className: "px-3 tabular-nums" },
-    { header: UNIT_LABEL[role], value: (row) => row.unit, className: "max-w-48 truncate px-3" },
+    { header: UNIT_LABEL[role], value: (row) => row.unit, className: "px-3" },
   ]
   const unitColumn = role === "lecturer" ? "departemen" : "prodi"
   return (
     <ImportModal<UserImportRow>
       {...props}
-      title={`Impor ${NOUNS[role]}`}
+      title={`Import ${NOUNS[role]}`}
       required={["nama", "email", number.toLowerCase(), unitColumn]}
       notes={[
         role === "lecturer" ? "Departemen diisi kode atau nama." : "Prodi diisi seperti S.Tr. Teknik Informatika.",
-        `Kata sandi awal setiap akun sama dengan ${number}.`,
+        `Password awal setiap akun sama dengan ${number}.`,
       ]}
       noun={NOUNS[role]}
-      templateName={`template-impor-${NOUNS[role]}.csv`}
+      templateName={`template-import-${NOUNS[role]}.csv`}
       templateCsv={USER_TEMPLATES[role]}
       columns={columns}
       reasonLabels={userReasonLabels(role)}
@@ -89,7 +89,7 @@ export function UserImportModal({ role, ...props }: ModalBaseProps & { role: Man
 
 const COURSE_COLUMNS: ImportColumn<CourseImportRow>[] = [
   { header: "Kode", value: (row) => row.code, className: "px-3 whitespace-nowrap" },
-  { header: "Nama", value: (row) => row.name, className: "max-w-48 truncate px-3" },
+  { header: "Nama", value: (row) => row.name, className: "px-3" },
   { header: "SKS", value: (row) => row.credits, className: "px-3 tabular-nums" },
   { header: "Kategori", value: (row) => row.category, className: "px-3" },
   {
@@ -103,11 +103,11 @@ export function CourseImportModal(props: ModalBaseProps) {
   return (
     <ImportModal<CourseImportRow>
       {...props}
-      title="Impor mata kuliah"
+      title="Import mata kuliah"
       required={["kode", "nama", "sks", "kategori", "jenis"]}
       optional={["deskripsi"]}
       noun="mata kuliah"
-      templateName="template-impor-mata-kuliah.csv"
+      templateName="template-import-mata-kuliah.csv"
       templateCsv={COURSE_TEMPLATE}
       columns={COURSE_COLUMNS}
       reasonLabels={COURSE_REASON_LABELS}
@@ -129,24 +129,24 @@ export function CourseImportModal(props: ModalBaseProps) {
 }
 
 const STUDY_PROGRAM_COLUMNS: ImportColumn<StudyProgramImportRow>[] = [
-  { header: "Departemen", value: (row) => row.department, className: "max-w-48 truncate px-3" },
+  { header: "Departemen", value: (row) => row.department, className: "px-3" },
   {
     header: "Jenjang",
     value: (row) => LEVEL_LABELS[row.level as StudyProgramLevel] ?? row.level,
     className: "px-3 whitespace-nowrap",
   },
-  { header: "Nama", value: (row) => row.name, className: "max-w-60 truncate px-3" },
+  { header: "Nama", value: (row) => row.name, className: "px-3" },
 ]
 
 export function StudyProgramImportModal(props: ModalBaseProps) {
   return (
     <ImportModal<StudyProgramImportRow>
       {...props}
-      title="Impor program studi"
+      title="Import program studi"
       required={["departemen", "jenjang", "nama"]}
       notes={["Departemen diisi kode atau nama.", "Jenjang diisi D3, S.Tr., atau LJ."]}
       noun="program studi"
-      templateName="template-impor-program-studi.csv"
+      templateName="template-import-program-studi.csv"
       templateCsv={STUDY_PROGRAM_TEMPLATE}
       columns={STUDY_PROGRAM_COLUMNS}
       reasonLabels={STUDY_PROGRAM_REASON_LABELS}
@@ -178,7 +178,7 @@ function classColumns(courses: Course[]): ImportColumn<ClassImportRow>[] {
         !(row as Previewed<ClassImportRow>).reason && isNewAssignment(row, courses) ? (
           <span className="flex items-center gap-2">
             {row.nip}
-            <Badge tone="primary">Penugasan baru</Badge>
+            <Badge tone="primary">Pengampu baru</Badge>
           </span>
         ) : undefined,
       className: "px-3 tabular-nums whitespace-nowrap",
@@ -197,7 +197,7 @@ function classColumns(courses: Course[]): ImportColumn<ClassImportRow>[] {
         [row.schedule_day, [row.schedule_start_time, row.schedule_end_time].filter(Boolean).join("–"), row.room]
           .filter(Boolean)
           .join(", ") || "–",
-      className: "max-w-48 truncate px-3",
+      className: "px-3",
     },
   ]
 }
@@ -207,15 +207,15 @@ export function ClassImportModal(props: ModalBaseProps) {
   return (
     <ImportModal<ClassImportRow>
       {...props}
-      title="Impor kelas"
+      title="Import kelas"
       required={["kode_mk", "nip"]}
       optional={["tahun", "semester", "hari", "jam_mulai", "jam_selesai", "ruang"]}
       notes={[
         "Tahun dan semester kosong berarti periode sekarang.",
-        "Dosen yang belum ditugaskan ke mata kuliahnya akan ditugaskan otomatis.",
+        "Dosen yang belum menjadi pengampu mata kuliahnya akan ditambahkan sebagai pengampu otomatis.",
       ]}
       noun="kelas"
-      templateName="template-impor-kelas.csv"
+      templateName="template-import-kelas.csv"
       templateCsv={CLASS_TEMPLATE}
       columns={classColumns(courses)}
       reasonLabels={CLASS_REASON_LABELS}

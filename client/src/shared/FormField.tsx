@@ -73,7 +73,7 @@ export default function FormField({
             type="button"
             onClick={() => setVisible((current) => !current)}
             className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-fg-muted transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
-            aria-label={visible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+            aria-label={visible ? "Sembunyikan password" : "Tampilkan password"}
             aria-pressed={visible}
           >
             {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}

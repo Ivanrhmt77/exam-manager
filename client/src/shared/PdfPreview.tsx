@@ -107,7 +107,7 @@ export default function PdfPreview({ load, reloadKey, title, unavailableDescript
   }
 
   if (state === "unavailable") {
-    return <EmptyState icon={FileX} title="Pratinjau tidak tersedia" description={unavailableDescription} />
+    return <EmptyState icon={FileX} title="Preview tidak tersedia" description={unavailableDescription} />
   }
   if (state === "error") {
     return <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} />
@@ -146,7 +146,7 @@ export default function PdfPreview({ load, reloadKey, title, unavailableDescript
           {state === "loading" ? (
             <div className="flex aspect-[4/3] items-center justify-center rounded-md bg-surface">
               <Loader2 className="size-6 animate-spin text-fg-subtle" aria-hidden="true" />
-              <span className="sr-only">Memuat pratinjau</span>
+              <span className="sr-only">Memuat preview</span>
             </div>
           ) : (
             <>

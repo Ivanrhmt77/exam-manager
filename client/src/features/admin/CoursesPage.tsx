@@ -56,7 +56,7 @@ export default function CoursesPage() {
           <>
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <FileUp aria-hidden="true" />
-              Impor
+              Import
             </Button>
             <Button onClick={() => openForm(null)}>
               <Plus aria-hidden="true" />
@@ -119,7 +119,7 @@ export default function CoursesPage() {
                     <Td>
                       <RowActions
                         name={course.name}
-                        primary={{ label: "Ubah", icon: Pencil, onClick: () => openForm(course) }}
+                        primary={{ label: "Edit", icon: Pencil, onClick: () => openForm(course) }}
                         actions={[
                           {
                             label: "Hapus mata kuliah",
@@ -160,7 +160,7 @@ export default function CoursesPage() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImported={(created) => {
-          if (created > 0) toast(`${created} mata kuliah diimpor.`)
+          if (created > 0) toast(`${created} mata kuliah berhasil di-import.`)
           reload()
         }}
       />
@@ -170,7 +170,7 @@ export default function CoursesPage() {
           title={`Hapus mata kuliah ${deleting.name}?`}
           description={`${deleting.code} · ${deleting.name}`}
           consequences={[
-            "Penugasan dosen, kelas, dan peserta kelas mata kuliah ini ikut terhapus.",
+            "Data pengampu, kelas, dan peserta kelas mata kuliah ini ikut terhapus.",
             "Mata kuliah yang sudah memiliki materi atau soal tidak dapat dihapus.",
           ]}
           requirePhrase
@@ -188,7 +188,7 @@ export default function CoursesPage() {
         noun="mata kuliah"
         nameOf={(course) => `${course.code} · ${course.name}`}
         consequences={[
-          "Penugasan dosen, kelas, dan peserta kelas mata kuliah terpilih ikut terhapus.",
+          "Data pengampu, kelas, dan peserta kelas mata kuliah terpilih ikut terhapus.",
           "Mata kuliah yang masih memiliki data tidak dihapus dan akan dilaporkan.",
         ]}
         requirePhrase

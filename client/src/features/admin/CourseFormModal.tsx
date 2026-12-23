@@ -17,6 +17,7 @@ import {
 } from "@/shared/academic"
 import { adminApi } from "@/features/admin/api"
 import { validateCourseForm, type CourseFormValues } from "@/features/admin/validation"
+import { LIMITS } from "@/lib/limits"
 
 type CourseFormModalProps = {
   open: boolean
@@ -92,7 +93,7 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
     <Modal
       open={open}
       onClose={() => !saving && onClose()}
-      title={course ? "Ubah mata kuliah" : "Tambah mata kuliah"}
+      title={course ? "Edit mata kuliah" : "Tambah mata kuliah"}
       size="lg"
     >
       <form onSubmit={submit} noValidate>
@@ -101,6 +102,7 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
           <div className="grid gap-4 sm:grid-cols-3">
             <FormField
               id="course-code"
+              maxLength={LIMITS.code}
               label="Kode"
               required
               value={values.code}
@@ -111,6 +113,7 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
             <div className="sm:col-span-2">
               <FormField
                 id="course-name"
+                maxLength={LIMITS.name}
                 label="Nama mata kuliah"
                 required
                 value={values.name}
@@ -162,6 +165,7 @@ export default function CourseFormModal({ open, course, onClose, onSaved }: Cour
             </Label>
             <textarea
               id="course-description"
+              maxLength={LIMITS.description}
               rows={3}
               value={values.description}
               onChange={set("description")}

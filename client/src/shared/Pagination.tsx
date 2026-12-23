@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { paginate } from "@/lib/pagination"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -42,4 +44,21 @@ export default function Pagination({ page, pages, start, shown, total, onChange 
       </div>
     </div>
   )
+}
+
+export function usePaged<T>(items: T[], size?: number) {
+  const [page, setPage] = useState(1)
+  const view = paginate(items, page, size)
+  return {
+    items: view.items,
+    setPage,
+    props: {
+      page: view.page,
+      pages: view.pages,
+      start: view.start,
+      shown: view.items.length,
+      total: items.length,
+      onChange: setPage,
+    },
+  }
 }

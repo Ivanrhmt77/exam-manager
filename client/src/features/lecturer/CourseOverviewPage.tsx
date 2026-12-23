@@ -14,7 +14,13 @@ import { CATEGORY_LABELS, DELIVERY_LABELS, formatPeriod, formatSchedule, type Cl
 import { useCourse } from "@/features/lecturer/CourseLayout"
 import { lecturerApi, type LecturerSummary } from "@/features/lecturer/api"
 import { lecturerAttention } from "@/features/lecturer/attention"
-import { DIFFICULTY_LABELS, QUESTION_TYPE_LABELS, type Difficulty, type QuestionType } from "@/features/questions/questions"
+import {
+  DIFFICULTY_LABELS,
+  QUESTION_TYPE_LABELS,
+  type Difficulty,
+  type QuestionType,
+} from "@/features/questions/questions"
+import Pagination, { usePaged } from "@/shared/Pagination"
 
 const STATUS_ORDER: ClassStatus[] = ["active", "upcoming", "completed"]
 const TYPE_BARS: Record<QuestionType, string> = {
@@ -78,6 +84,7 @@ export default function CourseOverviewPage() {
   const classes = (classesState.data ?? [])
     .filter((item) => item.course.id === course.id)
     .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status))
+  const pager = usePaged(classes)
   const value = (pick: (s: LecturerSummary) => number) => (data ? pick(data) : "–")
 
   return (
@@ -112,12 +119,7 @@ export default function CourseOverviewPage() {
           hint={data ? `dari ${data.materials.total} materi` : undefined}
           to={`${base}/materials`}
         />
-        <StatCard
-          icon={Tags}
-          label="Topik"
-          value={value((s) => s.topics)}
-          to={`${base}/topics`}
-        />
+        <StatCard icon={Tags} label="Topik" value={value((s) => s.topics)} to={`${base}/topics`} />
         <StatCard
           icon={FileQuestion}
           label="Soal di bank soal"
@@ -125,12 +127,7 @@ export default function CourseOverviewPage() {
           hint={data ? `${data.questions.ai} dari AI · ${data.questions.total - data.questions.ai} manual` : undefined}
           to={`${base}/bank`}
         />
-        <StatCard
-          icon={Layers}
-          label="Paket soal"
-          value={value((s) => s.question_sets)}
-          to={`${base}/question-sets`}
-        />
+        <StatCard icon={Layers} label="Paket soal" value={value((s) => s.question_sets)} to={`${base}/question-sets`} />
         <StatCard
           icon={ClipboardList}
           label="Ujian"
@@ -178,37 +175,43 @@ export default function CourseOverviewPage() {
         ) : classes.length === 0 ? (
           <EmptyState icon={CalendarX} title="Belum ada kelas" description="Kelas dibuat oleh admin." />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Kelas</Th>
-                <Th>Periode</Th>
-                <Th>Jadwal</Th>
-                <Th>Peserta</Th>
-                <Th>Status</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {classes.map((item) => (
-                <Tr key={item.id}>
-                  <Td>
-                    <Link to={`/classes/${item.id}`} className="type-label text-fg hover:text-primary-700 hover:underline">
-                      {item.name}
-                    </Link>
-                  </Td>
-                  <Td>{formatPeriod(item.academic_year, item.term)}</Td>
-                  <Td>
-                    {formatSchedule(item)}
-                    {item.room && <p className="type-caption text-fg-muted">{item.room}</p>}
-                  </Td>
-                  <Td className="tabular-nums">{item.student_count}</Td>
-                  <Td>
-                    <ClassStatusBadge status={item.status} />
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Kelas</Th>
+                  <Th>Periode</Th>
+                  <Th>Jadwal</Th>
+                  <Th>Peserta</Th>
+                  <Th>Status</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {pager.items.map((item) => (
+                  <Tr key={item.id}>
+                    <Td>
+                      <Link
+                        to={`/classes/${item.id}`}
+                        className="type-label text-fg hover:text-primary-700 hover:underline"
+                      >
+                        {item.name}
+                      </Link>
+                    </Td>
+                    <Td>{formatPeriod(item.academic_year, item.term)}</Td>
+                    <Td>
+                      {formatSchedule(item)}
+                      {item.room && <p className="type-caption text-fg-muted">{item.room}</p>}
+                    </Td>
+                    <Td className="tabular-nums">{item.student_count}</Td>
+                    <Td>
+                      <ClassStatusBadge status={item.status} />
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination {...pager.props} />
+          </>
         )}
       </Section>
     </Page>

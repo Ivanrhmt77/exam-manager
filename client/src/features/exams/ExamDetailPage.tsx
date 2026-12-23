@@ -125,7 +125,7 @@ export default function ExamDetailPage() {
             )}
             <Button variant="outline" onClick={() => setDialog("download")}>
               <Download aria-hidden="true" />
-              Unduh naskah
+              Download naskah
             </Button>
             <Button
               variant="outline"
@@ -134,7 +134,7 @@ export default function ExamDetailPage() {
               title={locked ? LOCKED_TITLE : undefined}
             >
               <Pencil aria-hidden="true" />
-              Ubah
+              Edit
             </Button>
             <ActionMenu
               label="Aksi lain untuk ujian"
@@ -218,7 +218,7 @@ export default function ExamDetailPage() {
               locked
                 ? LOCKED_TITLE
                 : exam.question_set
-                  ? "Ubah soal di paket soal, lalu ambil ulang di sini"
+                  ? "Edit soal di paket soal, lalu ambil ulang di sini"
                   : "Paket soal asal sudah dihapus"
             }
           >

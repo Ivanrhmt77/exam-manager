@@ -77,7 +77,6 @@ describe("schedule in WIB", () => {
   })
 })
 
-
 describe("exam form", () => {
   it("accepts a complete form and an unscheduled form", () => {
     expect(validateExamForm(form())).toEqual({})
@@ -89,7 +88,9 @@ describe("exam form", () => {
     expect(validateExamForm(form({ class_ids: [] })).class_ids).toBe("Pilih minimal satu kelas peserta.")
     expect(validateExamForm(form({ start_time: "" })).start_time).toBe("Isi jam mulai.")
     expect(validateExamForm(form({ end_time: "07:00" })).end_time).toBe("Jam selesai harus setelah jam mulai.")
-    expect(validateExamForm(form({ duration_minutes: "120" })).duration_minutes).toBe("Durasi melebihi rentang jam ujian.")
+    expect(validateExamForm(form({ duration_minutes: "120" })).duration_minutes).toBe(
+      "Durasi melebihi rentang jam ujian.",
+    )
     expect(validateExamForm(form({ duration_minutes: "0" })).duration_minutes).toBe("Durasi 1–600 menit.")
   })
 
@@ -108,10 +109,11 @@ describe("exam form", () => {
       class_ids: ["k1"],
     })
     expect(formToInput(form({ date: "" }))).toMatchObject({ starts_at: null, ends_at: null })
-    expect(formFromExam(exam({ classes: [{ id: "k1", name: "3 D4 IT A" }] }))).toEqual(form({ title: "UTS Basis Data" }))
+    expect(formFromExam(exam({ classes: [{ id: "k1", name: "3 D4 IT A" }] }))).toEqual(
+      form({ title: "UTS Basis Data" }),
+    )
   })
 })
-
 
 const classItem = (id: string, academic_year: number, term: Term, status: ClassItem["status"], courseId = "c1") =>
   ({ id, name: id, academic_year, term, status, course: { id: courseId } }) as ClassItem
@@ -134,10 +136,13 @@ describe("examClassGroups", () => {
   })
 })
 
-
 describe("examStatus", () => {
   it("is ongoing only when published and inside the schedule", () => {
-    const schedule = { status: "published" as const, starts_at: "2026-10-12T01:00:00Z", ends_at: "2026-10-12T02:40:00Z" }
+    const schedule = {
+      status: "published" as const,
+      starts_at: "2026-10-12T01:00:00Z",
+      ends_at: "2026-10-12T02:40:00Z",
+    }
     expect(examStatus({ ...schedule, starts_at: null, ends_at: null }, new Date())).toBe("draft")
     expect(examStatus({ ...schedule, status: "draft" }, new Date("2026-10-12T01:30:00Z"))).toBe("draft")
     expect(examStatus(schedule, new Date("2026-10-12T00:59:00Z"))).toBe("scheduled")
@@ -145,7 +150,6 @@ describe("examStatus", () => {
     expect(examStatus(schedule, new Date("2026-10-12T02:40:00Z"))).toBe("finished")
   })
 })
-
 
 describe("documentFilename", () => {
   it("names documents after the exam type and course", () => {
@@ -155,7 +159,6 @@ describe("documentFilename", () => {
     )
   })
 })
-
 
 describe("grades", () => {
   const participant = (overrides: Partial<ExamParticipant>): ExamParticipant => ({
@@ -206,7 +209,14 @@ describe("grades", () => {
         method: null,
         score: null,
         feedback: null,
-        ai: { suggested_score: null, llm_score: null, keyword_score: null, matched_keywords: [], reason: null, error_message: null },
+        ai: {
+          suggested_score: null,
+          llm_score: null,
+          keyword_score: null,
+          matched_keywords: [],
+          reason: null,
+          error_message: null,
+        },
         ...overrides,
       }) as AnsweredQuestion
     expect(aiPending(answer({}))).toBe(true)
@@ -227,7 +237,7 @@ describe("grades", () => {
       "100",
     )
     expect(csv.split("\n")).toEqual([
-      "NRP,Nama,Kelas,Pengerjaan,Keluar layar,Skor,Nilai,Perlu ditinjau",
+      "NRP,Nama,Kelas,Pengerjaan,Keluar layar,Skor,Nilai,Perlu di-review",
       '1,"Ani ""A"", S",A,Dikumpulkan,0,80.5,80.5,0',
       "2,Budi,A,Dikumpulkan,2,10,,1",
       ",Citra,A,Belum mulai,0,,,0",

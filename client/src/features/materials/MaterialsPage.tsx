@@ -5,13 +5,7 @@ import { Button } from "@/components/ui/button"
 import { useAsync } from "@/lib/useAsync"
 import ConfirmDialog from "@/shared/ConfirmDialog"
 import RowActions from "@/shared/RowActions"
-import {
-  BulkDeleteDialog,
-  SelectAllCell,
-  SelectCell,
-  SelectionControls,
-  useSelection,
-} from "@/shared/selection"
+import { BulkDeleteDialog, SelectAllCell, SelectCell, SelectionControls, useSelection } from "@/shared/selection"
 import { EmptyState, ErrorState, LoadingRows } from "@/shared/DataState"
 import { Page } from "@/shared/Layout"
 import PageHeader from "@/shared/PageHeader"
@@ -22,6 +16,7 @@ import { materialsApi } from "@/features/materials/api"
 import MaterialStatusBadge from "@/features/materials/MaterialStatusBadge"
 import UploadMaterialModal from "@/features/materials/UploadMaterialModal"
 import { formatDateTime, formatFileSize, isProcessing, usePolling, type Material } from "@/features/materials/materials"
+import Pagination, { usePaged } from "@/shared/Pagination"
 
 const CONSEQUENCES = [
   "File asli dan potongan teks materi ikut terhapus.",
@@ -41,6 +36,7 @@ export default function MaterialsPage() {
   const [bulk, setBulk] = useState<Material[] | null>(null)
   const materials = data ?? []
   const selection = useSelection(materials, notProcessing)
+  const pager = usePaged(materials)
 
   usePolling(
     materials.some((material) => isProcessing(material.status)),
@@ -49,14 +45,14 @@ export default function MaterialsPage() {
 
   const uploaded = (material: Material) => {
     setUploadOpen(false)
-    toast("Materi diunggah dan sedang diproses.")
+    toast("Materi berhasil di-upload dan sedang diproses.")
     navigate(`/courses/${course.id}/materials/${material.id}`)
   }
 
   const uploadButton = (
     <Button onClick={() => setUploadOpen(true)}>
       <Upload aria-hidden="true" />
-      Unggah materi
+      Upload materi
     </Button>
   )
 
@@ -80,71 +76,74 @@ export default function MaterialsPage() {
           <EmptyState
             icon={FileText}
             title="Belum ada materi"
-            description="Unggah materi kuliah (PDF, DOCX, PPTX, atau TXT) untuk mulai menyusun topik dan soal."
+            description="Upload materi kuliah (PDF, DOCX, PPTX, atau TXT) untuk mulai menyusun topik dan soal."
           />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <SelectAllCell selection={selection} label="Pilih semua materi" />
-                <Th>Judul</Th>
-                <Th>File</Th>
-                <Th>Status</Th>
-                <Th>Diunggah</Th>
-                <Th>
-                  <span className="sr-only">Aksi</span>
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {materials.map((material) => {
-                const busy = isProcessing(material.status)
-                return (
-                  <Tr key={material.id} selected={selection.isSelected(material.id)}>
-                    <SelectCell selection={selection} item={material} label={`Pilih ${material.title}`} />
-                    <Td>
-                      <Link
-                        to={`/courses/${course.id}/materials/${material.id}`}
-                        className="type-label text-fg hover:text-primary-700 hover:underline"
-                      >
-                        {material.title}
-                      </Link>
-                    </Td>
-                    <Td className="text-fg-muted">
-                      <span className="uppercase">{material.file_type}</span> ·{" "}
-                      {formatFileSize(material.file_size_bytes)}
-                    </Td>
-                    <Td>
-                      <span className="inline-flex items-center gap-1.5">
-                        <MaterialStatusBadge status={material.status} />
-                        {material.status === "ready" && material.warning && (
-                          <span title={material.warning} className="inline-flex text-warning-600">
-                            <TriangleAlert className="size-4" aria-hidden="true" />
-                            <span className="sr-only">Peringatan: {material.warning}</span>
-                          </span>
-                        )}
-                      </span>
-                    </Td>
-                    <Td className="text-fg-muted tabular-nums">{formatDateTime(material.created_at)}</Td>
-                    <Td>
-                      <RowActions
-                        name={material.title}
-                        actions={[
-                          {
-                            label: "Hapus materi",
-                            icon: Trash2,
-                            danger: true,
-                            disabled: busy,
-                            onSelect: () => setDeleting(material),
-                          },
-                        ]}
-                      />
-                    </Td>
-                  </Tr>
-                )
-              })}
-            </tbody>
-          </Table>
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <SelectAllCell selection={selection} label="Pilih semua materi" />
+                  <Th>Judul</Th>
+                  <Th>File</Th>
+                  <Th>Status</Th>
+                  <Th>Waktu upload</Th>
+                  <Th>
+                    <span className="sr-only">Aksi</span>
+                  </Th>
+                </tr>
+              </thead>
+              <tbody>
+                {pager.items.map((material) => {
+                  const busy = isProcessing(material.status)
+                  return (
+                    <Tr key={material.id} selected={selection.isSelected(material.id)}>
+                      <SelectCell selection={selection} item={material} label={`Pilih ${material.title}`} />
+                      <Td>
+                        <Link
+                          to={`/courses/${course.id}/materials/${material.id}`}
+                          className="type-label text-fg hover:text-primary-700 hover:underline"
+                        >
+                          {material.title}
+                        </Link>
+                      </Td>
+                      <Td className="text-fg-muted">
+                        <span className="uppercase">{material.file_type}</span> ·{" "}
+                        {formatFileSize(material.file_size_bytes)}
+                      </Td>
+                      <Td>
+                        <span className="inline-flex items-center gap-1.5">
+                          <MaterialStatusBadge status={material.status} />
+                          {material.status === "ready" && material.warning && (
+                            <span title={material.warning} className="inline-flex text-warning-600">
+                              <TriangleAlert className="size-4" aria-hidden="true" />
+                              <span className="sr-only">Peringatan: {material.warning}</span>
+                            </span>
+                          )}
+                        </span>
+                      </Td>
+                      <Td className="text-fg-muted tabular-nums">{formatDateTime(material.created_at)}</Td>
+                      <Td>
+                        <RowActions
+                          name={material.title}
+                          actions={[
+                            {
+                              label: "Hapus materi",
+                              icon: Trash2,
+                              danger: true,
+                              disabled: busy,
+                              onSelect: () => setDeleting(material),
+                            },
+                          ]}
+                        />
+                      </Td>
+                    </Tr>
+                  )
+                })}
+              </tbody>
+            </Table>
+            <Pagination {...pager.props} />
+          </>
         )}
       </Panel>
       <UploadMaterialModal

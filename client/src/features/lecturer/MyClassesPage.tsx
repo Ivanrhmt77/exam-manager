@@ -10,6 +10,7 @@ import SelectField from "@/shared/SelectField"
 import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
 import { CLASS_STATUS_LABELS, formatPeriod, formatSchedule, periodOptions, toOptions } from "@/shared/academic"
 import { lecturerApi } from "@/features/lecturer/api"
+import Pagination, { usePaged } from "@/shared/Pagination"
 
 export default function MyClassesPage() {
   const { data, error, loading, reload } = useAsync(lecturerApi.classes, [])
@@ -20,6 +21,7 @@ export default function MyClassesPage() {
   const filtered = (data ?? []).filter(
     (item) => (!period || `${item.academic_year}:${item.term}` === period) && (!status || item.status === status),
   )
+  const pager = usePaged(filtered)
 
   return (
     <Page>
@@ -58,38 +60,41 @@ export default function MyClassesPage() {
             description={data?.length ? "Ubah filter periode atau status." : "Kelas dibuat oleh admin."}
           />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Kelas</Th>
-                <Th>Periode</Th>
-                <Th>Jadwal</Th>
-                <Th>Peserta</Th>
-                <Th>Status</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((item) => (
-                <Tr key={item.id}>
-                  <Td>
-                    <Link to={`/classes/${item.id}`} className="font-medium text-primary-700 hover:underline">
-                      {item.name}
-                    </Link>
-                    <p className="type-caption text-fg-muted">{item.course.code}</p>
-                  </Td>
-                  <Td>{formatPeriod(item.academic_year, item.term)}</Td>
-                  <Td>
-                    {formatSchedule(item)}
-                    {item.room && <p className="type-caption text-fg-muted">{item.room}</p>}
-                  </Td>
-                  <Td className="tabular-nums">{item.student_count}</Td>
-                  <Td>
-                    <ClassStatusBadge status={item.status} />
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Kelas</Th>
+                  <Th>Periode</Th>
+                  <Th>Jadwal</Th>
+                  <Th>Peserta</Th>
+                  <Th>Status</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {pager.items.map((item) => (
+                  <Tr key={item.id}>
+                    <Td>
+                      <Link to={`/classes/${item.id}`} className="font-medium text-primary-700 hover:underline">
+                        {item.name}
+                      </Link>
+                      <p className="type-caption text-fg-muted">{item.course.code}</p>
+                    </Td>
+                    <Td>{formatPeriod(item.academic_year, item.term)}</Td>
+                    <Td>
+                      {formatSchedule(item)}
+                      {item.room && <p className="type-caption text-fg-muted">{item.room}</p>}
+                    </Td>
+                    <Td className="tabular-nums">{item.student_count}</Td>
+                    <Td>
+                      <ClassStatusBadge status={item.status} />
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination {...pager.props} />
+          </>
         )}
       </Panel>
     </Page>

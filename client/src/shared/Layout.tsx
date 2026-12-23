@@ -29,14 +29,19 @@ type SectionProps = {
   actions?: ReactNode
   flush?: boolean
   className?: string
-  children: ReactNode
+  children?: ReactNode
 }
 
 export function Section({ title, description, actions, flush, className, children }: SectionProps) {
   return (
     <section className={cn("overflow-hidden rounded-xl border border-line bg-surface", className)}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div
+          className={cn(
+            "flex flex-wrap items-start justify-between gap-3 px-5 py-4",
+            children !== undefined && "border-b border-line",
+          )}
+        >
           <div className="min-w-0 space-y-0.5">
             {title && <h2 className="type-section-title text-fg">{title}</h2>}
             {description && <p className="type-caption text-fg-muted">{description}</p>}
@@ -44,7 +49,7 @@ export function Section({ title, description, actions, flush, className, childre
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={flush ? undefined : "p-5"}>{children}</div>
+      {children !== undefined && <div className={flush ? undefined : "p-5"}>{children}</div>}
     </section>
   )
 }

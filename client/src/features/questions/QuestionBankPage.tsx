@@ -305,7 +305,7 @@ export default function QuestionBankPage() {
                   </div>
                   <RowActions
                     name="soal"
-                    primary={{ label: "Ubah", icon: Pencil, onClick: () => openEdit(question) }}
+                    primary={{ label: "Edit", icon: Pencil, onClick: () => openEdit(question) }}
                     actions={[
                       { label: "Hapus soal", icon: Trash2, danger: true, onSelect: () => setDeleting([question.id]) },
                     ]}

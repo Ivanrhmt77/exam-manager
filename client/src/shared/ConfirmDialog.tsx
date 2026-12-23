@@ -52,6 +52,7 @@ export function PhraseInput({
       </label>
       <Input
         id="confirm-phrase"
+        maxLength={20}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete="off"

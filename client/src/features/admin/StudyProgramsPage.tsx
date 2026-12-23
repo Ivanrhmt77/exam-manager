@@ -16,6 +16,7 @@ import {
   deleteEach,
   useSelection,
 } from "@/shared/selection"
+import Pagination, { usePaged } from "@/shared/Pagination"
 import { Panel, PanelToolbar, Table, Td, Th, Tr } from "@/shared/Table"
 import { useToast } from "@/shared/Toast"
 import { LEVEL_LABELS, type Department, type StudyProgram } from "@/shared/academic"
@@ -57,6 +58,8 @@ export default function StudyProgramsPage() {
   const departmentOptions = (departments.data ?? []).map((item) => ({ value: item.id, label: item.code }))
   const departmentSelection = useSelection(departments.data ?? [])
   const programSelection = useSelection(filteredPrograms)
+  const departmentPager = usePaged(departments.data ?? [])
+  const programPager = usePaged(filteredPrograms)
 
   const removeCopy =
     removing &&
@@ -82,7 +85,10 @@ export default function StudyProgramsPage() {
             Tambah departemen
           </Button>
           <div className="ml-auto">
-            <SelectionControls selection={departmentSelection} onDelete={() => setBulk({ kind: "department", items: departmentSelection.selected })} />
+            <SelectionControls
+              selection={departmentSelection}
+              onDelete={() => setBulk({ kind: "department", items: departmentSelection.selected })}
+            />
           </div>
         </PanelToolbar>
         {departments.loading && !departments.data ? (
@@ -96,41 +102,48 @@ export default function StudyProgramsPage() {
             description="Tambahkan departemen terlebih dahulu, lalu program studinya."
           />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <SelectAllCell selection={departmentSelection} label="Pilih semua departemen" />
-                <Th>Kode</Th>
-                <Th>Nama</Th>
-                <Th>Program studi</Th>
-                <ActionsHeader />
-              </tr>
-            </thead>
-            <tbody>
-              {(departments.data ?? []).map((item) => (
-                <Tr key={item.id} selected={departmentSelection.isSelected(item.id)}>
-                  <SelectCell selection={departmentSelection} item={item} label={`Pilih ${item.name}`} />
-                  <Td className="type-code text-fg">{item.code}</Td>
-                  <Td className="font-medium text-fg">{item.name}</Td>
-                  <Td className="tabular-nums">{item.study_program_count}</Td>
-                  <Td>
-                    <RowActions
-                      name={item.name}
-                      primary={{ label: "Ubah", icon: Pencil, onClick: () => setDepartmentForm({ open: true, item }) }}
-                      actions={[
-                        {
-                          label: "Hapus departemen",
-                          icon: Trash2,
-                          danger: true,
-                          onSelect: () => setRemoving({ kind: "department", item }),
-                        },
-                      ]}
-                    />
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <SelectAllCell selection={departmentSelection} label="Pilih semua departemen" />
+                  <Th>Kode</Th>
+                  <Th>Nama</Th>
+                  <Th>Program studi</Th>
+                  <ActionsHeader />
+                </tr>
+              </thead>
+              <tbody>
+                {departmentPager.items.map((item) => (
+                  <Tr key={item.id} selected={departmentSelection.isSelected(item.id)}>
+                    <SelectCell selection={departmentSelection} item={item} label={`Pilih ${item.name}`} />
+                    <Td className="type-code text-fg">{item.code}</Td>
+                    <Td className="font-medium text-fg">{item.name}</Td>
+                    <Td className="tabular-nums">{item.study_program_count}</Td>
+                    <Td>
+                      <RowActions
+                        name={item.name}
+                        primary={{
+                          label: "Edit",
+                          icon: Pencil,
+                          onClick: () => setDepartmentForm({ open: true, item }),
+                        }}
+                        actions={[
+                          {
+                            label: "Hapus departemen",
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () => setRemoving({ kind: "department", item }),
+                          },
+                        ]}
+                      />
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination {...departmentPager.props} />
+          </>
         )}
       </Panel>
 
@@ -144,7 +157,10 @@ export default function StudyProgramsPage() {
               placeholder="Semua departemen"
               options={departmentOptions}
               value={departmentFilter}
-              onChange={(event) => setDepartmentFilter(event.target.value)}
+              onChange={(event) => {
+                setDepartmentFilter(event.target.value)
+                programPager.setPage(1)
+              }}
             />
           </div>
           <Button
@@ -153,7 +169,7 @@ export default function StudyProgramsPage() {
             disabled={(departments.data ?? []).length === 0}
           >
             <FileUp aria-hidden="true" />
-            Impor
+            Import
           </Button>
           <Button
             variant="outline"
@@ -164,7 +180,10 @@ export default function StudyProgramsPage() {
             Tambah program studi
           </Button>
           <div className="ml-auto">
-            <SelectionControls selection={programSelection} onDelete={() => setBulk({ kind: "program", items: programSelection.selected })} />
+            <SelectionControls
+              selection={programSelection}
+              onDelete={() => setBulk({ kind: "program", items: programSelection.selected })}
+            />
           </div>
         </PanelToolbar>
         {programs.loading && !programs.data ? (
@@ -178,43 +197,46 @@ export default function StudyProgramsPage() {
             description={programs.data?.length ? "Ubah filter departemen." : undefined}
           />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <SelectAllCell selection={programSelection} label="Pilih semua program studi" />
-                <Th>Jenjang</Th>
-                <Th>Program studi</Th>
-                <Th>Departemen</Th>
-                <Th>Mahasiswa</Th>
-                <ActionsHeader />
-              </tr>
-            </thead>
-            <tbody>
-              {filteredPrograms.map((item) => (
-                <Tr key={item.id} selected={programSelection.isSelected(item.id)}>
-                  <SelectCell selection={programSelection} item={item} label={`Pilih ${item.label}`} />
-                  <Td>{LEVEL_LABELS[item.level]}</Td>
-                  <Td className="font-medium text-fg">{item.name}</Td>
-                  <Td title={item.department.name}>{item.department.code}</Td>
-                  <Td className="tabular-nums">{item.student_count}</Td>
-                  <Td>
-                    <RowActions
-                      name={item.label}
-                      primary={{ label: "Ubah", icon: Pencil, onClick: () => setProgramForm({ open: true, item }) }}
-                      actions={[
-                        {
-                          label: "Hapus program studi",
-                          icon: Trash2,
-                          danger: true,
-                          onSelect: () => setRemoving({ kind: "program", item }),
-                        },
-                      ]}
-                    />
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <SelectAllCell selection={programSelection} label="Pilih semua program studi" />
+                  <Th>Jenjang</Th>
+                  <Th>Program studi</Th>
+                  <Th>Departemen</Th>
+                  <Th>Mahasiswa</Th>
+                  <ActionsHeader />
+                </tr>
+              </thead>
+              <tbody>
+                {programPager.items.map((item) => (
+                  <Tr key={item.id} selected={programSelection.isSelected(item.id)}>
+                    <SelectCell selection={programSelection} item={item} label={`Pilih ${item.label}`} />
+                    <Td>{LEVEL_LABELS[item.level]}</Td>
+                    <Td className="font-medium text-fg">{item.name}</Td>
+                    <Td title={item.department.name}>{item.department.code}</Td>
+                    <Td className="tabular-nums">{item.student_count}</Td>
+                    <Td>
+                      <RowActions
+                        name={item.label}
+                        primary={{ label: "Edit", icon: Pencil, onClick: () => setProgramForm({ open: true, item }) }}
+                        actions={[
+                          {
+                            label: "Hapus program studi",
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () => setRemoving({ kind: "program", item }),
+                          },
+                        ]}
+                      />
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination {...programPager.props} />
+          </>
         )}
       </Panel>
 
@@ -243,7 +265,7 @@ export default function StudyProgramsPage() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImported={(created) => {
-          if (created > 0) toast(`${created} program studi diimpor.`)
+          if (created > 0) toast(`${created} program studi berhasil di-import.`)
           reload()
         }}
       />

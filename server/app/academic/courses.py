@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app import limits
 from app.academic.models import Course, CourseCategory, CourseDeliveryType
 from app.academic.schemas import (
     CourseCreate,
@@ -50,6 +51,8 @@ def import_courses(payload: CourseImportRequest, db: Session = Depends(get_db)):
             reason = "missing_code"
         elif not name:
             reason = "missing_name"
+        elif len(code) > limits.CODE or len(name) > limits.NAME or len(row.description.strip()) > limits.DESCRIPTION:
+            reason = "too_long"
         elif not (credits.isdigit() and len(credits) <= 2):
             reason = "invalid_credits"
         elif category not in categories:

@@ -8,6 +8,7 @@ import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import { TextArea } from "@/features/questions/QuestionFields"
 import { questionSetsApi } from "@/features/question-sets/api"
 import type { QuestionSet } from "@/features/question-sets/questionSets"
+import { LIMITS } from "@/lib/limits"
 
 type QuestionSetFormModalProps = {
   open: boolean
@@ -61,7 +62,7 @@ export default function QuestionSetFormModal({
   }
 
   return (
-    <Modal open={open} onClose={() => !saving && onClose()} title={questionSet ? "Ubah paket soal" : "Buat paket soal"}>
+    <Modal open={open} onClose={() => !saving && onClose()} title={questionSet ? "Edit paket soal" : "Buat paket soal"}>
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
@@ -81,6 +82,7 @@ export default function QuestionSetFormModal({
           />
           <TextArea
             id="set-description"
+            maxLength={LIMITS.questionSetDescription}
             label="Deskripsi"
             value={description}
             onChange={setDescription}

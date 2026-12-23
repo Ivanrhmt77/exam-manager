@@ -45,7 +45,8 @@ export default function CandidateFormModal({ candidate, questionType, onClose, o
     setSaving(true)
     setError(null)
     try {
-      const { question_text, answer_key, accepted_answers, explanation, rubric, keywords, options } = draftToInput(draft)
+      const { question_text, answer_key, accepted_answers, explanation, rubric, keywords, options } =
+        draftToInput(draft)
       onSaved(
         await generationApi.updateCandidate(candidate.id, {
           question_text,
@@ -68,7 +69,7 @@ export default function CandidateFormModal({ candidate, questionType, onClose, o
     <Modal
       open={candidate !== null}
       onClose={() => !saving && onClose()}
-      title={candidate ? `Ubah soal nomor ${candidate.position}` : "Ubah soal"}
+      title={candidate ? `Edit soal nomor ${candidate.position}` : "Edit soal"}
       size="lg"
     >
       <form onSubmit={submit} noValidate>

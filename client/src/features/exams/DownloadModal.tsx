@@ -47,8 +47,8 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
     <Modal
       open={open}
       onClose={() => !downloading && onClose()}
-      title="Unduh naskah ujian"
-      description="Unduh DOCX bila naskah perlu disunting sebelum dicetak."
+      title="Download naskah ujian"
+      description="Download DOCX bila naskah perlu disunting sebelum dicetak."
       size="lg"
     >
       <ModalBody>
@@ -82,7 +82,7 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
             <PdfPreview
               load={() => examsApi.document(exam.id, version, "pdf")}
               reloadKey={`${exam.id}:${version}:${exam.updated_at}`}
-              title={version === "key" ? "Pratinjau kunci jawaban" : "Pratinjau naskah soal"}
+              title={version === "key" ? "Preview kunci jawaban" : "Preview naskah soal"}
               unavailableDescription="Ujian tidak ditemukan."
             />
           </div>
@@ -98,7 +98,7 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
           ) : (
             <Download aria-hidden="true" />
           )}
-          Unduh DOCX
+          Download DOCX
         </Button>
         <Button onClick={() => download("pdf")} disabled={downloading !== null}>
           {downloading === "pdf" ? (
@@ -106,7 +106,7 @@ export default function DownloadModal({ open, exam, onClose }: DownloadModalProp
           ) : (
             <Download aria-hidden="true" />
           )}
-          Unduh PDF
+          Download PDF
         </Button>
       </ModalFooter>
     </Modal>

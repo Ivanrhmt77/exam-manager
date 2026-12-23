@@ -1,0 +1,18 @@
+export const LIMITS = {
+  personName: 100,
+  identifier: 30,
+  email: 254,
+  password: 128,
+  code: 20,
+  name: 255,
+  room: 50,
+  description: 1000,
+  instructions: 2000,
+  questionText: 5000,
+  option: 1000,
+  longText: 3000,
+  feedback: 2000,
+  search: 200,
+  nrpList: 20000,
+  questionSetDescription: 2000,
+}

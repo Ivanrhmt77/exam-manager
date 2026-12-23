@@ -247,8 +247,8 @@ export default function AcademicCalendarPage() {
                                     size="icon-sm"
                                     onClick={() => startEdit(period.term, period.start_date)}
                                     disabled={editingTerm !== null}
-                                    aria-label={`Ubah tanggal mulai ${TERM_LABELS[period.term]}`}
-                                    title="Ubah tanggal mulai"
+                                    aria-label={`Edit tanggal mulai ${TERM_LABELS[period.term]}`}
+                                    title="Edit tanggal mulai"
                                   >
                                     <Pencil aria-hidden="true" />
                                   </Button>

@@ -79,7 +79,7 @@ export default function GenerateModal({ open, courseId, onClose, onCreated }: Ge
       open={open}
       onClose={() => !saving && onClose()}
       title="Buat soal dengan AI"
-      description="Anda meninjau setiap soal sebelum masuk ke bank soal."
+      description="Setiap soal Anda review dulu sebelum masuk ke bank soal."
       size="lg"
     >
       <form onSubmit={submit} noValidate>
@@ -95,7 +95,7 @@ export default function GenerateModal({ open, courseId, onClose, onCreated }: Ge
               </p>
             ) : materials.length === 0 ? (
               <Alert variant="info">
-                Belum ada materi yang siap. Unggah materi dan tunggu hingga selesai diproses.
+                Belum ada materi yang siap. Upload materi dan tunggu hingga selesai diproses.
               </Alert>
             ) : (
               <>

@@ -170,7 +170,7 @@ export default function QuestionSetDetailPage() {
             </Button>
             <Button variant="outline" onClick={() => setDialog("edit")}>
               <Pencil aria-hidden="true" />
-              Ubah
+              Edit
             </Button>
             <ActionMenu
               label="Aksi lain untuk paket soal"

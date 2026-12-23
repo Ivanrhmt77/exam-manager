@@ -54,12 +54,12 @@ api.interceptors.response.use(
 )
 
 const DETAIL_MESSAGES: Record<string, string> = {
-  "Incorrect email or password": "Email atau kata sandi salah.",
-  "Current password is incorrect": "Kata sandi saat ini salah.",
-  "New password must differ from the current password": "Kata sandi baru harus berbeda dari kata sandi saat ini.",
-  "Not authenticated": "Sesi Anda berakhir. Silakan masuk kembali.",
-  "Invalid token": "Sesi Anda berakhir. Silakan masuk kembali.",
-  PASSWORD_CHANGE_REQUIRED: "Anda harus mengganti kata sandi terlebih dahulu.",
+  "Incorrect email or password": "Email atau password salah.",
+  "Current password is incorrect": "Password saat ini salah.",
+  "New password must differ from the current password": "Password baru harus berbeda dari password saat ini.",
+  "Not authenticated": "Sesi Anda berakhir. Silakan login kembali.",
+  "Invalid token": "Sesi Anda berakhir. Silakan login kembali.",
+  PASSWORD_CHANGE_REQUIRED: "Anda harus mengganti password terlebih dahulu.",
   "You don't have permission to access this resource": "Anda tidak memiliki akses ke halaman ini.",
   "Email already registered": "Email sudah terdaftar.",
   "NIP already registered": "NIP sudah terdaftar.",
@@ -75,10 +75,10 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Course still has materials or questions":
     "Mata kuliah masih memiliki materi atau soal sehingga tidak dapat dihapus.",
   "user_id must belong to an existing lecturer": "Dosen tidak ditemukan.",
-  "Lecturer is already assigned to this course": "Dosen sudah ditugaskan pada mata kuliah ini.",
-  "Assignment not found": "Penugasan dosen tidak ditemukan.",
+  "Lecturer is already assigned to this course": "Dosen sudah menjadi pengampu mata kuliah ini.",
+  "Assignment not found": "Data pengampu tidak ditemukan.",
   "Lecturer is not assigned to this course":
-    "Dosen belum ditugaskan ke mata kuliah ini. Tugaskan di halaman Penugasan Dosen.",
+    "Dosen belum menjadi pengampu mata kuliah ini. Tambahkan di halaman Pengampu Mata Kuliah.",
   "Department not found": "Departemen tidak ditemukan.",
   "Study program not found": "Program studi tidak ditemukan.",
   "Department code or name already registered": "Kode atau nama departemen sudah terdaftar.",
@@ -97,9 +97,9 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Student is already enrolled in this class": "Mahasiswa sudah terdaftar di kelas ini.",
   "Student is not enrolled in this class": "Mahasiswa tidak terdaftar di kelas ini.",
   "Legacy .ppt/.doc format is not supported":
-    "Format .ppt/.doc belum didukung. Simpan ulang sebagai .pptx/.docx (File → Save As) lalu unggah kembali.",
+    "Format .ppt/.doc belum didukung. Simpan ulang sebagai .pptx/.docx (File → Save As) lalu upload kembali.",
   "Unsupported file type": "Format file tidak didukung. Gunakan PDF, DOCX, PPTX, atau TXT.",
-  "File is too large": "Ukuran file melebihi batas unggah.",
+  "File is too large": "Ukuran file melebihi batas upload.",
   "File is empty": "File kosong.",
   "Invalid file name": "Nama file tidak valid.",
   "Material not found": "Materi tidak ditemukan.",
@@ -136,7 +136,7 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "Exam already started": "Ujian sudah pernah dimulai.",
   "Attempt is already closed": "Waktu pengerjaan sudah berakhir atau jawaban sudah dikumpulkan.",
   "Answer does not match the question type": "Jawaban tidak sesuai dengan tipe soal.",
-  "Results are not published": "Nilai belum tersedia karena jawaban esai masih ditinjau dosen.",
+  "Results are not published": "Nilai belum tersedia karena jawaban esai masih di-review dosen.",
   "Question set not found": "Paket soal tidak ditemukan.",
   "Each question can appear only once in a question set": "Satu soal hanya boleh muncul sekali dalam paket soal.",
   "question_set_id must reference one of your question sets in this course":
@@ -150,7 +150,7 @@ const DETAIL_MESSAGES: Record<string, string> = {
   "class_ids must reference active classes": "Hanya kelas aktif pada periode berjalan yang dapat dipilih.",
   "Not enough questions in the bank for the distribution":
     "Soal di bank soal tidak cukup untuk distribusi ini. Kurangi jumlah atau ubah filter.",
-  "PDF conversion failed": "Gagal membuat PDF. Coba lagi atau unduh DOCX.",
+  "PDF conversion failed": "Gagal membuat PDF. Coba lagi atau download DOCX.",
 }
 
 function responseDetail(data: unknown) {

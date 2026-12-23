@@ -74,7 +74,7 @@ type Selection = ReturnType<typeof useSelection<Identified>>
 export function SelectAllCell({ selection, label }: { selection: Selection; label: string }) {
   if (!selection.active) return null
   return (
-    <Th className="w-10 pr-0">
+    <Th className="w-10 pr-0" data-select="">
       <SelectCheckbox
         label={label}
         checked={selection.allSelected}
@@ -96,7 +96,7 @@ export function SelectCell<T extends Identified>({
 }) {
   if (!selection.active) return null
   return (
-    <Td className="w-10 pr-0">
+    <Td className="w-10 pr-0" data-select="">
       <SelectCheckbox
         label={label}
         checked={selection.isSelected(item.id)}

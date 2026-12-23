@@ -15,6 +15,7 @@ import {
   type DraftErrors,
   type QuestionDraft,
 } from "@/features/questions/questions"
+import { LIMITS } from "@/lib/limits"
 
 export function TextArea({
   id,
@@ -26,6 +27,7 @@ export function TextArea({
   error,
   hint,
   disabled,
+  maxLength,
 }: {
   id: string
   label: string
@@ -36,6 +38,7 @@ export function TextArea({
   error?: string
   hint?: string
   disabled?: boolean
+  maxLength?: number
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -51,21 +54,29 @@ export function TextArea({
         id={id}
         rows={rows}
         value={value}
+        maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         className="w-full rounded-md border border-input px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive"
       />
-      {error ? (
-        <FieldError id={`${id}-error`} message={error} />
-      ) : (
-        hint && (
-          <p id={`${id}-hint`} className="type-caption text-fg-muted">
-            {hint}
+      <div className="flex items-start justify-between gap-3">
+        {error ? (
+          <FieldError id={`${id}-error`} message={error} />
+        ) : (
+          hint && (
+            <p id={`${id}-hint`} className="type-caption text-fg-muted">
+              {hint}
+            </p>
+          )
+        )}
+        {maxLength && value.length > maxLength * 0.8 && (
+          <p className="ml-auto shrink-0 type-caption text-fg-muted tabular-nums">
+            {value.length}/{maxLength}
           </p>
-        )
-      )}
+        )}
+      </div>
     </div>
   )
 }
@@ -97,6 +108,7 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
       <FormSection title="Soal">
         <TextArea
           id="question-text"
+          maxLength={LIMITS.questionText}
           label={type === "true_false" ? "Pernyataan" : "Teks soal"}
           required
           rows={4}
@@ -125,6 +137,7 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
                 <span className="w-5 shrink-0 type-label text-fg-muted">{optionLetter(index)}</span>
                 <Input
                   value={option}
+                  maxLength={LIMITS.option}
                   onChange={(event) => setOption(index, event.target.value)}
                   disabled={disabled}
                   aria-label={`Pilihan ${optionLetter(index)}`}
@@ -206,6 +219,7 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
         {type === "short_answer" && (
           <TextArea
             id="question-accepted-answers"
+            maxLength={LIMITS.longText}
             label="Jawaban alternatif"
             value={draft.accepted_answers}
             onChange={(value) => update({ accepted_answers: value })}
@@ -218,6 +232,7 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
           <>
             <TextArea
               id="question-model-answer"
+              maxLength={LIMITS.longText}
               label="Jawaban model"
               value={draft.answer_key}
               onChange={(value) => update({ answer_key: value })}
@@ -225,6 +240,7 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
             />
             <TextArea
               id="question-rubric"
+              maxLength={LIMITS.longText}
               label="Rubrik penilaian"
               value={draft.rubric}
               onChange={(value) => update({ rubric: value })}
@@ -233,6 +249,7 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
             />
             <TextArea
               id="question-keywords"
+              maxLength={LIMITS.longText}
               label="Kata kunci"
               value={draft.keywords}
               onChange={(value) => update({ keywords: value })}
@@ -246,6 +263,7 @@ export function QuestionContentFields({ draft, errors, disabled, onChange }: Que
       <FormSection title="Pembahasan" description="Opsional.">
         <TextArea
           id="question-explanation"
+          maxLength={LIMITS.longText}
           label="Pembahasan"
           value={draft.explanation}
           onChange={(value) => update({ explanation: value })}

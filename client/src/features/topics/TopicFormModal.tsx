@@ -8,6 +8,7 @@ import FormField from "@/shared/FormField"
 import Modal, { ModalBody, ModalFooter } from "@/shared/Modal"
 import { TOPIC_NAME_MAX } from "@/features/materials/materials"
 import { topicsApi, type Topic } from "@/features/topics/api"
+import { LIMITS } from "@/lib/limits"
 
 type TopicFormModalProps = {
   topic: Topic | null
@@ -52,7 +53,7 @@ export default function TopicFormModal({ topic, onClose, onSaved }: TopicFormMod
   }
 
   return (
-    <Modal open={topic !== null} onClose={() => !saving && onClose()} title="Ubah topik">
+    <Modal open={topic !== null} onClose={() => !saving && onClose()} title="Edit topik">
       <form onSubmit={submit} noValidate>
         <ModalBody>
           {error && <Alert variant="error">{error}</Alert>}
@@ -72,6 +73,7 @@ export default function TopicFormModal({ topic, onClose, onSaved }: TopicFormMod
             </Label>
             <textarea
               id="topic-description"
+              maxLength={LIMITS.description}
               rows={3}
               value={description}
               onChange={(event) => setDescription(event.target.value)}

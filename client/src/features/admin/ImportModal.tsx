@@ -18,6 +18,8 @@ import {
 } from "@/features/admin/importFile"
 import type { Previewed } from "@/features/admin/importers"
 
+const PAGE_SIZE = 5
+
 export type ImportColumn<R> = {
   header: string
   value: (row: R) => string
@@ -96,8 +98,8 @@ export default function ImportModal<R extends { line: number }>({
   const [skippedPage, setSkippedPage] = useState(1)
   const valid = useMemo(() => rows.filter((row) => !row.reason), [rows])
   const shownRows = useMemo(() => (onlyInvalid ? rows.filter((row) => row.reason) : rows), [rows, onlyInvalid])
-  const preview = paginate(shownRows, page)
-  const skippedView = paginate(report?.skipped ?? [], skippedPage)
+  const preview = paginate(shownRows, page, PAGE_SIZE)
+  const skippedView = paginate(report?.skipped ?? [], skippedPage, PAGE_SIZE)
   const invalid = rows.length - valid.length
   const importing = progress !== null && report === null
 
@@ -162,29 +164,33 @@ export default function ImportModal<R extends { line: number }>({
       <ModalBody>
         {report ? (
           <>
-            {report.error && <Alert variant="error">Impor terhenti: {report.error}</Alert>}
+            {report.error && <Alert variant="error">Import terhenti: {report.error}</Alert>}
             <Alert variant={report.created > 0 ? "success" : "info"}>
               {report.created} {noun} berhasil ditambahkan
               {report.skipped.length > 0 ? `, ${report.skipped.length} baris dilewati.` : "."}
             </Alert>
             {report.skipped.length > 0 && (
               <div className="overflow-hidden rounded-xl border border-line">
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Baris</Th>
-                      <Th>Alasan dilewati</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {skippedView.items.map((item) => (
-                      <Tr key={item.line}>
-                        <Td className="tabular-nums">{item.line}</Td>
-                        <Td>{reasonLabels[item.reason] ?? item.reason}</Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </Table>
+                <div className="overflow-x-auto">
+                  <Table scroll>
+                    <thead>
+                      <tr>
+                        <Th>Baris</Th>
+                        <Th>Alasan dilewati</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {skippedView.items.map((item) => (
+                        <Tr key={item.line}>
+                          <Td className="tabular-nums">{item.line}</Td>
+                          <Td>
+                            <span className="block max-w-96 truncate">{reasonLabels[item.reason] ?? item.reason}</span>
+                          </Td>
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
                 {skippedView.pages > 1 && (
                   <Pagination
                     page={skippedView.page}
@@ -246,15 +252,11 @@ export default function ImportModal<R extends { line: number }>({
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-2">
-                    <Badge tone="success">{valid.length} siap diimpor</Badge>
+                    <Badge tone="success">{valid.length} siap di-import</Badge>
                     {invalid > 0 && <Badge tone="danger">{invalid} bermasalah</Badge>}
                   </div>
                   {invalid > 0 && (
-                    <div
-                      className="flex rounded-lg border border-line p-0.5"
-                      role="group"
-                      aria-label="Filter pratinjau"
-                    >
+                    <div className="flex rounded-lg border border-line p-0.5" role="group" aria-label="Filter preview">
                       {[
                         { value: false, label: `Semua (${rows.length})` },
                         { value: true, label: `Bermasalah (${invalid})` },
@@ -279,42 +281,44 @@ export default function ImportModal<R extends { line: number }>({
                   )}
                 </div>
                 <div className="overflow-hidden rounded-xl border border-line">
-                  <Table>
-                    <thead>
-                      <tr>
-                        <Th className="px-3">Baris</Th>
-                        <Th className="px-3">Status</Th>
-                        {columns.map((column) => (
-                          <Th key={column.header} className="px-3">
-                            {column.header}
-                          </Th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {preview.items.map((row) => (
-                        <Tr key={row.line}>
-                          <Td className="px-3 text-fg-subtle tabular-nums">{row.line}</Td>
-                          <Td className="px-3">
-                            {row.reason ? (
-                              <Badge tone="danger">{reasonLabels[row.reason] ?? row.reason}</Badge>
-                            ) : (
-                              <Badge tone="success">Siap</Badge>
-                            )}
-                          </Td>
+                  <div className="overflow-x-auto">
+                    <Table scroll>
+                      <thead>
+                        <tr>
+                          <Th className="px-3">Baris</Th>
+                          <Th className="px-3">Status</Th>
                           {columns.map((column) => (
-                            <Td
-                              key={column.header}
-                              className={column.className ?? "max-w-56 truncate px-3"}
-                              title={column.value(row)}
-                            >
-                              {column.render?.(row) ?? (column.value(row) || "-")}
-                            </Td>
+                            <Th key={column.header} className="px-3">
+                              {column.header}
+                            </Th>
                           ))}
-                        </Tr>
-                      ))}
-                    </tbody>
-                  </Table>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.items.map((row) => (
+                          <Tr key={row.line}>
+                            <Td className="px-3 text-fg-subtle tabular-nums">{row.line}</Td>
+                            <Td className="px-3">
+                              {row.reason ? (
+                                <Badge tone="danger" className="max-w-64">
+                                  <span className="truncate">{reasonLabels[row.reason] ?? row.reason}</span>
+                                </Badge>
+                              ) : (
+                                <Badge tone="success">Siap</Badge>
+                              )}
+                            </Td>
+                            {columns.map((column) => (
+                              <Td key={column.header} className={cn("px-3", column.className)}>
+                                <span className="block max-w-56 truncate">
+                                  {column.render?.(row) ?? (column.value(row) || "-")}
+                                </span>
+                              </Td>
+                            ))}
+                          </Tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </div>
                   {preview.pages > 1 && (
                     <Pagination
                       page={preview.page}
@@ -334,7 +338,7 @@ export default function ImportModal<R extends { line: number }>({
                       aria-valuemin={0}
                       aria-valuemax={progress.total}
                       aria-valuenow={progress.done}
-                      aria-label="Progres impor"
+                      aria-label="Progres import"
                     >
                       <div
                         className="h-full bg-primary-600 transition-all"
@@ -342,7 +346,7 @@ export default function ImportModal<R extends { line: number }>({
                       />
                     </div>
                     <p className="type-caption text-fg-muted tabular-nums">
-                      Mengimpor {progress.done} / {progress.total}…
+                      Proses import {progress.done} / {progress.total}…
                     </p>
                   </div>
                 )}
@@ -358,14 +362,14 @@ export default function ImportModal<R extends { line: number }>({
           <>
             <Button variant="ghost" className="mr-auto" onClick={() => downloadTemplate(templateName, templateCsv)}>
               <Download aria-hidden="true" />
-              Unduh template CSV
+              Download template CSV
             </Button>
             <Button variant="outline" onClick={onClose} disabled={importing}>
               Batal
             </Button>
             <Button onClick={runImport} disabled={importing || valid.length === 0}>
               {importing && <Loader2 className="animate-spin" aria-hidden="true" />}
-              Impor {valid.length > 0 ? `${valid.length} ${noun}` : ""}
+              Import {valid.length > 0 ? `${valid.length} ${noun}` : ""}
             </Button>
           </>
         )}

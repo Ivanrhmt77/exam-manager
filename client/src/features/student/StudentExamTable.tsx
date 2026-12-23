@@ -11,6 +11,7 @@ import {
   type StudentAction,
   type StudentExam,
 } from "@/features/student/studentExams"
+import Pagination, { usePaged } from "@/shared/Pagination"
 
 const PHASE_TONES = { open: "success", upcoming: "primary", closed: "neutral" } as const
 const ACTION_TONES = {
@@ -53,43 +54,47 @@ export default function StudentExamTable({
   now: Date
   showCourse?: boolean
 }) {
+  const pager = usePaged(exams)
   return (
-    <Table>
-      <thead>
-        <tr>
-          <Th>Ujian</Th>
-          <Th>Jadwal</Th>
-          <Th>Durasi</Th>
-          <Th>Status</Th>
-          <Th>Pengerjaan</Th>
-        </tr>
-      </thead>
-      <tbody>
-        {exams.map((exam) => (
-          <Tr key={exam.id}>
-            <Td className="max-w-80">
-              <Link
-                to={`/student/exams/${exam.id}`}
-                className="line-clamp-2 type-label text-fg hover:text-primary-700 hover:underline"
-              >
-                {exam.title}
-              </Link>
-              <span className="block type-caption text-fg-muted">
-                {EXAM_TYPE_LABELS[exam.exam_type]}
-                {showCourse ? ` · ${exam.course.code} ${exam.course.name}` : ""}
-              </span>
-            </Td>
-            <Td className="tabular-nums">{formatSchedule(exam)}</Td>
-            <Td className="tabular-nums">{exam.duration_minutes} menit</Td>
-            <Td>
-              <PhaseBadge phase={examPhase(exam, now)} />
-            </Td>
-            <Td>
-              <ActionBadge exam={exam} action={studentAction(exam, now)} />
-            </Td>
-          </Tr>
-        ))}
-      </tbody>
-    </Table>
+    <>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Ujian</Th>
+            <Th>Jadwal</Th>
+            <Th>Durasi</Th>
+            <Th>Status</Th>
+            <Th>Pengerjaan</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {pager.items.map((exam) => (
+            <Tr key={exam.id}>
+              <Td className="max-w-80">
+                <Link
+                  to={`/student/exams/${exam.id}`}
+                  className="line-clamp-2 type-label text-fg hover:text-primary-700 hover:underline"
+                >
+                  {exam.title}
+                </Link>
+                <span className="block type-caption text-fg-muted">
+                  {EXAM_TYPE_LABELS[exam.exam_type]}
+                  {showCourse ? ` · ${exam.course.code} ${exam.course.name}` : ""}
+                </span>
+              </Td>
+              <Td className="tabular-nums">{formatSchedule(exam)}</Td>
+              <Td className="tabular-nums">{exam.duration_minutes} menit</Td>
+              <Td>
+                <PhaseBadge phase={examPhase(exam, now)} />
+              </Td>
+              <Td>
+                <ActionBadge exam={exam} action={studentAction(exam, now)} />
+              </Td>
+            </Tr>
+          ))}
+        </tbody>
+      </Table>
+      <Pagination {...pager.props} />
+    </>
   )
 }

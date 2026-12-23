@@ -131,7 +131,7 @@ export const ATTEMPT_STATE_LABELS: Record<AttemptState, string> = {
 export const ANSWER_STATUS_LABELS: Record<AnswerStatus, string> = {
   ungraded: "Belum dinilai",
   auto_graded: "Otomatis",
-  needs_review: "Perlu ditinjau",
+  needs_review: "Perlu di-review",
   failed: "AI gagal",
   reviewed: "Dinilai dosen",
 }
@@ -174,7 +174,7 @@ function csvCell(value: string | number) {
 }
 
 export function recapCsv(participants: ExamParticipant[], total: string) {
-  const header = ["NRP", "Nama", "Kelas", "Pengerjaan", "Keluar layar", "Skor", "Nilai", "Perlu ditinjau"]
+  const header = ["NRP", "Nama", "Kelas", "Pengerjaan", "Keluar layar", "Skor", "Nilai", "Perlu di-review"]
   const rows = participants.map((p) => {
     const graded = p.state === "submitted" && p.score !== null
     return [

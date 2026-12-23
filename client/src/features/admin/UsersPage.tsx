@@ -103,7 +103,7 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
       toast(user.is_active ? `Akun ${user.name} dinonaktifkan.` : `Akun ${user.name} diaktifkan.`)
     } else if (kind === "reset") {
       await adminApi.resetPassword(user.id)
-      toast(`Kata sandi ${user.name} diatur ulang ke ${copy.idLabel}.`)
+      toast(`Password ${user.name} diatur ulang ke ${copy.idLabel}.`)
     } else {
       await adminApi.deleteUser(user.id)
       toast(`Akun ${user.name} dihapus.`)
@@ -117,17 +117,17 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
       toggle: {
         title: action.user.is_active ? `Nonaktifkan akun ${action.user.name}?` : `Aktifkan akun ${action.user.name}?`,
         description: action.user.is_active
-          ? "Pengguna tidak dapat masuk dan sesi yang sedang berjalan langsung berakhir. Datanya tetap tersimpan."
-          : "Pengguna dapat masuk kembali.",
+          ? "Pengguna tidak dapat login dan sesi yang sedang berjalan langsung berakhir. Datanya tetap tersimpan."
+          : "Pengguna dapat login kembali.",
         consequences: undefined,
         label: action.user.is_active ? "Nonaktifkan" : "Aktifkan",
         tone: action.user.is_active ? ("danger" as const) : ("primary" as const),
       },
       reset: {
-        title: `Atur ulang kata sandi ${action.user.name}?`,
-        description: `Kata sandi dikembalikan ke ${copy.idLabel} (${identifierOf(action.user, role)}) dan wajib diganti saat pengguna masuk berikutnya.`,
+        title: `Atur ulang password ${action.user.name}?`,
+        description: `Password dikembalikan ke ${copy.idLabel} (${identifierOf(action.user, role)}) dan wajib diganti saat pengguna login berikutnya.`,
         consequences: undefined,
-        label: "Atur ulang kata sandi",
+        label: "Atur ulang password",
         tone: "primary" as const,
       },
       delete: {
@@ -151,7 +151,7 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
           <>
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <FileUp aria-hidden="true" />
-              Impor
+              Import
             </Button>
             <Button onClick={() => openForm(null)}>
               <Plus aria-hidden="true" />
@@ -253,16 +253,16 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
                         <Badge tone={user.is_active ? "success" : "neutral"}>
                           {user.is_active ? "Aktif" : "Nonaktif"}
                         </Badge>
-                        {user.must_change_password && <Badge tone="warning">Kata sandi awal</Badge>}
+                        {user.must_change_password && <Badge tone="warning">Password awal</Badge>}
                       </div>
                     </Td>
                     <Td>
                       <RowActions
                         name={user.name}
-                        primary={{ label: "Ubah", icon: Pencil, onClick: () => openForm(user) }}
+                        primary={{ label: "Edit", icon: Pencil, onClick: () => openForm(user) }}
                         actions={[
                           {
-                            label: "Atur ulang kata sandi",
+                            label: "Atur ulang password",
                             icon: KeyRound,
                             onSelect: () => setAction({ kind: "reset", user }),
                           },
@@ -312,7 +312,7 @@ export default function UsersPage({ role }: { role: ManagedRole }) {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImported={(created) => {
-          if (created > 0) toast(`${created} ${copy.noun} diimpor.`)
+          if (created > 0) toast(`${created} ${copy.noun} berhasil di-import.`)
           reload()
         }}
       />

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app import limits
 from app.generation.models import GenerationStatus, ReviewStatus
 from app.questions.models import BloomLevel, Difficulty, QuestionType
 from app.questions.schemas import MAX_ACCEPTED_ANSWERS, MAX_KEYWORDS, MAX_OPTIONS, Keyword, OptionIn
@@ -21,10 +22,10 @@ class GenerationCreate(BaseModel):
 
 
 class CandidateInput(BaseModel):
-    question_text: str = Field(min_length=1)
-    answer_key: str | None = None
-    explanation: str | None = None
-    rubric: str | None = None
+    question_text: str = Field(min_length=1, max_length=limits.QUESTION_TEXT)
+    answer_key: str | None = Field(default=None, max_length=limits.LONG_TEXT)
+    explanation: str | None = Field(default=None, max_length=limits.LONG_TEXT)
+    rubric: str | None = Field(default=None, max_length=limits.LONG_TEXT)
     options: list[OptionIn] = Field(default_factory=list, max_length=MAX_OPTIONS)
     accepted_answers: list[str] = Field(default_factory=list, max_length=MAX_ACCEPTED_ANSWERS)
     keywords: list[Keyword] = Field(default_factory=list, max_length=MAX_KEYWORDS)

@@ -3,13 +3,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app import limits
 from app.materials.schemas import ChunkOut
 from app.validators import blank_to_none, non_blank, required_text
 
 
 class TopicUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=limits.DESCRIPTION)
 
     _name = field_validator("name")(required_text)
     _description = field_validator("description")(blank_to_none)

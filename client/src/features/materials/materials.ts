@@ -113,7 +113,7 @@ export function validateMaterialFile(file: { name: string; size: number } | null
   if (!file) return "Pilih file materi."
   const ext = extension(file.name)
   if (ext === ".ppt" || ext === ".doc") {
-    return "Format .ppt/.doc belum didukung. Simpan ulang sebagai .pptx/.docx (File → Save As) lalu unggah kembali."
+    return "Format .ppt/.doc belum didukung. Simpan ulang sebagai .pptx/.docx (File → Save As) lalu upload kembali."
   }
   if (!ACCEPTED_EXTENSIONS.includes(ext)) return "Format file tidak didukung. Gunakan PDF, DOCX, PPTX, atau TXT."
   if (file.size === 0) return "File kosong."

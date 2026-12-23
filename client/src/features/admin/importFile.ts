@@ -108,11 +108,13 @@ function parseJsonRows<K extends string>(fields: FieldSpec<K>[], text: string) {
   } catch {
     return { rows: [], error: "File JSON tidak valid." } as Result
   }
-  const lists = data && typeof data === "object" && !Array.isArray(data) ? Object.values(data).filter(Array.isArray) : []
+  const lists =
+    data && typeof data === "object" && !Array.isArray(data) ? Object.values(data).filter(Array.isArray) : []
   const list = Array.isArray(data) ? data : lists.length === 1 ? lists[0] : null
   if (!Array.isArray(list) || list.some((item) => !item || typeof item !== "object" || Array.isArray(item))) {
-    return { rows: [], error: "JSON harus berupa array objek, atau objek berisi satu array objek." } as Result
+    return { rows: [], error: 'Isi file JSON harus berupa daftar data, misalnya [{"nama": "..."}].' } as Result
   }
+  if (list.length === 0) return { rows: [], error: "File tidak berisi data." } as Result
   const keys = Array.from(new Set(list.flatMap((item) => Object.keys(item as object))))
   return fromRecords(
     fields,

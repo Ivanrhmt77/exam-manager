@@ -11,6 +11,7 @@ import SelectField from "@/shared/SelectField"
 import { adminApi, type ManagedRole } from "@/features/admin/api"
 import { UNIT_LABEL } from "@/features/admin/importers"
 import { validateUserForm, type UserFormValues } from "@/features/admin/validation"
+import { LIMITS } from "@/lib/limits"
 
 type UserFormModalProps = {
   role: ManagedRole
@@ -95,11 +96,9 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
     <Modal
       open={open}
       onClose={() => !saving && onClose()}
-      title={user ? `Ubah ${roleLabel}` : `Tambah ${roleLabel}`}
+      title={user ? `Edit ${roleLabel}` : `Tambah ${roleLabel}`}
       description={
-        user
-          ? undefined
-          : `Kata sandi awal sama dengan ${idLabel}. Pengguna wajib menggantinya saat pertama kali masuk.`
+        user ? undefined : `Password awal sama dengan ${idLabel}. Pengguna wajib menggantinya saat pertama kali login.`
       }
     >
       <form onSubmit={submit} noValidate>
@@ -107,6 +106,7 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
           {error && <Alert variant="error">{error}</Alert>}
           <FormField
             id="user-name"
+            maxLength={LIMITS.personName}
             label="Nama lengkap"
             required
             value={values.name}
@@ -116,6 +116,7 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
           />
           <FormField
             id="user-email"
+            maxLength={LIMITS.email}
             type="email"
             label="Email"
             required={!user}
@@ -127,6 +128,7 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
           />
           <FormField
             id="user-identifier"
+            maxLength={LIMITS.identifier}
             label={idLabel}
             required
             inputMode="numeric"
@@ -134,7 +136,7 @@ export default function UserFormModal({ role, open, user, onClose, onSaved }: Us
             onChange={set("identifier")}
             error={errors.identifier}
             disabled={saving}
-            hint={user ? `Mengubah ${idLabel} tidak mengubah kata sandi.` : undefined}
+            hint={user ? `Mengubah ${idLabel} tidak mengubah password.` : undefined}
           />
           <SelectField
             id="user-unit"

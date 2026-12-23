@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app import limits
 from app.questions.models import BloomLevel, Difficulty, QuestionSource, QuestionType
 from app.validators import blank_to_none, required_text
 
@@ -15,7 +16,7 @@ KEYWORD_MAX = 100
 
 
 class OptionIn(BaseModel):
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=limits.OPTION)
     is_correct: bool = False
 
     _content = field_validator("content")(required_text)
@@ -43,10 +44,10 @@ class QuestionInput(BaseModel):
     question_type: QuestionType
     difficulty: Difficulty
     bloom_level: BloomLevel | None = None
-    question_text: str = Field(min_length=1)
-    answer_key: str | None = None
-    explanation: str | None = None
-    rubric: str | None = None
+    question_text: str = Field(min_length=1, max_length=limits.QUESTION_TEXT)
+    answer_key: str | None = Field(default=None, max_length=limits.LONG_TEXT)
+    explanation: str | None = Field(default=None, max_length=limits.LONG_TEXT)
+    rubric: str | None = Field(default=None, max_length=limits.LONG_TEXT)
     topic_id: UUID | None = None
     material_id: UUID | None = None
     options: list[OptionIn] = Field(default_factory=list, max_length=MAX_OPTIONS)
